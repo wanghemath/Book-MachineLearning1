@@ -1,0 +1,14 @@
+name: math7243-mlbook
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - numpy
+  - pandas
+  - scipy
+  - matplotlib
+  - plotly
+  - scikit-learn
+  - notebook
+  - jupyterlab
+  - nbformat

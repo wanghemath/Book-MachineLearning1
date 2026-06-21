@@ -1,0 +1,1338 @@
+# Data, Features, Labels, and Prediction Problems
+
+::: {.ml-note}
+**Source lecture-note connection:** This chapter expands the data language introduced in **Section 1 Introduction** and prepares the Newton, MA house-price regression example in **Section 2 Linear Regression**. It also sets up the pass/fail classification example used later for logistic regression, the image representation used later for CNNs, and the sequence representation used later for RNN/LSTM/GRU models.
+:::
+
+## Chapter overview
+
+A machine learning model does not see houses, patients, images, emails, or time series in the way humans do. It sees mathematical objects: vectors, matrices, arrays, labels, and sometimes graphs or sequences. Before we fit any model, we must decide how a real-world problem becomes a dataset.
+
+The central theme of this chapter is:
+
+$$
+\text{real-world object}
+\quad \longrightarrow \quad
+\text{features}
+\quad \longrightarrow \quad
+\text{mathematical data object}
+\quad \longrightarrow \quad
+\text{prediction problem}.
+$$
+
+In later chapters we will study linear regression, logistic regression, neural networks, CNNs, RNNs, trees, SVMs, PCA, clustering, and mixture models. All of these methods require a careful definition of:
+
+$$
+X, \qquad y, \qquad \mathcal{D}, \qquad \mathcal{X}, \qquad \mathcal{Y}, \qquad L, \qquad \text{and the evaluation metric}.
+$$
+
+::: {.callout-important}
+A large fraction of machine learning mistakes happen **before** the model is trained. They happen when the target is unclear, features are badly encoded, data leakage enters the workflow, train/test separation is violated, or the evaluation metric does not match the real task.
+:::
+
+## Learning goals
+
+After studying this chapter, students should be able to:
+
+1. represent tabular, image, text, and sequence data as mathematical objects;
+2. distinguish observations, features, labels, responses, targets, and predictions;
+3. construct a design matrix $X$ and response vector $y$;
+4. identify regression, binary classification, multiclass classification, multilabel classification, and unsupervised learning tasks;
+5. explain train/validation/test splits and the danger of data leakage;
+6. encode categorical variables and scale quantitative variables correctly;
+7. implement basic data preparation steps in Python;
+8. use AI tools to check dimensions, leakage, and task formulation.
+
+## From real objects to mathematical objects
+
+Machine learning begins with a collection of observations. An observation might be a house, a student, a medical scan, a customer, a document, a graph, or a sequence of measurements.
+
+For many supervised learning problems, the training data have the form
+
+$$
+\mathcal{D}_n = \{(x^{(i)}, y^{(i)})\}_{i=1}^n.
+$$
+
+Here:
+
+- $x^{(i)}$ is the input or feature representation of the $i$th observation;
+- $y^{(i)}$ is the output, response, label, or target;
+- $n$ is the number of observations;
+- the superscript $(i)$ indexes observations, not powers.
+
+A common tabular representation is
+
+$$
+x^{(i)} =
+\begin{bmatrix}
+x_1^{(i)} \\
+x_2^{(i)} \\
+\vdots \\
+x_d^{(i)}
+\end{bmatrix}
+\in \mathbb{R}^d,
+$$
+
+where $d$ is the number of features. Stacking all observations gives the data matrix
+
+$$
+X =
+\begin{bmatrix}
+- & (x^{(1)})^T & - \\
+- & (x^{(2)})^T & - \\
+& \vdots & \\
+- & (x^{(n)})^T & -
+\end{bmatrix}
+=
+\begin{bmatrix}
+x_1^{(1)} & x_2^{(1)} & \cdots & x_d^{(1)} \\
+x_1^{(2)} & x_2^{(2)} & \cdots & x_d^{(2)} \\
+\vdots & \vdots & \ddots & \vdots \\
+x_1^{(n)} & x_2^{(n)} & \cdots & x_d^{(n)}
+\end{bmatrix}
+\in \mathbb{R}^{n\times d}.
+$$
+
+The response vector is
+
+$$
+y =
+\begin{bmatrix}
+y^{(1)} \\
+y^{(2)} \\
+\vdots \\
+y^{(n)}
+\end{bmatrix}
+\in \mathbb{R}^n
+\quad \text{for scalar regression},
+$$
+
+or it may be a vector of class labels for classification.
+
+::: {.math-anchor}
+**Data matrix convention**
+
+In this book, unless otherwise stated:
+
+$$
+\boxed{X\in\mathbb{R}^{n\times d}}
+$$
+
+means **rows are observations** and **columns are features**.
+:::
+
+## A first running example: house-price prediction
+
+The house-price example from the lecture notes contains variables such as:
+
+| Variable | Meaning | Possible mathematical role |
+|---|---|---|
+| `BEDS` | number of bedrooms | quantitative feature |
+| `BATHS` | number of bathrooms | quantitative feature |
+| `LOCATION` | city/neighborhood | categorical feature |
+| `SQUARE_FEET` | living area | quantitative feature |
+| `LOT_SIZE` | lot area | quantitative feature |
+| `YEAR_BUILT` | construction year | quantitative or transformed feature |
+| `PRICE` | sale price | response/target |
+
+A first supervised learning problem is:
+
+$$
+\text{house features} \longmapsto \text{sale price}.
+$$
+
+If we use only living area, then
+
+$$
+x^{(i)} = \text{square feet of house } i,
+\qquad
+ y^{(i)} = \text{price of house } i.
+$$
+
+If we use several features, then
+
+$$
+x^{(i)} =
+\begin{bmatrix}
+\text{beds}^{(i)} \\
+\text{baths}^{(i)} \\
+\text{square feet}^{(i)} \\
+\text{lot size}^{(i)} \\
+\text{year built}^{(i)}
+\end{bmatrix},
+\qquad
+ y^{(i)} = \text{price}^{(i)}.
+$$
+
+This representation prepares the linear regression model
+
+$$
+h_\theta(x) = \theta_0 + \theta_1x_1 + \theta_2x_2 + \cdots + \theta_dx_d.
+$$
+
+We will study this model in detail in Chapter 4. The important point now is that the model can only use what we place into $x$.
+
+## Observations, features, labels, and predictions
+
+The following terms are used throughout the book.
+
+::: {.ml-card-grid}
+::: {.ml-card}
+**Observation**
+
+One row or one example.
+
+Example: one house, one student, one image, one email, one patient.
+:::
+
+::: {.ml-card}
+**Feature**
+
+A measurable input variable.
+
+Example: square feet, study time, pixel value, word count, lab measurement.
+:::
+
+::: {.ml-card}
+**Label / response / target**
+
+The output we want to predict or explain.
+
+Example: price, pass/fail, digit class, spam/not spam.
+:::
+
+::: {.ml-card}
+**Prediction**
+
+The model output.
+
+Example: $\widehat{y}^{(i)}=h_{\widehat{\theta}}(x^{(i)})$.
+:::
+:::
+
+A common source of confusion is that the same variable can have different roles in different projects. For example, `PRICE` is the target in a house-price prediction project, but it could become a feature in a project that predicts whether a property sells within 30 days.
+
+## Feature types
+
+Different feature types require different mathematical encodings.
+
+### Quantitative features
+
+A quantitative feature is a numerical measurement such as square feet, age, income, or temperature. For many algorithms it is convenient to treat a quantitative feature as a real number:
+
+$$
+x_j^{(i)} \in \mathbb{R}.
+$$
+
+However, the unit and scale matter. A feature measured in dollars may have much larger numerical values than a feature measured in years. This affects distance-based methods, gradient descent, regularization, and neural-network training.
+
+### Binary features
+
+A binary feature takes two values. It is often encoded as
+
+$$
+x_j \in \{0,1\}.
+$$
+
+Examples include:
+
+$$
+\text{has garage}, \qquad \text{is weekend}, \qquad \text{word appears in email}.
+$$
+
+### Categorical features
+
+A categorical feature takes one of several unordered categories. For example,
+
+$$
+\text{LOCATION} \in \{\text{Newton}, \text{Newton Corner}, \text{West Newton}, \text{Auburndale}\}.
+$$
+
+A categorical variable should not usually be encoded as arbitrary integers such as
+
+$$
+\text{Newton}=1,\quad \text{Newton Corner}=2,\quad \text{West Newton}=3.
+$$
+
+This would accidentally introduce an artificial ordering and artificial distances. A common encoding is **one-hot encoding**. If a feature has $K$ categories, then category $k$ is represented by a vector $e_k\in\mathbb{R}^K$ with one entry equal to $1$ and all others equal to $0$.
+
+For example,
+
+$$
+\text{West Newton}
+\quad \longmapsto \quad
+\begin{bmatrix}0 & 0 & 1 & 0\end{bmatrix}.
+$$
+
+### Ordinal features
+
+An ordinal feature has ordered categories. For example:
+
+$$
+\text{low} < \text{medium} < \text{high}.
+$$
+
+Ordinal variables need care. Sometimes integer encoding is appropriate; sometimes one-hot encoding is safer.
+
+### Text features
+
+A document can be represented by word counts, TF-IDF features, or embeddings. A bag-of-words representation might produce
+
+$$
+x \in \mathbb{R}^d,
+$$
+
+where $d$ is the vocabulary size and $x_j$ records how often word $j$ appears.
+
+This representation prepares Naive Bayes, logistic regression, and modern embedding-based models.
+
+### Image features
+
+A grayscale image with height $H$ and width $W$ can be represented as a matrix
+
+$$
+A \in \mathbb{R}^{H\times W}.
+$$
+
+A color image has several channels, often represented as a tensor
+
+$$
+A \in \mathbb{R}^{H\times W\times C},
+$$
+
+where $C=3$ for RGB images. A $28\times 28$ grayscale image can also be flattened into a vector in $\mathbb{R}^{784}$, but CNNs preserve the two-dimensional spatial structure.
+
+### Sequence features
+
+A time series or text sequence can be represented as
+
+$$
+(x_1, x_2, \dots, x_T),
+$$
+
+where $T$ is the sequence length. Each $x_t$ may itself be a scalar, vector, image frame, or token embedding. RNNs, LSTMs, GRUs, and transformers are designed for such data.
+
+## Prediction problem types
+
+### Regression
+
+In regression, the target is quantitative:
+
+$$
+y \in \mathbb{R}.
+$$
+
+A regression model has the form
+
+$$
+h: \mathcal{X} \longrightarrow \mathbb{R}.
+$$
+
+Typical losses include squared error and absolute error:
+
+$$
+L(\widehat{y},y)=(\widehat{y}-y)^2,
+\qquad
+L(\widehat{y},y)=|\widehat{y}-y|.
+$$
+
+Examples include predicting house price, temperature, demand, or risk score.
+
+### Binary classification
+
+In binary classification, the target has two classes:
+
+$$
+y \in \{0,1\}
+\quad \text{or} \quad
+ y\in\{-1,1\}.
+$$
+
+A deterministic classifier has the form
+
+$$
+h: \mathcal{X} \longrightarrow \{0,1\}.
+$$
+
+A probabilistic binary classifier estimates
+
+$$
+P(Y=1\mid X=x).
+$$
+
+Logistic regression, neural networks, Naive Bayes, kNN, trees, random forests, and SVMs can all be used for binary classification.
+
+### Multiclass classification
+
+In multiclass classification, the target belongs to one of $K$ classes:
+
+$$
+y \in \{1,2,\dots,K\}.
+$$
+
+A probabilistic multiclass classifier estimates
+
+$$
+P(Y=k\mid X=x), \qquad k=1,\dots,K,
+$$
+
+with
+
+$$
+\sum_{k=1}^K P(Y=k\mid X=x)=1.
+$$
+
+Softmax regression and neural networks are standard multiclass models.
+
+### Multilabel classification
+
+In multilabel classification, each observation can have more than one label. For example, an image may contain both a dog and a car. A label can be represented as
+
+$$
+y \in \{0,1\}^K.
+$$
+
+This differs from multiclass classification because multiple entries of $y$ may be $1$ at the same time.
+
+### Unsupervised learning
+
+In unsupervised learning, the data are usually
+
+$$
+\mathcal{D}_n = \{x^{(i)}\}_{i=1}^n.
+$$
+
+There is no target $y^{(i)}$. Instead, the task may be clustering, dimension reduction, density estimation, anomaly detection, or representation learning.
+
+## The statistical viewpoint
+
+A useful theoretical assumption is that observations are sampled from an unknown probability distribution. In supervised learning we write
+
+$$
+(X,Y) \sim P_{X,Y}.
+$$
+
+The training dataset is often idealized as
+
+$$
+\mathcal{D}_n = \{(X^{(i)},Y^{(i)})\}_{i=1}^n,
+\qquad
+(X^{(i)},Y^{(i)}) \overset{\text{i.i.d.}}{\sim} P_{X,Y}.
+$$
+
+The phrase **i.i.d.** means independent and identically distributed. It is an assumption, not a guarantee. It can fail for time series, spatial data, repeated measurements, network data, and many real-world datasets.
+
+A learning algorithm is a map
+
+$$
+\mathcal{A}: \mathcal{D}_n \longmapsto \widehat{h}.
+$$
+
+The output $\widehat{h}$ is random because it depends on the random training dataset. Statistical learning theory asks how $\widehat{h}$ behaves on future data.
+
+::: {.math-anchor}
+**Learning algorithm as a function**
+
+$$
+\boxed{
+\mathcal{A}(\mathcal{D}_{\text{train}})=\widehat{h}
+}
+$$
+
+The algorithm takes training data as input and returns a fitted prediction rule.
+:::
+
+## Feature maps and representation
+
+Sometimes the raw input is not the final feature vector. We use a feature map
+
+$$
+\phi: \mathcal{X}_{\text{raw}} \longrightarrow \mathbb{R}^p.
+$$
+
+For example, if the raw input is a single number $x$, polynomial features of degree $3$ are
+
+$$
+\phi(x) =
+\begin{bmatrix}
+1 \\
+x \\
+x^2 \\
+x^3
+\end{bmatrix}.
+$$
+
+A linear model in the transformed features becomes nonlinear as a function of the raw input:
+
+$$
+h_\theta(x)
+= \theta^T\phi(x)
+= \theta_0 + \theta_1x + \theta_2x^2 + \theta_3x^3.
+$$
+
+This idea is central in polynomial regression, kernels, neural networks, and representation learning.
+
+## Intercept term and augmented data matrix
+
+Many linear models include an intercept:
+
+$$
+h_\theta(x) = \theta_0 + \theta_1x_1 + \cdots + \theta_dx_d.
+$$
+
+To write this as a matrix product, we add a feature equal to $1$:
+
+$$
+\widetilde{x}
+=
+\begin{bmatrix}
+1 \\
+x_1 \\
+\vdots \\
+x_d
+\end{bmatrix}
+\in \mathbb{R}^{d+1},
+\qquad
+\theta
+=
+\begin{bmatrix}
+\theta_0 \\
+\theta_1 \\
+\vdots \\
+\theta_d
+\end{bmatrix}.
+$$
+
+Then
+
+$$
+h_\theta(x)=\theta^T\widetilde{x}.
+$$
+
+For a full dataset,
+
+$$
+\widetilde{X}
+=
+\begin{bmatrix}
+1 & x_1^{(1)} & \cdots & x_d^{(1)} \\
+1 & x_1^{(2)} & \cdots & x_d^{(2)} \\
+\vdots & \vdots & \ddots & \vdots \\
+1 & x_1^{(n)} & \cdots & x_d^{(n)}
+\end{bmatrix}
+\in \mathbb{R}^{n\times(d+1)}.
+$$
+
+The vector of predictions is
+
+$$
+\widehat{y}=\widetilde{X}\theta.
+$$
+
+A dimension check gives
+
+$$
+\widetilde{X}\theta
+\in \mathbb{R}^{n\times(d+1)} \times \mathbb{R}^{d+1}
+\longrightarrow \mathbb{R}^n.
+$$
+
+## Scaling and standardization
+
+Many algorithms are sensitive to feature scale. Suppose feature $j$ has training mean $\mu_j$ and training standard deviation $s_j$. The standardized feature is
+
+$$
+z_j^{(i)} = \frac{x_j^{(i)}-\mu_j}{s_j}.
+$$
+
+In vector notation,
+
+$$
+z^{(i)} = D^{-1}(x^{(i)}-\mu),
+$$
+
+where
+
+$$
+D = \operatorname{diag}(s_1,\dots,s_d).
+$$
+
+::: {.callout-warning}
+The mean and standard deviation must be computed from the training set only. If the test set is used to compute preprocessing statistics, information has leaked from the test set into training.
+:::
+
+## Train, validation, and test sets
+
+The purpose of splitting data is to estimate future performance honestly.
+
+A common split is
+
+$$
+\mathcal{D}
+= \mathcal{D}_{\text{train}}
+\sqcup
+\mathcal{D}_{\text{val}}
+\sqcup
+\mathcal{D}_{\text{test}}.
+$$
+
+The roles are different.
+
+::: {.ml-card-grid}
+::: {.ml-card}
+**Training set**
+
+Used to fit model parameters.
+
+Example: estimate $\theta$ in linear regression.
+:::
+
+::: {.ml-card}
+**Validation set**
+
+Used to tune model choices.
+
+Example: choose polynomial degree, learning rate, regularization strength, or CNN architecture.
+:::
+
+::: {.ml-card}
+**Test set**
+
+Used once at the end for final evaluation.
+
+It should not guide modeling decisions.
+:::
+:::
+
+The test set estimates performance on new observations. If we repeatedly use the test set to choose models, it becomes a validation set and the final performance estimate becomes optimistic.
+
+## Data leakage
+
+**Data leakage** occurs when information not available at prediction time enters the training process. Leakage can make a model appear much better than it really is.
+
+Examples:
+
+1. Scaling features using the full dataset before splitting into train and test.
+2. Including a feature recorded after the target event.
+3. Duplicating nearly identical observations across train and test.
+4. Using patient visits from the same patient in both train and test when the goal is performance on new patients.
+5. Tuning hyperparameters repeatedly on the test set.
+
+A useful question is:
+
+$$
+\text{Would this information be available at the moment the prediction is made?}
+$$
+
+If the answer is no, the feature should not be used.
+
+## Interactive example 1: train/test split
+
+This interactive block uses Plotly from the global book header. It does **not** load Plotly.js again.
+
+<div id="ch02-split-demo" class="ml-interactive"></div>
+
+<script>
+(function(){
+  function ready(fn){ if(document.readyState !== "loading") fn(); else document.addEventListener("DOMContentLoaded", fn); }
+  function rng(seed){ let x = Math.sin(seed) * 10000; return x - Math.floor(x); }
+  function normal(seed){ let u = rng(seed) + 1e-9, v = rng(seed+200) + 1e-9; return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+  ready(function(){
+    const el = document.getElementById("ch02-split-demo");
+    if(!el) return;
+    if(!window.Plotly){ el.innerHTML = "<p>Plotly.js did not load. Check the global Plotly header.</p>"; return; }
+    el.innerHTML = '<div class="ml-controls"><strong>Train/test split:</strong> <label>training percent <input class="pct" type="range" min="40" max="90" step="5" value="75"></label><span class="readout"></span></div><div class="ml-plot" style="height:360px;"></div>';
+    const pct = el.querySelector(".pct");
+    const readout = el.querySelector(".readout");
+    const plot = el.querySelector(".ml-plot");
+    const n = 80;
+    const x = [], y = [];
+    for(let i=0;i<n;i++){
+      const xi = 10*rng(i+1);
+      x.push(xi);
+      y.push(2.0 + 1.5*xi + 1.6*normal(i+10));
+    }
+    const order = Array.from({length:n}, (_,i)=>i).sort((a,b)=>rng(a+999)-rng(b+999));
+    function draw(){
+      const nTrain = Math.floor(n * (+pct.value)/100);
+      const trainSet = new Set(order.slice(0,nTrain));
+      const trainX=[], trainY=[], testX=[], testY=[];
+      for(let i=0;i<n;i++){
+        if(trainSet.has(i)){ trainX.push(x[i]); trainY.push(y[i]); }
+        else { testX.push(x[i]); testY.push(y[i]); }
+      }
+      readout.textContent = ` train: ${trainX.length}, test: ${testX.length}`;
+      Plotly.react(plot, [
+        {x: trainX, y: trainY, mode:"markers", name:"training data"},
+        {x: testX, y: testY, mode:"markers", name:"test data", marker:{symbol:"x", size:9}}
+      ], {
+        margin:{l:45,r:20,t:35,b:45},
+        title:"Only training data are used to fit the model; test data are held out",
+        xaxis:{title:"feature x"},
+        yaxis:{title:"target y"},
+        font:{family:"system-ui, -apple-system, Segoe UI, sans-serif"}
+      }, {responsive:true});
+    }
+    pct.addEventListener("input", draw);
+    draw();
+  });
+})();
+</script>
+
+### Questions to ask
+
+- If the training set is too small, what might happen to the fitted model?
+- If the test set is too small, what might happen to the test error estimate?
+- Why should the test set not be used for feature selection or hyperparameter tuning?
+
+## Interactive example 2: feature scaling
+
+The next block shows why scaling matters. A feature with a large numerical scale can dominate Euclidean distance and gradient-based optimization.
+
+<div id="ch02-scaling-demo" class="ml-interactive"></div>
+
+<script>
+(function(){
+  function ready(fn){ if(document.readyState !== "loading") fn(); else document.addEventListener("DOMContentLoaded", fn); }
+  function rng(seed){ let x = Math.sin(seed) * 10000; return x - Math.floor(x); }
+  function normal(seed){ let u = rng(seed) + 1e-9, v = rng(seed+300) + 1e-9; return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+  ready(function(){
+    const el = document.getElementById("ch02-scaling-demo");
+    if(!el) return;
+    if(!window.Plotly){ el.innerHTML = "<p>Plotly.js did not load. Check the global Plotly header.</p>"; return; }
+    el.innerHTML = '<div class="ml-controls"><strong>Feature scaling:</strong> <select class="mode"><option value="raw">raw features</option><option value="scaled">standardized features</option></select><span class="readout"></span></div><div class="ml-plot" style="height:360px;"></div>';
+    const mode = el.querySelector(".mode");
+    const readout = el.querySelector(".readout");
+    const plot = el.querySelector(".ml-plot");
+    const n = 90;
+    const sqft=[], age=[], cls=[];
+    for(let i=0;i<n;i++){
+      const a = normal(i+1);
+      const b = normal(i+400);
+      sqft.push(2500 + 850*a);
+      age.push(50 + 25*b);
+      cls.push((0.0012*(sqft[i]-2500) - 0.035*(age[i]-50) + normal(i+800)*0.6 > 0) ? 1 : 0);
+    }
+    function mean(arr){ return arr.reduce((s,v)=>s+v,0)/arr.length; }
+    function sd(arr){ const m=mean(arr); return Math.sqrt(arr.reduce((s,v)=>s+(v-m)*(v-m),0)/(arr.length-1)); }
+    const ms=mean(sqft), ss=sd(sqft), ma=mean(age), sa=sd(age);
+    function draw(){
+      const scaled = mode.value === "scaled";
+      const x = scaled ? sqft.map(v=>(v-ms)/ss) : sqft;
+      const y = scaled ? age.map(v=>(v-ma)/sa) : age;
+      readout.textContent = scaled ? " mean 0, standard deviation 1" : " square feet dominates the raw scale";
+      Plotly.react(plot, [
+        {x:x.filter((_,i)=>cls[i]===0), y:y.filter((_,i)=>cls[i]===0), mode:"markers", name:"class 0"},
+        {x:x.filter((_,i)=>cls[i]===1), y:y.filter((_,i)=>cls[i]===1), mode:"markers", name:"class 1"}
+      ], {
+        margin:{l:55,r:20,t:35,b:50},
+        title: scaled ? "Standardized feature space" : "Raw feature space",
+        xaxis:{title: scaled ? "standardized square feet" : "square feet"},
+        yaxis:{title: scaled ? "standardized age" : "age"},
+        font:{family:"system-ui, -apple-system, Segoe UI, sans-serif"}
+      }, {responsive:true});
+    }
+    mode.addEventListener("change", draw);
+    draw();
+  });
+})();
+</script>
+
+## Interactive example 3: data, features, model, prediction
+
+The following reusable book interactive shows a small scatterplot model. It is intentionally simple: its purpose is to reinforce the idea that feature choices determine what the model can learn.
+
+<div class="ml-interactive" data-demo="scatter"></div>
+
+## Python example 1: create a design matrix from a small housing table
+
+The following example builds a small tabular dataset, selects features and target, encodes a categorical variable, and constructs a design matrix.
+
+```{python}
+#| label: ch02-python-design-matrix
+#| code-fold: true
+#| fig-cap: "Constructing a design matrix from a small housing-style table."
+
+import numpy as np
+import pandas as pd
+
+houses = pd.DataFrame({
+    "BEDS": [3, 3, 4, 7, 4, 2, 5, 4],
+    "BATHS": [3.0, 2.5, 2.5, 4.5, 4.0, 1.5, 3.5, 1.5],
+    "LOCATION": [
+        "Newton", "Newton", "Newton Corner", "Newton Center",
+        "West Newton", "Newton Corner", "West Newton", "Auburndale"
+    ],
+    "SQUARE_FEET": [2969, 1566, 2532, 6748, 4200, 1344, 4000, 1750],
+    "LOT_SIZE": [15014, 5582, 6273, 26607, 20446, 5559, 12006, 8222],
+    "YEAR_BUILT": [1967, 1922, 1953, 1902, 2007, 1851, 1912, 1893],
+    "PRICE": [1090000, 805000, 905000, 2660000, 1925000, 775000, 1800000, 885000]
+})
+
+print(houses)
+
+# Define target and raw feature table.
+y = houses["PRICE"]
+X_raw = houses[["BEDS", "BATHS", "LOCATION", "SQUARE_FEET", "LOT_SIZE", "YEAR_BUILT"]]
+
+# One-hot encode the categorical feature LOCATION.
+X_encoded = pd.get_dummies(X_raw, columns=["LOCATION"], drop_first=False, dtype=float)
+
+# Add an intercept column for linear models.
+X_design = pd.concat([
+    pd.Series(1.0, index=X_encoded.index, name="Intercept"),
+    X_encoded
+], axis=1)
+
+print("\nDesign matrix shape:", X_design.shape)
+print("Response vector shape:", y.shape)
+print("\nColumns:")
+print(list(X_design.columns))
+
+X_design.head()
+```
+
+### What to notice
+
+The original table contains mixed feature types. After encoding, the design matrix is numerical. A linear model cannot directly multiply a string such as `West Newton` by a coefficient. We must define a mathematical representation first.
+
+The intercept column makes the model
+
+$$
+h_\theta(x) = \theta_0 + \theta_1x_1 + \cdots + \theta_px_p
+$$
+
+available as a matrix product
+
+$$
+\widehat{y}=X_{\text{design}}\theta.
+$$
+
+## Python example 2: train/test split and leakage-safe preprocessing
+
+The next example demonstrates a clean workflow. The training set determines preprocessing parameters; the test set is transformed using those training parameters.
+
+```{python}
+#| label: ch02-python-leakage-safe-preprocessing
+#| code-fold: true
+#| fig-cap: "Leakage-safe preprocessing: fit preprocessing on training data only."
+
+import numpy as np
+import pandas as pd
+
+rng = np.random.default_rng(7243)
+
+# A slightly larger synthetic housing-like dataset.
+n = 120
+df = pd.DataFrame({
+    "BEDS": rng.integers(2, 8, size=n),
+    "BATHS": rng.choice([1.5, 2.0, 2.5, 3.0, 3.5, 4.0], size=n),
+    "LOCATION": rng.choice(["Newton", "Newton Corner", "West Newton", "Auburndale"], size=n),
+    "SQUARE_FEET": rng.normal(2800, 900, size=n).clip(700, 7000),
+    "LOT_SIZE": rng.normal(11000, 4500, size=n).clip(3000, 35000),
+    "YEAR_BUILT": rng.integers(1850, 2021, size=n)
+})
+
+location_effect = df["LOCATION"].map({
+    "Newton": 100000,
+    "Newton Corner": 0,
+    "West Newton": 180000,
+    "Auburndale": 50000
+}).to_numpy()
+
+noise = rng.normal(0, 120000, size=n)
+df["PRICE"] = (
+    250000
+    + 230 * df["SQUARE_FEET"].to_numpy()
+    + 15 * df["LOT_SIZE"].to_numpy()
+    + 35000 * df["BEDS"].to_numpy()
+    + location_effect
+    + noise
+)
+
+# Split first.
+indices = rng.permutation(n)
+n_train = int(0.75 * n)
+train_idx = indices[:n_train]
+test_idx = indices[n_train:]
+
+train = df.iloc[train_idx].reset_index(drop=True)
+test = df.iloc[test_idx].reset_index(drop=True)
+
+numeric_cols = ["BEDS", "BATHS", "SQUARE_FEET", "LOT_SIZE", "YEAR_BUILT"]
+cat_cols = ["LOCATION"]
+
+def prepare_features(frame, train_means=None, train_sds=None, train_columns=None):
+    """Prepare features using training means/sds and training columns."""
+    X_num = frame[numeric_cols].copy().astype(float)
+
+    if train_means is None:
+        train_means = X_num.mean()
+    if train_sds is None:
+        train_sds = X_num.std(ddof=1).replace(0, 1)
+
+    X_num_scaled = (X_num - train_means) / train_sds
+    X_cat = pd.get_dummies(frame[cat_cols], drop_first=False, dtype=float)
+    X = pd.concat([X_num_scaled, X_cat], axis=1)
+
+    if train_columns is not None:
+        X = X.reindex(columns=train_columns, fill_value=0.0)
+
+    return X, train_means, train_sds
+
+X_train, means, sds = prepare_features(train)
+X_test, _, _ = prepare_features(test, train_means=means, train_sds=sds, train_columns=X_train.columns)
+
+y_train = train["PRICE"].to_numpy()
+y_test = test["PRICE"].to_numpy()
+
+print("X_train shape:", X_train.shape)
+print("X_test shape:", X_test.shape)
+print("Same columns?", list(X_train.columns) == list(X_test.columns))
+print("Training numeric means after scaling:")
+print(X_train[numeric_cols].mean().round(6))
+```
+
+### What to notice
+
+This code follows the rule:
+
+$$
+\text{fit preprocessing on training data only, then apply to validation/test data}.
+$$
+
+The one-hot encoded columns must also match between training and test data. If a category appears in one split but not the other, the columns can become inconsistent unless we explicitly align them.
+
+## Python example 3: feature representation changes the model
+
+A feature map can make a simple linear model more flexible. The following example compares a raw feature model and a polynomial feature model.
+
+```{python}
+#| label: ch02-python-feature-map
+#| code-fold: true
+#| fig-cap: "A nonlinear pattern can become linear after a feature map."
+
+import numpy as np
+import matplotlib.pyplot as plt
+
+rng = np.random.default_rng(2026)
+n = 80
+x = np.linspace(-3, 3, n)
+y = 1.0 - 0.5 * x + 0.8 * x**2 + rng.normal(0, 0.8, size=n)
+
+# Model 1: linear in x.
+X1 = np.column_stack([np.ones(n), x])
+theta1 = np.linalg.lstsq(X1, y, rcond=None)[0]
+yhat1 = X1 @ theta1
+
+# Model 2: linear in transformed features [1, x, x^2].
+X2 = np.column_stack([np.ones(n), x, x**2])
+theta2 = np.linalg.lstsq(X2, y, rcond=None)[0]
+yhat2 = X2 @ theta2
+
+mse1 = np.mean((y - yhat1)**2)
+mse2 = np.mean((y - yhat2)**2)
+
+print("Linear feature MSE:", round(mse1, 3))
+print("Polynomial feature MSE:", round(mse2, 3))
+print("theta for polynomial features:", theta2.round(3))
+
+plt.figure(figsize=(7, 4.5))
+plt.scatter(x, y, label="data")
+plt.plot(x, yhat1, label="linear in x")
+plt.plot(x, yhat2, label="linear in [1, x, x^2]")
+plt.xlabel("x")
+plt.ylabel("y")
+plt.title("Feature maps change what a linear model can represent")
+plt.legend()
+plt.show()
+```
+
+The second model is still linear in its parameters:
+
+$$
+h_\theta(x)=\theta_0 + \theta_1x + \theta_2x^2.
+$$
+
+It is nonlinear in the raw input $x$, but linear in the feature vector
+
+$$
+\phi(x)=\begin{bmatrix}1 & x & x^2\end{bmatrix}^T.
+$$
+
+This distinction is important for polynomial regression, kernels, and neural-network feature learning.
+
+## Python example 4: image data as arrays and vectors
+
+CNN projects require students to understand image representation early. A grayscale image can be stored as a matrix, while a simple linear classifier may flatten it into a vector.
+
+```{python}
+#| label: ch02-python-image-representation
+#| code-fold: true
+#| fig-cap: "A small image can be represented as a matrix or flattened into a feature vector."
+
+import numpy as np
+import matplotlib.pyplot as plt
+
+# A toy 8 x 8 image representing a simple plus sign.
+image = np.array([
+    [0,0,0,1,1,0,0,0],
+    [0,0,0,1,1,0,0,0],
+    [0,0,0,1,1,0,0,0],
+    [1,1,1,1,1,1,1,1],
+    [1,1,1,1,1,1,1,1],
+    [0,0,0,1,1,0,0,0],
+    [0,0,0,1,1,0,0,0],
+    [0,0,0,1,1,0,0,0]
+], dtype=float)
+
+x_flat = image.reshape(-1)
+
+print("Image matrix shape:", image.shape)
+print("Flattened vector shape:", x_flat.shape)
+print("First 16 flattened entries:", x_flat[:16])
+
+plt.figure(figsize=(4, 4))
+plt.imshow(image, cmap="gray_r")
+plt.title("Toy 8 x 8 image")
+plt.axis("off")
+plt.show()
+```
+
+For a $28\times 28$ grayscale image,
+
+$$
+28\cdot 28 = 784,
+$$
+
+so flattening gives $x\in\mathbb{R}^{784}$. CNNs preserve the matrix structure, while a basic linear classifier treats the same image as a long vector.
+
+## Data quality and missing values
+
+Real datasets are rarely clean. Before training, inspect:
+
+- missing values;
+- duplicated rows;
+- inconsistent units;
+- impossible values;
+- outliers;
+- class imbalance;
+- data collection bias;
+- features that are unavailable at prediction time.
+
+Mathematically, missing data means some entries of $X$ are not observed. If $M_{ij}=1$ means $X_{ij}$ is missing, then the observed data are not simply $X$ but a pair
+
+$$
+(X_{\text{observed}}, M).
+$$
+
+The missingness pattern itself can contain information. For example, a missing lab test may indicate that a physician did not think the test was necessary.
+
+## Baselines begin with data
+
+A baseline model is the simplest reasonable model for a task. It should be defined before using advanced methods.
+
+For regression, common baselines include:
+
+$$
+\widehat{y}=\bar{y}_{\text{train}},
+$$
+
+or a simple one-feature linear model.
+
+For classification, common baselines include predicting the majority class:
+
+$$
+\widehat{y}=\arg\max_k \#\{i\in \mathcal{D}_{\text{train}}:y^{(i)}=k\}.
+$$
+
+For image classification, a baseline might be logistic regression on flattened pixels before trying a CNN. For text classification, a baseline might be Naive Bayes or logistic regression before trying transformers.
+
+## Mathematical checklist for data preparation
+
+::: {.ml-card-grid}
+::: {.ml-card}
+**Shape check**
+
+What are $n$, $d$, and the shape of $X$?
+
+Is $y$ aligned with the rows of $X$?
+:::
+
+::: {.ml-card}
+**Task check**
+
+Is the problem regression, classification, unsupervised learning, or sequence modeling?
+
+What is the prediction time?
+:::
+
+::: {.ml-card}
+**Encoding check**
+
+Are all model inputs numerical?
+
+Are categorical variables encoded correctly?
+:::
+
+::: {.ml-card}
+**Leakage check**
+
+Were preprocessing steps fit on training data only?
+
+Are future variables excluded?
+:::
+
+::: {.ml-card}
+**Metric check**
+
+Does the evaluation metric match the practical goal?
+
+Is there a baseline?
+:::
+:::
+
+## AI-assisted learning component
+
+AI tools are useful in data preparation because they can help inspect code, explain shapes, propose baselines, and identify possible leakage. They are also risky because they may invent columns, misunderstand the target, or silently change the prediction problem.
+
+### Good uses of AI
+
+- Ask for a dimension check of $X$, $y$, and model parameters.
+- Ask whether a feature could create data leakage.
+- Ask for a minimal example of one-hot encoding or standardization.
+- Ask for a checklist before training a model.
+- Ask for a plain-language description of a dataset schema.
+
+### Dangerous uses of AI
+
+- Letting AI decide the target variable without confirming the project goal.
+- Letting AI remove outliers without a statistical or domain reason.
+- Letting AI fill missing values in a way that uses the target variable.
+- Trusting AI-generated preprocessing code without checking train/test separation.
+- Accepting a project metric that does not match the real-world consequence.
+
+::: {.ai-box}
+**Prompt pattern: dataset schema**
+
+> I have a supervised learning dataset with columns `BEDS`, `BATHS`, `LOCATION`, `SQUARE_FEET`, `LOT_SIZE`, `YEAR_BUILT`, and `PRICE`. I want to predict `PRICE`. Identify the feature types, the target, possible encodings, and one risk of data leakage. Do not write model-training code yet.
+:::
+
+::: {.ai-box}
+**Prompt pattern: dimension check**
+
+> In my machine learning notation, $X\in\mathbb{R}^{n\times d}$, $y\in\mathbb{R}^n$, and I add an intercept column. What are the dimensions of $\widetilde{X}$, $\theta$, and $\widetilde{X}\theta$? Give a small example with $n=3$ and $d=2$.
+:::
+
+::: {.ai-box}
+**Prompt pattern: leakage audit**
+
+> Review this preprocessing plan for data leakage. I split the data into train and test. I standardize numerical columns, one-hot encode categorical columns, and then train a regression model. Tell me exactly which steps must be fit only on training data and what should be applied to validation/test data.
+:::
+
+### AI verification rule
+
+Before using AI-generated data-preparation advice, verify four things:
+
+1. **Column meaning:** Are the feature and target roles correct?
+2. **Prediction time:** Would each feature be available when the prediction is made?
+3. **Split discipline:** Was the split done before fitting preprocessing steps?
+4. **Shape consistency:** Do train, validation, and test matrices have the same columns in the same order?
+
+## Mini case studies
+
+### Case study 1: pass/fail classification
+
+Suppose a dataset contains sleep time, study time, and pass/fail outcome:
+
+$$
+x^{(i)} =
+\begin{bmatrix}
+\text{slept}^{(i)} \\
+\text{studied}^{(i)}
+\end{bmatrix},
+\qquad
+ y^{(i)}\in\{0,1\}.
+$$
+
+A binary classifier estimates
+
+$$
+P(Y=1\mid X=x).
+$$
+
+This prepares logistic regression, neural networks, and classification metrics.
+
+### Case study 2: medical image classification
+
+A CT image can be represented as an array of pixel or voxel intensities. A possible classification task is
+
+$$
+\text{medical image} \longmapsto \{\text{disease},\text{no disease}\}.
+$$
+
+Important data questions include:
+
+- Are images from the same patient split across train and test?
+- Are labels assigned consistently?
+- Are preprocessing steps fitted only on training data?
+- Is accuracy sufficient, or do recall and false negatives matter more?
+
+### Case study 3: time-series forecasting
+
+For a time series $(z_1,z_2,\dots,z_T)$, a supervised forecasting dataset may be built using windows:
+
+$$
+x^{(i)} =
+\begin{bmatrix}
+z_i \\
+z_{i+1} \\
+\vdots \\
+z_{i+m-1}
+\end{bmatrix},
+\qquad
+ y^{(i)}=z_{i+m}.
+$$
+
+Unlike ordinary i.i.d. tabular data, time series must respect temporal order. Random splitting can create leakage from the future into the past.
+
+## Lab connection
+
+Lab notebook: [`chapter-02-data-preparation.ipynb`](../labs/chapter-02-data-preparation.ipynb)
+
+The lab should ask students to:
+
+1. load a tabular dataset;
+2. identify feature types and target;
+3. construct $X$ and $y$;
+4. split into train/test;
+5. apply one-hot encoding and standardization safely;
+6. define regression and classification baselines;
+7. write a short leakage audit.
+
+## Exercises
+
+### Conceptual exercises
+
+1. For each problem below, identify the observation, features, and target.
+
+   a. Predict house price from property features.
+
+   b. Predict whether a student passes from sleep and study time.
+
+   c. Classify handwritten digits from images.
+
+   d. Cluster customers from purchase behavior.
+
+   e. Forecast next week's demand from previous daily demand.
+
+2. For each problem in Exercise 1, identify whether it is regression, binary classification, multiclass classification, clustering, or forecasting.
+
+3. Explain why `LOCATION` should usually not be encoded as arbitrary integers.
+
+4. Give an example of a feature that could cause data leakage in a medical prediction problem.
+
+5. Explain the difference between a validation set and a test set.
+
+### Mathematical exercises
+
+6. Let
+
+   $$
+   X=
+   \begin{bmatrix}
+   2 & 10 \\
+   3 & 20 \\
+   5 & 30 \\
+   7 & 40
+   \end{bmatrix}.
+   $$
+
+   What are $n$ and $d$? Add an intercept column and write $\widetilde{X}$.
+
+7. Suppose
+
+   $$
+   \theta=
+   \begin{bmatrix}
+   1 \\
+   2 \\
+   -1
+   \end{bmatrix},
+   \qquad
+   \widetilde{x}=
+   \begin{bmatrix}
+   1 \\
+   4 \\
+   6
+   \end{bmatrix}.
+   $$
+
+   Compute $\theta^T\widetilde{x}$.
+
+8. A categorical feature has four categories: A, B, C, D. Write the one-hot encoding of category C.
+
+9. A training feature has mean $10$ and standard deviation $2$. Standardize the value $x=13$.
+
+10. Let $X\in\mathbb{R}^{100\times 8}$. After adding an intercept and one-hot encoding a categorical feature with $5$ categories, what is the new number of columns if the original $8$ columns already included the categorical column?
+
+### Python exercises
+
+11. Create a small DataFrame with at least three numerical columns, one categorical column, and one target column. Build $X$ and $y$.
+
+12. One-hot encode the categorical column using `pd.get_dummies`.
+
+13. Add an intercept column to your design matrix.
+
+14. Split your data into training and test sets using a random permutation.
+
+15. Standardize numerical columns using training means and standard deviations only.
+
+16. Write a function that checks whether training and test matrices have the same columns in the same order.
+
+17. Construct a simple baseline for a regression target and compute its test MSE.
+
+18. Construct a simple baseline for a classification target and compute its test accuracy.
+
+### AI verification exercises
+
+19. Ask an AI tool to explain your dataset schema. Then check whether it correctly identified the target and feature types.
+
+20. Ask an AI tool to audit your preprocessing for leakage. Write one paragraph explaining whether you agree with its audit.
+
+21. Ask an AI tool to generate code for one-hot encoding and standardization. Modify the code so that preprocessing is fit on training data only.
+
+## Project connection
+
+Before choosing a model for the final project, students should write a one-page **data definition memo**.
+
+The memo should answer:
+
+1. What is one observation?
+2. What is the raw input?
+3. What is the mathematical feature representation $x$?
+4. What is the target $y$, if any?
+5. What is the prediction time?
+6. Which features are unavailable at prediction time?
+7. What is the baseline model?
+8. What is the evaluation metric?
+9. How will train, validation, and test sets be separated?
+10. What is the largest leakage risk?
+
+For CNN projects, the memo should also specify image size, channels, labels, patient/object-level splitting if relevant, and whether transfer learning will be used. For sequence projects, it should specify the time index, input window, prediction horizon, and whether random splitting is allowed.
+
+## Chapter summary
+
+Machine learning data preparation is the process of turning real-world objects into mathematical inputs and targets. The core objects are
+
+$$
+\mathcal{D}_n, \qquad X, \qquad y, \qquad x^{(i)}, \qquad y^{(i)}, \qquad \phi(x).
+$$
+
+A successful workflow requires more than building a model. It requires clear task formulation, correct feature encoding, careful train/validation/test separation, leakage-safe preprocessing, and a baseline.
+
+In the next chapter, we review the mathematical toolkit needed to analyze these objects: vectors, matrices, norms, projections, gradients, Hessians, probability, expectation, and covariance.
+
+## Further reading
+
+Good references for this chapter include @james2021islr, @hastie2009esl, @bishop2006prml, @murphy2012mlpp, and @geron2019hands.

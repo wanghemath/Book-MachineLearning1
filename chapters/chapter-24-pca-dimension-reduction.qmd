@@ -1,0 +1,1318 @@
+# PCA and Dimension Reduction
+
+::: {.ml-note}
+**Source lecture-note connection:** Section 16 Principal Components Analysis.  
+Your lecture notes present PCA through dimension reduction, SVD, principal components, PCA regression, PCA classification, and nonlinear PCA. This chapter follows that structure, but places PCA after supervised models, neural networks, CNNs, sequence models, transformers, Naive Bayes, kNN, trees, and SVM so students can use PCA both as an unsupervised method and as a practical diagnostic tool for modern ML projects.
+:::
+
+## Chapter overview
+
+High-dimensional data are everywhere in modern machine learning:
+
+- an image may have thousands or millions of pixel values;
+- a gene-expression sample may have tens of thousands of measurements;
+- a text document may have a vocabulary vector with thousands of entries;
+- a CNN or transformer may convert each example into a feature vector in hundreds or thousands of dimensions;
+- a tabular dataset may contain many correlated measurements.
+
+Dimension reduction tries to replace a high-dimensional representation by a lower-dimensional one while preserving the most important structure. Principal component analysis, or **PCA**, is the most important first method for this task.
+
+The central idea is simple:
+
+$$
+\text{find the directions in feature space along which the data vary the most.}
+$$
+
+PCA constructs new coordinates, called **principal components**, as linear combinations of the original features. If the original data matrix is
+
+$$
+X\in\mathbb R^{n\times d},
+$$
+
+where rows are observations and columns are features, PCA finds orthonormal directions
+
+$$
+v_1,v_2,\ldots,v_d\in\mathbb R^d
+$$
+
+such that the first direction captures the largest possible variance, the second captures the largest remaining variance subject to being orthogonal to the first, and so on.
+
+The lower-dimensional representation of the data using the first $k$ components is
+
+$$
+Z_k = X_c V_k,
+$$
+
+where $X_c$ is the centered data matrix and
+
+$$
+V_k = [v_1\ v_2\ \cdots\ v_k]\in\mathbb R^{d\times k}.
+$$
+
+The matrix $Z_k\in\mathbb R^{n\times k}$ contains the **PCA scores**. These are the coordinates of the original observations in the new principal-component coordinate system.
+
+::: {.math-anchor}
+PCA is simultaneously:
+
+1. a variance-maximizing projection method;
+2. a best low-rank approximation method;
+3. an eigendecomposition of the sample covariance matrix;
+4. an SVD method for the centered data matrix;
+5. a practical visualization, compression, denoising, and feature-engineering tool.
+:::
+
+This chapter develops all five viewpoints.
+
+## Learning goals
+
+After studying this chapter, students should be able to:
+
+1. explain why dimension reduction is useful in machine learning;
+2. center and scale a data matrix correctly;
+3. formulate PCA as a variance-maximization problem;
+4. derive the first principal component using the Rayleigh quotient;
+5. connect PCA to eigenvectors of the covariance matrix;
+6. connect PCA to the singular value decomposition of the centered data matrix;
+7. compute PCA scores, loadings, explained variance, and reconstructed data;
+8. explain why PCA gives the best rank-$k$ linear approximation under squared-error loss;
+9. choose the number of components using cumulative explained variance and validation performance;
+10. use PCA for visualization, denoising, compression, regression, and classification pipelines;
+11. identify common mistakes such as not centering, not scaling, or fitting PCA before the train/test split;
+12. compare PCA with autoencoders, embeddings, and nonlinear dimension reduction;
+13. use AI tools to check PCA derivations and code without accepting unsupported claims.
+
+## Motivating problem: many features, few meaningful directions
+
+Suppose we measure $d=500$ numerical features for each of $n=200$ observations. The raw data live in $\mathbb R^{500}$, which is too high-dimensional to visualize directly. But it may be that most variation is controlled by only a few hidden factors.
+
+For example:
+
+- house characteristics may be controlled by size, location quality, and age;
+- image variation may be controlled by pose, lighting, and object type;
+- gene-expression data may be controlled by biological pathways;
+- student performance data may be controlled by preparation, time investment, and test difficulty;
+- CNN features may contain a few dominant semantic directions.
+
+PCA looks for a low-dimensional linear coordinate system that makes this hidden structure visible.
+
+The PCA workflow is:
+
+$$
+\text{data matrix}
+\longrightarrow
+\text{center/scale}
+\longrightarrow
+\text{covariance or SVD}
+\longrightarrow
+\text{principal components}
+\longrightarrow
+\text{scores/visualization/reconstruction/modeling}.
+$$
+
+::: {.callout-tip}
+## PCA is unsupervised
+
+PCA uses only the feature matrix $X$, not labels $y$. If the labels are later used for classification or regression, then PCA must be fit only on the training data inside the training pipeline. Otherwise, information from the test set leaks into the model.
+:::
+
+## The data matrix
+
+Let
+
+$$
+X=\begin{bmatrix}
+- & x_1^T & -\\
+- & x_2^T & -\\
+& \vdots & \\
+- & x_n^T & -
+\end{bmatrix}
+\in\mathbb R^{n\times d},
+$$
+
+where each row $x_i^T$ is one observation and each column is one feature.
+
+The sample mean vector is
+
+$$
+\bar x = \frac1n\sum_{i=1}^n x_i\in\mathbb R^d.
+$$
+
+The centered data matrix is
+
+$$
+X_c = X - \mathbf 1 \bar x^T,
+$$
+
+where $\mathbf 1\in\mathbb R^n$ is the all-ones vector.
+
+Equivalently, the $i$th centered observation is
+
+$$
+x_i^c=x_i-\bar x.
+$$
+
+PCA is normally applied to $X_c$, not to the uncentered data matrix. Centering moves the cloud of data so that its empirical mean is the origin.
+
+::: {.callout-warning}
+## Common mistake: forgetting to center
+
+Without centering, the first component may point toward the mean of the data rather than the direction of largest variation around the mean. Standard PCA assumes centered data.
+:::
+
+## Sample covariance matrix
+
+The sample covariance matrix is
+
+$$
+S=\frac1{n-1}X_c^T X_c\in\mathbb R^{d\times d}.
+$$
+
+The entry $S_{jk}$ measures how features $j$ and $k$ vary together:
+
+$$
+S_{jk}=\frac1{n-1}\sum_{i=1}^n (x_{ij}-\bar x_j)(x_{ik}-\bar x_k).
+$$
+
+The diagonal entries are sample variances:
+
+$$
+S_{jj}=\frac1{n-1}\sum_{i=1}^n (x_{ij}-\bar x_j)^2.
+$$
+
+The covariance matrix is symmetric and positive semidefinite:
+
+$$
+S=S^T,
+\qquad
+u^T S u\ge 0
+\quad\text{for all }u\in\mathbb R^d.
+$$
+
+Indeed,
+
+$$
+u^T S u = \frac1{n-1}\|X_c u\|_2^2\ge 0.
+$$
+
+This quadratic form has a useful interpretation. If we project the centered data onto a unit direction $u$, then the projected scalar values are
+
+$$
+z_i = u^T x_i^c.
+$$
+
+The sample variance of these projected values is
+
+$$
+\operatorname{Var}(X_cu)=\frac1{n-1}\sum_{i=1}^n (u^Tx_i^c)^2
+=\frac1{n-1}\|X_cu\|_2^2
+=u^T S u.
+$$
+
+So $u^TSu$ is the variance of the data after projection onto direction $u$.
+
+## The first principal component
+
+The first principal component direction is the unit vector that maximizes projected variance:
+
+$$
+v_1=\arg\max_{\|u\|_2=1} u^T S u.
+$$
+
+This is a constrained optimization problem. Introduce a Lagrange multiplier $\lambda$ for the constraint $u^Tu=1$:
+
+$$
+\mathcal L(u,\lambda)=u^TSu-\lambda(u^Tu-1).
+$$
+
+Taking the gradient with respect to $u$ gives
+
+$$
+\nabla_u \mathcal L = 2Su-2\lambda u.
+$$
+
+At a critical point,
+
+$$
+Su=\lambda u.
+$$
+
+Thus the maximizing directions are eigenvectors of the covariance matrix. The objective value at an eigenvector is
+
+$$
+u^T S u=\lambda u^Tu=\lambda.
+$$
+
+Therefore, the maximum is achieved by an eigenvector corresponding to the largest eigenvalue:
+
+$$
+Sv_1=\lambda_1v_1,
+\qquad
+\lambda_1\ge \lambda_2\ge\cdots\ge\lambda_d\ge 0.
+$$
+
+The first principal component direction $v_1$ captures variance $\lambda_1$.
+
+::: {.math-anchor}
+The first principal component is the eigenvector of the covariance matrix with largest eigenvalue.
+:::
+
+## Further principal components
+
+The second principal component should capture as much remaining variance as possible, but it must be orthogonal to the first:
+
+$$
+v_2=\arg\max_{\|u\|_2=1,\ u^Tv_1=0} u^T S u.
+$$
+
+The solution is the eigenvector corresponding to the second largest eigenvalue:
+
+$$
+Sv_2=\lambda_2v_2.
+$$
+
+Continuing in this way, PCA produces orthonormal directions
+
+$$
+V=[v_1\ v_2\ \cdots\ v_d],
+\qquad
+V^TV=I_d,
+$$
+
+with
+
+$$
+SV=V\Lambda,
+\qquad
+\Lambda=\operatorname{diag}(\lambda_1,\ldots,\lambda_d).
+$$
+
+The eigenvalues measure variances along the corresponding principal directions.
+
+## PCA scores and loadings
+
+The **loading vectors** are the principal component directions:
+
+$$
+v_1,\ldots,v_d.
+$$
+
+The first $k$ loadings form
+
+$$
+V_k=[v_1\ \cdots\ v_k]\in\mathbb R^{d\times k}.
+$$
+
+The **score matrix** is
+
+$$
+Z_k=X_cV_k\in\mathbb R^{n\times k}.
+$$
+
+The row $z_i^T$ is the lower-dimensional coordinate vector for observation $i$.
+
+Dimension check:
+
+$$
+X_cV_k:
+\quad
+(n\times d)(d\times k)=n\times k.
+$$
+
+::: {.callout-tip}
+## Scores vs. loadings
+
+- Loadings $V_k$ describe directions in the original feature space.
+- Scores $Z_k$ are the coordinates of observations in the new PCA coordinate system.
+
+In `scikit-learn`, `pca.components_` stores loading vectors as rows, so its shape is `(k, d)`. Mathematically, many texts write $V_k$ with loading vectors as columns, so $V_k$ has shape $d\times k$.
+:::
+
+## Explained variance
+
+The total variance in the centered data is
+
+$$
+\operatorname{tr}(S)=\sum_{j=1}^d S_{jj}.
+$$
+
+Because the trace equals the sum of eigenvalues,
+
+$$
+\operatorname{tr}(S)=\sum_{j=1}^d \lambda_j.
+$$
+
+The proportion of variance explained by component $j$ is
+
+$$
+\frac{\lambda_j}{\sum_{\ell=1}^d\lambda_\ell}.
+$$
+
+The cumulative proportion explained by the first $k$ components is
+
+$$
+\frac{\lambda_1+\cdots+\lambda_k}{\lambda_1+\cdots+\lambda_d}.
+$$
+
+A scree plot displays $\lambda_j$ or the explained variance ratio as a function of $j$. A cumulative explained variance plot displays the cumulative ratio as a function of $k$.
+
+::: {.callout-warning}
+## Explained variance is not the same as predictive accuracy
+
+For supervised learning, a component with small variance can still be highly predictive of $y$. PCA does not know the labels. Use cross-validation to decide whether PCA improves a supervised model.
+:::
+
+## Interactive example 1: rotating a two-dimensional data cloud
+
+The plot below shows a two-dimensional centered data cloud. Move the angle slider to rotate a projection direction. The projected variance is largest when the direction aligns with the first principal component.
+
+```{=html}
+<div class="ml-interactive" id="ch24-pca-rotation-demo">
+  <div class="interactive-header">
+    <h3>Interactive: variance along a projection direction</h3>
+    <p>Move the angle and watch the projected variance. PCA chooses the direction with maximum projected variance.</p>
+  </div>
+  <div class="controls">
+    <label for="ch24-angle-slider">Angle: <span id="ch24-angle-value">30</span> degrees</label>
+    <input id="ch24-angle-slider" type="range" min="0" max="180" step="1" value="30">
+    <span id="ch24-var-value" style="margin-left:1rem;font-weight:600;"></span>
+  </div>
+  <div id="ch24-pca-rotation-plot" style="width:100%;height:520px;"></div>
+</div>
+
+<script>
+(function(){
+  const X = [];
+  for(let i=0;i<160;i++){
+    const t = -3 + 6*i/159;
+    const noise1 = 0.35*Math.sin(4.1*i) + 0.18*Math.cos(1.7*i);
+    const noise2 = 0.25*Math.cos(3.3*i) - 0.14*Math.sin(2.8*i);
+    const x = 1.15*t + noise1;
+    const y = 0.52*t + noise2;
+    X.push([x,y]);
+  }
+  const meanX = X.reduce((s,p)=>s+p[0],0)/X.length;
+  const meanY = X.reduce((s,p)=>s+p[1],0)/X.length;
+  for(const p of X){ p[0]-=meanX; p[1]-=meanY; }
+
+  function varianceAlong(angleDeg){
+    const a = angleDeg*Math.PI/180;
+    const u = [Math.cos(a), Math.sin(a)];
+    const z = X.map(p => p[0]*u[0] + p[1]*u[1]);
+    const m = z.reduce((s,v)=>s+v,0)/z.length;
+    return z.reduce((s,v)=>s+(v-m)*(v-m),0)/(z.length-1);
+  }
+
+  function draw(){
+    const angle = parseFloat(document.getElementById('ch24-angle-slider').value);
+    document.getElementById('ch24-angle-value').innerText = angle.toFixed(0);
+    const a = angle*Math.PI/180;
+    const u = [Math.cos(a), Math.sin(a)];
+    const variance = varianceAlong(angle);
+    document.getElementById('ch24-var-value').innerText = 'projected variance = ' + variance.toFixed(3);
+
+    const xs = X.map(p=>p[0]);
+    const ys = X.map(p=>p[1]);
+    const data = {x:xs, y:ys, mode:'markers', type:'scatter', name:'centered data', marker:{size:7, opacity:0.65}};
+    const line = {x:[-3.8*u[0],3.8*u[0]], y:[-3.8*u[1],3.8*u[1]], mode:'lines', type:'scatter', name:'projection direction', line:{width:5}};
+    const projected = X.slice(0,28).map(p => {
+      const z = p[0]*u[0] + p[1]*u[1];
+      return {x:[p[0], z*u[0]], y:[p[1], z*u[1]], mode:'lines', type:'scatter', showlegend:false, line:{width:1, dash:'dot'}};
+    });
+    Plotly.react('ch24-pca-rotation-plot', [data,line].concat(projected), {
+      margin:{l:50,r:20,t:20,b:50},
+      xaxis:{title:'feature 1', range:[-4,4], zeroline:true},
+      yaxis:{title:'feature 2', range:[-3,3], scaleanchor:'x', scaleratio:1, zeroline:true},
+      legend:{orientation:'h'},
+      paper_bgcolor:'rgba(0,0,0,0)',
+      plot_bgcolor:'rgba(0,0,0,0)'
+    }, {responsive:true});
+  }
+  document.getElementById('ch24-angle-slider').addEventListener('input', draw);
+  draw();
+})();
+</script>
+```
+
+## PCA through the singular value decomposition
+
+The covariance matrix approach is conceptually useful, but computationally PCA is often performed using the singular value decomposition of the centered data matrix:
+
+$$
+X_c = U\Sigma V^T.
+$$
+
+Here:
+
+- $U\in\mathbb R^{n\times r}$ contains left singular vectors;
+- $\Sigma\in\mathbb R^{r\times r}$ contains singular values $\sigma_1\ge\sigma_2\ge\cdots\ge\sigma_r>0$;
+- $V\in\mathbb R^{d\times r}$ contains right singular vectors;
+- $r=\operatorname{rank}(X_c)$.
+
+The covariance matrix is
+
+$$
+S=\frac1{n-1}X_c^TX_c.
+$$
+
+Substitute the SVD:
+
+$$
+X_c^TX_c
+=
+(V\Sigma U^T)(U\Sigma V^T)
+=
+V\Sigma^2V^T.
+$$
+
+Thus
+
+$$
+S=V\left(\frac{\Sigma^2}{n-1}\right)V^T.
+$$
+
+So the right singular vectors of $X_c$ are the principal component directions, and the eigenvalues of the covariance matrix are
+
+$$
+\lambda_j=\frac{\sigma_j^2}{n-1}.
+$$
+
+The PCA scores are
+
+$$
+Z_k=X_cV_k=U_k\Sigma_k.
+$$
+
+This identity is important because it links PCA directly to numerical linear algebra.
+
+::: {.callout-tip}
+## Why SVD is often preferred
+
+Computing the covariance matrix $X_c^TX_c$ can square the condition number and may be inefficient when $d$ is large. SVD works directly with $X_c$ and is generally more stable.
+:::
+
+## PCA as best low-rank approximation
+
+PCA is also the solution to a reconstruction problem. Suppose we want to approximate each centered observation by its projection onto a $k$-dimensional linear subspace.
+
+Let $V_k\in\mathbb R^{d\times k}$ have orthonormal columns. The projection of $X_c$ onto the span of $V_k$ is
+
+$$
+\widehat X_k = X_c V_k V_k^T.
+$$
+
+The reconstruction error is
+
+$$
+\|X_c-\widehat X_k\|_F^2
+=
+\|X_c-X_cV_kV_k^T\|_F^2.
+$$
+
+PCA chooses the subspace that minimizes this error:
+
+$$
+V_k = \arg\min_{Q^TQ=I_k}\|X_c-X_cQQ^T\|_F^2.
+$$
+
+The solution is given by the first $k$ right singular vectors of $X_c$.
+
+By the Eckart--Young theorem, the best rank-$k$ approximation to $X_c$ in Frobenius norm is
+
+$$
+X_{c,k}=U_k\Sigma_kV_k^T.
+$$
+
+The squared reconstruction error is
+
+$$
+\|X_c-X_{c,k}\|_F^2
+=
+\sum_{j=k+1}^r \sigma_j^2.
+$$
+
+This gives another interpretation of explained variance. Keeping the first $k$ components keeps the largest $k$ singular values and discards the smaller ones.
+
+## Interactive example 2: explained variance and reconstruction error
+
+The slider controls the number of retained components. As $k$ increases, cumulative explained variance increases and reconstruction error decreases.
+
+```{=html}
+<div class="ml-interactive" id="ch24-explained-variance-demo">
+  <div class="interactive-header">
+    <h3>Interactive: explained variance and reconstruction error</h3>
+    <p>Keep more components and compare cumulative explained variance with remaining reconstruction error.</p>
+  </div>
+  <div class="controls">
+    <label for="ch24-k-slider">Number of components k: <span id="ch24-k-value">2</span></label>
+    <input id="ch24-k-slider" type="range" min="1" max="10" step="1" value="2">
+    <span id="ch24-ev-value" style="margin-left:1rem;font-weight:600;"></span>
+  </div>
+  <div id="ch24-explained-variance-plot" style="width:100%;height:480px;"></div>
+</div>
+
+<script>
+(function(){
+  const lambdas = [5.2, 2.1, 0.9, 0.55, 0.32, 0.21, 0.13, 0.09, 0.05, 0.03];
+  const total = lambdas.reduce((a,b)=>a+b,0);
+  const ratios = lambdas.map(v=>v/total);
+  const cumulative = [];
+  ratios.reduce((s,v,i)=>{ cumulative[i]=s+v; return s+v; },0);
+  const remaining = cumulative.map(c=>1-c);
+
+  function draw(){
+    const k = parseInt(document.getElementById('ch24-k-slider').value);
+    document.getElementById('ch24-k-value').innerText = k;
+    document.getElementById('ch24-ev-value').innerText = 'cumulative explained variance = ' + (100*cumulative[k-1]).toFixed(1) + '%';
+    const x = Array.from({length:10}, (_,i)=>i+1);
+    const bars = {x:x, y:ratios, type:'bar', name:'individual explained variance'};
+    const cum = {x:x, y:cumulative, type:'scatter', mode:'lines+markers', name:'cumulative explained variance', yaxis:'y'};
+    const rem = {x:x, y:remaining, type:'scatter', mode:'lines+markers', name:'relative reconstruction error', line:{dash:'dash'}};
+    const chosen = {x:[k,k], y:[0,1], mode:'lines', type:'scatter', name:'chosen k', line:{width:3, dash:'dot'}};
+    Plotly.react('ch24-explained-variance-plot', [bars,cum,rem,chosen], {
+      margin:{l:60,r:20,t:20,b:50},
+      xaxis:{title:'component index', dtick:1},
+      yaxis:{title:'proportion', range:[0,1.05], tickformat:'.0%'},
+      legend:{orientation:'h'},
+      paper_bgcolor:'rgba(0,0,0,0)',
+      plot_bgcolor:'rgba(0,0,0,0)'
+    }, {responsive:true});
+  }
+  document.getElementById('ch24-k-slider').addEventListener('input', draw);
+  draw();
+})();
+</script>
+```
+
+## Centering, scaling, and standardization
+
+PCA is sensitive to feature scale. If one feature is measured in dollars and another in percentages, the dollar-valued feature may dominate the covariance matrix only because of its unit of measurement.
+
+There are two common choices.
+
+### Covariance PCA
+
+Use centered but not standardized features:
+
+$$
+X_c=X-\mathbf1\bar x^T.
+$$
+
+This is appropriate when all features are measured in comparable units or when original variance scale is meaningful.
+
+### Correlation PCA
+
+Standardize each feature:
+
+$$
+\widetilde X_{ij}=\frac{X_{ij}-\bar x_j}{s_j},
+$$
+
+where $s_j$ is the sample standard deviation of feature $j$.
+
+This is equivalent to applying PCA to the sample correlation matrix. It is appropriate when features have different units or scales.
+
+::: {.callout-warning}
+## Scaling must be fit on training data only
+
+For supervised pipelines, do not standardize using the full dataset before splitting. The scaler must be fit on the training data only. The same rule applies to PCA.
+:::
+
+## Choosing the number of components
+
+There is no universal rule for choosing $k$. Common strategies include:
+
+1. **Explained variance threshold:** choose the smallest $k$ with, for example, 90% or 95% cumulative explained variance.
+2. **Scree plot elbow:** look for a point where additional components add little variance.
+3. **Cross-validation:** choose $k$ by downstream validation performance.
+4. **Interpretability:** choose $k$ small enough that components can be inspected and explained.
+5. **Compression constraints:** choose $k$ based on memory or speed requirements.
+
+For unsupervised visualization, $k=2$ or $k=3$ is common. For supervised learning, choose $k$ by validation performance, not only by explained variance.
+
+## PCA for visualization
+
+PCA is often used to visualize high-dimensional datasets by plotting the first two or three scores:
+
+$$
+Z_2=X_cV_2\in\mathbb R^{n\times 2}.
+$$
+
+A scatter plot of the columns of $Z_2$ shows the data in the most variable two-dimensional linear projection.
+
+This is useful for:
+
+- checking whether classes separate visually;
+- detecting outliers;
+- finding batch effects;
+- visualizing CNN or transformer embeddings;
+- comparing datasets before and after preprocessing.
+
+However, visualization can be misleading. If class separation occurs in a low-variance direction, it may not appear in the first two principal components.
+
+## PCA for denoising and compression
+
+If the signal lies mostly in a low-dimensional subspace and noise is spread across many directions, then keeping only the first $k$ components can reduce noise.
+
+The rank-$k$ reconstruction is
+
+$$
+\widehat X_k = Z_kV_k^T+\mathbf1\bar x^T.
+$$
+
+In terms of the original data,
+
+$$
+\widehat X_k = X_cV_kV_k^T+\mathbf1\bar x^T.
+$$
+
+This is a compressed representation because instead of storing all $nd$ entries of $X$, we store:
+
+- the scores $Z_k\in\mathbb R^{n\times k}$;
+- the loadings $V_k\in\mathbb R^{d\times k}$;
+- the mean vector $\bar x\in\mathbb R^d$.
+
+If $k\ll d$, the representation is much smaller.
+
+## Interactive example 3: image-style compression
+
+This demo treats a small grayscale image as a matrix and uses low-rank SVD approximations. This is not exactly feature-space PCA on rows of a data table, but it uses the same singular-value idea.
+
+```{=html}
+<div class="ml-interactive" id="ch24-image-compression-demo">
+  <div class="interactive-header">
+    <h3>Interactive: low-rank image compression</h3>
+    <p>Keep more singular values and watch the matrix image become more detailed.</p>
+  </div>
+  <div class="controls">
+    <label for="ch24-rank-slider">Rank k: <span id="ch24-rank-value">4</span></label>
+    <input id="ch24-rank-slider" type="range" min="1" max="20" step="1" value="4">
+    <span id="ch24-rank-info" style="margin-left:1rem;font-weight:600;"></span>
+  </div>
+  <div id="ch24-image-compression-plot" style="width:100%;height:480px;"></div>
+</div>
+
+<script>
+(function(){
+  const n = 40;
+  const img = [];
+  for(let i=0;i<n;i++){
+    const row = [];
+    for(let j=0;j<n;j++){
+      const x = (j-20)/20;
+      const y = (i-20)/20;
+      const blob1 = Math.exp(-8*((x+0.35)*(x+0.35)+(y+0.25)*(y+0.25)));
+      const blob2 = 0.85*Math.exp(-12*((x-0.32)*(x-0.32)+(y-0.25)*(y-0.25)));
+      const ridge = 0.35*Math.exp(-30*(y-0.45*x)*(y-0.45*x));
+      const wave = 0.10*Math.sin(12*x+5*y);
+      row.push(blob1 + blob2 + ridge + wave);
+    }
+    img.push(row);
+  }
+
+  function matVecMul(A,v){ return A.map(row => row.reduce((s,a,k)=>s+a*v[k],0)); }
+  function norm(v){ return Math.sqrt(v.reduce((s,a)=>s+a*a,0)); }
+  function outer(u,v,s){ return u.map(ui => v.map(vj => s*ui*vj)); }
+  function subtract(A,B){ return A.map((row,i)=>row.map((a,j)=>a-B[i][j])); }
+  function add(A,B){ return A.map((row,i)=>row.map((a,j)=>a+B[i][j])); }
+  function transpose(A){ return A[0].map((_,j)=>A.map(row=>row[j])); }
+
+  // Simple power-iteration deflation for demo only.
+  let R = img.map(row=>row.slice());
+  const parts = [];
+  for(let c=0;c<20;c++){
+    let v = Array.from({length:n}, (_,j)=>Math.sin((j+1)*(c+1))+0.1*Math.cos(3*j+c));
+    let nv = norm(v); v = v.map(x=>x/nv);
+    for(let it=0;it<35;it++){
+      const Rt = transpose(R);
+      let u = matVecMul(R, v);
+      let nu = norm(u); if(nu===0) break; u = u.map(x=>x/nu);
+      v = matVecMul(Rt, u);
+      nv = norm(v); if(nv===0) break; v = v.map(x=>x/nv);
+    }
+    let u = matVecMul(R, v);
+    const sigma = norm(u);
+    if(sigma < 1e-8) break;
+    u = u.map(x=>x/sigma);
+    parts.push({u:u, v:v, sigma:sigma});
+    R = subtract(R, outer(u,v,sigma));
+  }
+
+  function reconstruct(k){
+    let A = Array.from({length:n}, () => Array.from({length:n}, () => 0));
+    for(let c=0;c<k;c++){
+      A = add(A, outer(parts[c].u, parts[c].v, parts[c].sigma));
+    }
+    return A;
+  }
+
+  const totalEnergy = parts.reduce((s,p)=>s+p.sigma*p.sigma,0);
+  function draw(){
+    const k = parseInt(document.getElementById('ch24-rank-slider').value);
+    document.getElementById('ch24-rank-value').innerText = k;
+    const kept = parts.slice(0,k).reduce((s,p)=>s+p.sigma*p.sigma,0)/totalEnergy;
+    document.getElementById('ch24-rank-info').innerText = 'approx. kept energy = ' + (100*kept).toFixed(1) + '%';
+    const approx = reconstruct(k);
+    const original = {z:img, type:'heatmap', showscale:false, name:'original', xaxis:'x', yaxis:'y'};
+    const recon = {z:approx, type:'heatmap', showscale:false, name:'rank k', xaxis:'x2', yaxis:'y2'};
+    Plotly.react('ch24-image-compression-plot', [original,recon], {
+      margin:{l:30,r:20,t:35,b:30},
+      grid:{rows:1, columns:2, pattern:'independent'},
+      xaxis:{visible:false}, yaxis:{visible:false, scaleanchor:'x'},
+      xaxis2:{visible:false}, yaxis2:{visible:false, scaleanchor:'x2'},
+      annotations:[
+        {text:'original matrix', x:0.22, y:1.08, xref:'paper', yref:'paper', showarrow:false},
+        {text:'rank-' + k + ' approximation', x:0.78, y:1.08, xref:'paper', yref:'paper', showarrow:false}
+      ],
+      paper_bgcolor:'rgba(0,0,0,0)',
+      plot_bgcolor:'rgba(0,0,0,0)'
+    }, {responsive:true});
+  }
+  document.getElementById('ch24-rank-slider').addEventListener('input', draw);
+  draw();
+})();
+</script>
+```
+
+## PCA and supervised learning
+
+PCA is not a classifier or a regressor by itself. But it can be used before supervised learning:
+
+$$
+X
+\longrightarrow
+Z_k=X_cV_k
+\longrightarrow
+\widehat y = f(Z_k).
+$$
+
+For example:
+
+- PCA + linear regression gives **principal component regression**;
+- PCA + logistic regression gives a low-dimensional linear classifier;
+- PCA + SVM can be a strong baseline;
+- PCA of CNN embeddings can help visualize image classes;
+- PCA can reduce dimension before clustering.
+
+### Principal component regression
+
+In ordinary least squares, correlated predictors can make coefficient estimates unstable. PCA constructs orthogonal predictors $Z_k$, then fits regression on them:
+
+$$
+y \approx Z_k\beta.
+$$
+
+This can reduce variance by discarding low-variance directions, but it may also discard predictive directions. Therefore $k$ should be chosen by cross-validation.
+
+### PCA classification
+
+For classification, PCA may help when $d$ is large relative to $n$, or when features are noisy and correlated. A common pipeline is:
+
+$$
+\text{standardize}
+\longrightarrow
+\text{PCA}
+\longrightarrow
+\text{classifier}.
+$$
+
+For image data, PCA can be used as a classical baseline before CNNs or as a visualization tool for learned embeddings.
+
+## Whitening
+
+PCA whitening transforms data so that the transformed components have unit variance and are uncorrelated.
+
+If
+
+$$
+Z=XV,
+$$
+
+with component variances $\lambda_j$, then the whitened scores are
+
+$$
+\widetilde Z_j = \frac{Z_j}{\sqrt{\lambda_j}}.
+$$
+
+In matrix form,
+
+$$
+\widetilde Z = X_cV\Lambda^{-1/2}.
+$$
+
+Whitening can be useful in some algorithms, but it also removes the natural scale of the components. It should not be applied automatically without a modeling reason.
+
+## PCA, autoencoders, and nonlinear dimension reduction
+
+PCA is a **linear** dimension-reduction method. It finds a linear subspace.
+
+If the data lie on a curved low-dimensional manifold, PCA may require many components to represent it well. Nonlinear alternatives include:
+
+- kernel PCA;
+- Isomap;
+- locally linear embedding;
+- t-SNE for visualization;
+- UMAP for visualization and exploratory analysis;
+- autoencoders;
+- variational autoencoders.
+
+A linear autoencoder with one hidden layer, MSE loss, and no nonlinear activation learns essentially the same subspace as PCA. A nonlinear autoencoder can learn curved low-dimensional representations.
+
+::: {.callout-tip}
+## PCA remains important even in deep learning
+
+Even when the final model is a CNN, RNN, or transformer, PCA is useful for:
+
+- visualizing learned embeddings;
+- checking whether classes separate in feature space;
+- compressing features;
+- detecting outliers;
+- creating simple baselines;
+- explaining high-dimensional variation to nontechnical audiences.
+:::
+
+# Python examples
+
+The following examples are designed to run locally in a Jupyter notebook or through Quarto execution. They use synthetic data and built-in datasets, so no internet connection is needed.
+
+## Example 1: PCA from scratch using eigenvectors
+
+```{python}
+#| label: ch24-pca-from-scratch
+#| fig-cap: "PCA from scratch on a correlated two-dimensional dataset."
+
+import numpy as np
+import matplotlib.pyplot as plt
+
+rng = np.random.default_rng(7)
+n = 300
+
+# Construct correlated two-dimensional data.
+t = rng.normal(size=n)
+noise = rng.normal(scale=0.35, size=(n, 2))
+X = np.column_stack([2.0 * t, 0.8 * t]) + noise
+
+# Center the data.
+mean = X.mean(axis=0)
+Xc = X - mean
+
+# Sample covariance matrix.
+S = Xc.T @ Xc / (n - 1)
+
+# Eigen-decomposition for symmetric matrices.
+eigvals, eigvecs = np.linalg.eigh(S)
+order = np.argsort(eigvals)[::-1]
+eigvals = eigvals[order]
+eigvecs = eigvecs[:, order]
+
+print("Covariance matrix:\n", S)
+print("Eigenvalues:", eigvals)
+print("Principal directions as columns:\n", eigvecs)
+
+# Scores on the first two principal directions.
+Z = Xc @ eigvecs
+
+plt.figure(figsize=(6, 5))
+plt.scatter(Xc[:, 0], Xc[:, 1], alpha=0.55, label="centered data")
+for j in range(2):
+    direction = eigvecs[:, j]
+    length = 2.5 * np.sqrt(eigvals[j])
+    plt.arrow(0, 0, length * direction[0], length * direction[1],
+              head_width=0.08, length_includes_head=True,
+              label=f"PC{j+1}")
+plt.axis("equal")
+plt.xlabel("centered feature 1")
+plt.ylabel("centered feature 2")
+plt.title("Principal component directions")
+plt.legend()
+plt.show()
+```
+
+## Example 2: SVD produces the same principal directions
+
+```{python}
+#| label: ch24-svd-connection
+
+U, singular_values, Vt = np.linalg.svd(Xc, full_matrices=False)
+V = Vt.T
+lambda_from_svd = singular_values**2 / (n - 1)
+
+print("Eigenvalues from covariance:", eigvals)
+print("Eigenvalues from SVD:", lambda_from_svd)
+
+# Eigenvectors are only determined up to sign.
+alignment = np.abs(np.diag(eigvecs.T @ V))
+print("Absolute alignment between covariance PCs and SVD PCs:", alignment)
+
+Z_svd = Xc @ V
+print("Scores shape:", Z_svd.shape)
+```
+
+## Example 3: explained variance and reconstruction
+
+```{python}
+#| label: ch24-explained-variance-reconstruction
+#| fig-cap: "Cumulative explained variance for PCA components."
+
+explained_ratio = eigvals / eigvals.sum()
+cumulative_ratio = np.cumsum(explained_ratio)
+
+print("Explained variance ratio:", explained_ratio)
+print("Cumulative explained variance:", cumulative_ratio)
+
+# Reconstruct using only the first component.
+k = 1
+Vk = eigvecs[:, :k]
+Zk = Xc @ Vk
+Xc_hat = Zk @ Vk.T
+reconstruction_mse = np.mean((Xc - Xc_hat)**2)
+print("Rank-1 reconstruction MSE:", reconstruction_mse)
+
+plt.figure(figsize=(6, 4))
+plt.plot(np.arange(1, len(cumulative_ratio) + 1), cumulative_ratio, marker="o")
+plt.ylim(0, 1.05)
+plt.xlabel("number of components")
+plt.ylabel("cumulative explained variance")
+plt.title("Choosing k by explained variance")
+plt.grid(True, alpha=0.3)
+plt.show()
+```
+
+## Example 4: PCA with scikit-learn
+
+```{python}
+#| label: ch24-sklearn-pca
+
+from sklearn.decomposition import PCA
+
+pca = PCA(n_components=2)
+Z_sklearn = pca.fit_transform(X)
+
+print("Mean learned by sklearn:", pca.mean_)
+print("Explained variance:", pca.explained_variance_)
+print("Explained variance ratio:", pca.explained_variance_ratio_)
+print("Components shape:", pca.components_.shape)
+print("Transformed score matrix shape:", Z_sklearn.shape)
+```
+
+## Example 5: PCA on handwritten digit images
+
+The `digits` dataset contains $8\times 8$ grayscale images, flattened into $64$ features. PCA gives a classical low-dimensional visualization of image data.
+
+```{python}
+#| label: ch24-digits-pca-visualization
+#| fig-cap: "First two PCA components of handwritten digit images."
+
+from sklearn.datasets import load_digits
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import make_pipeline
+
+_digits = load_digits()
+X_digits = _digits.data
+y_digits = _digits.target
+
+# Standardization is often helpful because pixel features can have different variances.
+pipe = make_pipeline(StandardScaler(), PCA(n_components=2, random_state=0))
+Z_digits = pipe.fit_transform(X_digits)
+
+plt.figure(figsize=(7, 5))
+scatter = plt.scatter(Z_digits[:, 0], Z_digits[:, 1], c=y_digits, s=12, alpha=0.75)
+plt.xlabel("PC1")
+plt.ylabel("PC2")
+plt.title("Digits dataset projected to two PCA components")
+plt.colorbar(scatter, label="digit label")
+plt.show()
+```
+
+## Example 6: image reconstruction with different numbers of components
+
+```{python}
+#| label: ch24-digits-reconstruction
+#| fig-cap: "Digit reconstruction after PCA compression."
+
+from sklearn.decomposition import PCA
+
+X_img = X_digits / 16.0
+mean_img = X_img.mean(axis=0)
+X_img_centered = X_img - mean_img
+
+component_choices = [2, 8, 16, 32]
+fig, axes = plt.subplots(2, len(component_choices) + 1, figsize=(10, 4))
+
+sample_index = 0
+axes[0, 0].imshow(X_img[sample_index].reshape(8, 8), cmap="gray")
+axes[0, 0].set_title("original")
+axes[0, 0].axis("off")
+axes[1, 0].axis("off")
+
+for col, k in enumerate(component_choices, start=1):
+    pca_k = PCA(n_components=k, random_state=0)
+    Zk = pca_k.fit_transform(X_img)
+    Xhat = pca_k.inverse_transform(Zk)
+    mse = np.mean((X_img - Xhat)**2)
+    axes[0, col].imshow(Xhat[sample_index].reshape(8, 8), cmap="gray")
+    axes[0, col].set_title(f"k={k}")
+    axes[0, col].axis("off")
+    axes[1, col].text(0.5, 0.5, f"MSE\n{mse:.4f}", ha="center", va="center")
+    axes[1, col].axis("off")
+
+plt.suptitle("PCA image compression on a digit")
+plt.tight_layout()
+plt.show()
+```
+
+## Example 7: leakage-safe PCA classification pipeline
+
+The correct supervised-learning workflow is to fit preprocessing steps only on the training folds. The pipeline below standardizes, applies PCA, and then trains logistic regression.
+
+```{python}
+#| label: ch24-pca-classification-pipeline
+
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import cross_val_score, StratifiedKFold
+from sklearn.pipeline import Pipeline
+
+cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=11)
+
+model = Pipeline([
+    ("scaler", StandardScaler()),
+    ("pca", PCA(n_components=25, random_state=0)),
+    ("clf", LogisticRegression(max_iter=2000))
+])
+
+scores = cross_val_score(model, X_digits, y_digits, cv=cv, scoring="accuracy")
+print("CV accuracies:", np.round(scores, 3))
+print("Mean CV accuracy:", scores.mean().round(3))
+```
+
+## Example 8: choose the number of PCA components by cross-validation
+
+```{python}
+#| label: ch24-pca-k-cross-validation
+#| fig-cap: "Validation accuracy as a function of the number of PCA components."
+
+component_grid = [2, 5, 10, 20, 30, 40, 50, 64]
+mean_scores = []
+std_scores = []
+
+for k in component_grid:
+    model_k = Pipeline([
+        ("scaler", StandardScaler()),
+        ("pca", PCA(n_components=k, random_state=0)),
+        ("clf", LogisticRegression(max_iter=2000))
+    ])
+    scores_k = cross_val_score(model_k, X_digits, y_digits, cv=cv, scoring="accuracy")
+    mean_scores.append(scores_k.mean())
+    std_scores.append(scores_k.std(ddof=1))
+
+best_k = component_grid[int(np.argmax(mean_scores))]
+print("Best k by CV:", best_k)
+
+plt.figure(figsize=(7, 4))
+plt.errorbar(component_grid, mean_scores, yerr=std_scores, marker="o", capsize=3)
+plt.xlabel("number of PCA components")
+plt.ylabel("5-fold CV accuracy")
+plt.title("Choosing PCA dimension by supervised validation")
+plt.grid(True, alpha=0.3)
+plt.show()
+```
+
+## Example 9: PCA of learned or engineered features
+
+In a CNN project, suppose each image has already been converted into a feature vector by a pretrained model. The feature matrix might have shape $n\times 512$ or $n\times 2048$. PCA can visualize those features or compress them before a simple classifier.
+
+The code below simulates high-dimensional embedding vectors with three hidden clusters.
+
+```{python}
+#| label: ch24-embedding-pca
+#| fig-cap: "PCA visualization of synthetic high-dimensional embeddings."
+
+rng = np.random.default_rng(123)
+n_per_class = 120
+d = 80
+centers = rng.normal(size=(3, d))
+centers = centers / np.linalg.norm(centers, axis=1, keepdims=True) * 4.0
+
+X_embed = np.vstack([
+    centers[c] + rng.normal(scale=0.8, size=(n_per_class, d))
+    for c in range(3)
+])
+y_embed = np.repeat([0, 1, 2], n_per_class)
+
+embed_pipe = make_pipeline(StandardScaler(), PCA(n_components=2, random_state=0))
+Z_embed = embed_pipe.fit_transform(X_embed)
+
+plt.figure(figsize=(6, 5))
+scatter = plt.scatter(Z_embed[:, 0], Z_embed[:, 1], c=y_embed, alpha=0.75, s=18)
+plt.xlabel("PC1")
+plt.ylabel("PC2")
+plt.title("PCA visualization of high-dimensional embeddings")
+plt.colorbar(scatter, label="class")
+plt.show()
+```
+
+# AI-assisted learning box
+
+::: {.ai-box}
+**Good AI prompt for theory:**  
+"I am studying PCA for a graduate applied machine learning course. Derive PCA from the problem $\max_{\|u\|=1}u^TSu$. Explain why the solution is an eigenvector, then connect the covariance eigenvalues to singular values of the centered data matrix. Include all dimension checks."
+
+**Good AI prompt for coding:**  
+"Write NumPy code for PCA from scratch. Center the data, compute the covariance matrix, use `np.linalg.eigh`, sort eigenvalues descending, compute scores, and compare the result with `sklearn.decomposition.PCA`. Add shape checks and explain why eigenvector signs may differ."
+
+**Verification rules:**
+
+1. Check that the data are centered before PCA.
+2. Check matrix dimensions: $X_c$ is $n\times d$, $V_k$ is $d\times k$, and $Z_k$ is $n\times k$.
+3. Check that loading vectors are orthonormal: $V_k^TV_k=I_k$.
+4. Check that explained variance ratios sum to at most $1$.
+5. In supervised tasks, check that scaling and PCA are inside the cross-validation pipeline.
+6. Remember that eigenvector signs are arbitrary: $v$ and $-v$ represent the same principal direction.
+:::
+
+# Common mistakes and how to avoid them
+
+## Mistake 1: fitting PCA before the train/test split
+
+This leaks information from the test set. Use a pipeline:
+
+$$
+\text{training fold}
+\longrightarrow
+\text{fit scaler}
+\longrightarrow
+\text{fit PCA}
+\longrightarrow
+\text{fit classifier}.
+$$
+
+Then apply the learned scaler and PCA transformation to validation or test data.
+
+## Mistake 2: interpreting components without checking scaling
+
+If features are not standardized, components may mostly describe high-variance units rather than meaningful structure.
+
+## Mistake 3: assuming high explained variance means high accuracy
+
+PCA is unsupervised. The direction that best predicts a label can have small variance.
+
+## Mistake 4: overinterpreting the first two components
+
+A two-dimensional PCA plot is a projection, not the whole dataset. Lack of separation in the first two PCs does not prove that classes are inseparable.
+
+## Mistake 5: forgetting that component signs are arbitrary
+
+If one software package reports $v_1$ and another reports $-v_1$, both are correct. The one-dimensional subspace is the same.
+
+# Exercises
+
+## Conceptual exercises
+
+1. Explain the difference between PCA scores and PCA loadings.
+2. Why must data be centered before PCA?
+3. Give one situation where standardization before PCA is essential.
+4. Why is PCA unsupervised?
+5. Why can a low-variance component still be important for supervised prediction?
+6. Explain why the first principal component solves a constrained optimization problem.
+7. Explain why the covariance matrix is positive semidefinite.
+8. What is the relationship between singular values of $X_c$ and eigenvalues of the covariance matrix?
+9. What does the scree plot show?
+10. Why is PCA useful for visualizing CNN embeddings?
+
+## Mathematical exercises
+
+1. Let
+
+   $$
+   S=\begin{bmatrix}3&1\\1&3\end{bmatrix}.
+   $$
+
+   Compute the eigenvalues and eigenvectors. Which direction is the first principal component?
+
+2. Show that for centered data $X_c$, the variance of the projection onto a unit vector $u$ is $u^TSu$.
+
+3. Use Lagrange multipliers to derive the eigenvalue equation $Su=\lambda u$ from
+
+   $$
+   \max_{\|u\|_2=1}u^TSu.
+   $$
+
+4. Suppose $X_c=U\Sigma V^T$. Show that the covariance matrix has eigendecomposition
+
+   $$
+   S=V\left(\frac{\Sigma^2}{n-1}\right)V^T.
+   $$
+
+5. Let $V_k$ have orthonormal columns. Show that $P_k=V_kV_k^T$ is a projection matrix.
+
+6. Show that the PCA reconstruction is
+
+   $$
+   \widehat X_k=X_cV_kV_k^T+\mathbf1\bar x^T.
+   $$
+
+## Coding exercises
+
+1. Write PCA from scratch using `np.linalg.eigh`.
+2. Write PCA from scratch using `np.linalg.svd`.
+3. Compare your implementation with `sklearn.decomposition.PCA`.
+4. Apply PCA to the digits dataset and plot the first two components.
+5. Build a pipeline `StandardScaler -> PCA -> LogisticRegression` and choose $k$ by cross-validation.
+6. Demonstrate data leakage by fitting PCA before the train/test split, then correct the workflow using a pipeline.
+7. Use PCA to compress digit images and plot reconstruction error as a function of $k$.
+8. Simulate high-dimensional embeddings and use PCA for visualization.
+
+# Mini-project ideas
+
+1. **PCA for image compression:** use handwritten digits or small grayscale images, compare reconstructions for different $k$.
+2. **PCA for CNN embeddings:** extract pretrained CNN features, then visualize image classes using PCA.
+3. **PCA regression:** compare ordinary least squares, ridge regression, and principal component regression.
+4. **PCA and clustering:** apply PCA before k-means and compare cluster quality.
+5. **PCA for anomaly detection:** identify observations with large reconstruction error.
+6. **PCA for text embeddings:** compute document embeddings, visualize with PCA, and compare with supervised labels.
+
+# Project connection
+
+PCA can support final projects in several ways.
+
+For CNN projects, PCA can be used to visualize embeddings from the penultimate layer. This helps students communicate what the network has learned. For tabular projects, PCA can reduce correlated predictors and create a baseline before more complicated models. For clustering projects, PCA can help visualize whether clusters are meaningful. For text or transformer projects, PCA can visualize high-dimensional embeddings.
+
+A good project report should answer:
+
+1. Was PCA used for visualization, compression, denoising, preprocessing, or modeling?
+2. Was PCA fit only on the training data when labels were involved?
+3. How many components were kept and why?
+4. What proportion of variance was explained?
+5. Did PCA improve validation performance, interpretability, or computational speed?
+6. What did PCA reveal about outliers, clusters, classes, or embeddings?
+
+# Chapter summary
+
+PCA is the foundational linear method for dimension reduction. It begins with a centered data matrix $X_c$, finds orthonormal directions of maximum variance, and represents observations by their scores on those directions.
+
+The main formulas are:
+
+$$
+S=\frac1{n-1}X_c^TX_c,
+$$
+
+$$
+Sv_j=\lambda_jv_j,
+$$
+
+$$
+Z_k=X_cV_k,
+$$
+
+$$
+X_c=U\Sigma V^T,
+\qquad
+\lambda_j=\frac{\sigma_j^2}{n-1},
+$$
+
+and
+
+$$
+\widehat X_k=X_cV_kV_k^T+\mathbf1\bar x^T.
+$$
+
+PCA is valuable because it connects geometry, statistics, optimization, and numerical linear algebra. It is also one of the most useful communication tools in applied machine learning: a high-dimensional dataset can often be understood better through a carefully interpreted low-dimensional PCA projection.

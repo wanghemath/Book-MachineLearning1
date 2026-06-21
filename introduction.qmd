@@ -1,0 +1,267 @@
+# Introduction {-}
+
+::: {.ml-note}
+**Purpose of this book.** This interactive e-book is designed for **MATH 7243 Machine Learning and Statistical Learning Theory I**, the first graduate machine-learning course for students in the MS Applied Mathematics program. The book emphasizes mathematical structure, computational implementation, interactive visualization, responsible AI use, and project communication.
+:::
+
+Machine learning is not only a list of algorithms. It is a way to formulate questions about data as mathematical problems and then solve those problems computationally. Throughout the course, every method will be studied through the same core pattern:
+
+$$
+\text{data} \longrightarrow \text{features} \longrightarrow \text{model} \longrightarrow \text{loss or likelihood} \longrightarrow \text{optimization} \longrightarrow \text{prediction} \longrightarrow \text{evaluation}.
+$$
+
+This pattern appears in linear regression, logistic regression, neural networks, convolutional neural networks, recurrent neural networks, transformers, nearest-neighbor methods, tree methods, support vector machines, PCA, clustering, Gaussian mixture models, and spectral clustering. The details change from chapter to chapter, but the mathematical workflow remains the same.
+
+## Audience and prerequisites
+
+This book is written for graduate students in applied mathematics who are studying machine learning for the first time. The expected background is:
+
+- linear algebra: vectors, matrices, rank, projections, eigenvalues, singular values;
+- multivariable calculus: gradients, Hessians, Taylor approximation, constrained optimization;
+- probability and statistics: random variables, expectation, variance, covariance, likelihood, estimation;
+- basic Python programming: variables, arrays, functions, plotting, and Jupyter notebooks.
+
+The book reviews important mathematical tools when they first appear, but it does not treat them as isolated prerequisites. Instead, the tools are introduced as part of machine-learning problems. For example, projections arise naturally in least squares, gradients arise naturally in optimization, covariance arises naturally in Gaussian classifiers and PCA, and eigenvectors arise naturally in spectral clustering.
+
+## What makes this course different
+
+Many machine-learning courses begin with a broad algorithm survey. This book follows a different order, chosen for applied mathematics students and for modern project needs.
+
+First, **linear methods for regression and classification are introduced early**. Linear regression, regularized regression, logistic regression, softmax regression, LDA, and QDA provide the cleanest setting for understanding data matrices, parameters, loss functions, likelihoods, decision boundaries, regularization, and evaluation.
+
+Second, **neural networks are introduced earlier than kNN, tree methods, and SVMs**. This order is intentional. Many final projects in the course may involve image classification, CNNs, transfer learning, or modern AI workflows. Students need enough time to understand neural networks, backpropagation, CNNs, sequence models, and transformers before choosing and completing their final projects.
+
+Third, classical nonlinear methods are studied after neural networks. kNN, tree methods, random forests, boosting, and SVMs are still essential. They serve as strong baselines, interpretable alternatives, and theory-rich models for comparison.
+
+Fourth, the course ends with unsupervised learning, graph-based learning, PAC learning, VC dimension, No Free Lunch, and final project communication. The goal is not only to fit models, but also to understand when models generalize, how assumptions enter, and how results should be communicated.
+
+## The mathematical viewpoint
+
+The mathematical language of the course begins with a dataset
+
+$$
+\mathcal{D}=\{(x^{(i)},y^{(i)})\}_{i=1}^n,
+$$
+
+where $x^{(i)} \in \mathbb{R}^d$ is an input vector and $y^{(i)}$ is a response, label, class, sequence, image label, or other target. In matrix form, the data are often written as
+
+$$
+X =
+\begin{bmatrix}
+- & (x^{(1)})^T & - \\
+- & (x^{(2)})^T & - \\
+& \vdots & \\
+- & (x^{(n)})^T & -
+\end{bmatrix}
+\in \mathbb{R}^{n\times d},
+\qquad
+ y=\begin{bmatrix}y^{(1)}\\ y^{(2)}\\ \vdots\\ y^{(n)}\end{bmatrix}.
+$$
+
+A supervised learning model is a function
+
+$$
+h_\theta: \mathcal{X} \to \mathcal{Y},
+$$
+
+where $\theta$ denotes the parameters to be learned from data. A typical training problem has the form
+
+$$
+\widehat{\theta}
+\in
+\operatorname*{argmin}_{\theta\in\Theta}
+\frac{1}{n}\sum_{i=1}^n
+\ell\big(h_\theta(x^{(i)}),y^{(i)}\big)
++ \lambda\Omega(\theta),
+$$
+
+where $\ell$ is a loss function and $\Omega$ is a regularization penalty. This single formula includes many important examples:
+
+| Method | Model idea | Typical loss or objective |
+|---|---|---|
+| Linear regression | linear prediction | squared loss |
+| Ridge regression | linear prediction with shrinkage | squared loss plus $L^2$ penalty |
+| LASSO | sparse linear prediction | squared loss plus $L^1$ penalty |
+| Logistic regression | linear score plus sigmoid | binary cross-entropy |
+| Softmax regression | linear scores for multiple classes | multiclass cross-entropy |
+| Neural network | composition of affine maps and nonlinearities | task-dependent empirical risk |
+| SVM | maximum-margin classifier | hinge loss plus regularization |
+| PCA | low-dimensional projection | reconstruction error or variance maximization |
+| GMM | mixture distribution | likelihood optimized by EM |
+| Spectral clustering | graph eigenvector embedding | relaxed graph cut objective |
+
+This course repeatedly asks four mathematical questions:
+
+1. **Representation:** What are the data objects, and how are they encoded?
+2. **Modeling:** What family of functions, distributions, or structures is being learned?
+3. **Optimization:** What objective is minimized or maximized, and how is it computed?
+4. **Generalization:** How do we know whether performance on training data transfers to new data?
+
+## The computational viewpoint
+
+The computational side of the course uses Python, Jupyter notebooks, NumPy, Pandas, Matplotlib, Plotly, scikit-learn, and selected deep-learning tools such as PyTorch. The Python labs are not optional supplements; they are part of the learning process.
+
+Each chapter has a corresponding notebook in the `labs/` folder. The notebooks can be opened directly in Google Colab from the book landing page and `labs-summary.qmd`. A typical lab includes:
+
+1. a short mathematical review;
+2. a small synthetic example;
+3. implementation from scratch when appropriate;
+4. comparison with a library implementation;
+5. visualization and interpretation;
+6. exercises for modification and exploration.
+
+For example, when studying logistic regression, students should not only call `LogisticRegression()` from scikit-learn. They should also understand the sigmoid function, Bernoulli likelihood, cross-entropy loss, gradient formula, decision boundary, threshold choice, and evaluation metrics.
+
+## Interactive HTML examples
+
+The book contains Plotly-based interactive modules. These are designed to let students manipulate parameters and immediately see mathematical consequences.
+
+<div class="ml-interactive" data-demo="pipeline"></div>
+
+The interactive examples follow a common style across the book. Plotly.js is loaded once globally through the Quarto header, not separately inside each chapter. Chapter-specific interactive modules should define their own data, sliders, callbacks, and explanations while preserving the shared visual style.
+
+Interactive modules are used for ideas such as:
+
+- moving a regression line and watching the residual sum of squares change;
+- changing a classification threshold and observing the confusion matrix;
+- following gradient descent on a loss surface;
+- applying convolution filters to an image;
+- stepping through an RNN over time;
+- visualizing attention weights;
+- projecting data onto principal components;
+- building a similarity graph for spectral clustering.
+
+The purpose is not decoration. Each interactive module should support a specific mathematical or computational idea from the chapter.
+
+## AI-assisted learning
+
+Modern students will use AI tools while learning machine learning. This book treats AI use as a skill that must be taught carefully.
+
+Each chapter contains AI-assisted learning boxes. These boxes usually include:
+
+- a good prompt for studying the chapter concept;
+- a bad or vague prompt to avoid;
+- a verification checklist;
+- common AI mistakes for that topic;
+- a reminder to check dimensions, assumptions, code output, and mathematical definitions.
+
+For example, when asking an AI tool for help with orthogonal projection or logistic regression, students should specify the method expected in the course. Otherwise, the AI may produce a mathematically valid but pedagogically inappropriate solution. In this class, students should learn to ask for the method that matches the lecture notes, the notation, and the exam or project goal.
+
+::: {.callout-warning}
+AI tools can help with explanation, code debugging, and alternative viewpoints, but they can also produce incorrect derivations, silently change notation, invent assumptions, or solve a problem using a method not intended for the course. Always verify results by checking definitions, dimensions, assumptions, and reproducible code.
+:::
+
+## How each chapter is organized
+
+Most chapters follow the same structure:
+
+1. **Source lecture-note connection.** A short statement connecting the chapter to the original course materials.
+2. **Chapter overview.** What problem the chapter solves and why it matters.
+3. **Learning goals.** Specific mathematical, computational, and interpretive goals.
+4. **Mathematical theory.** Definitions, models, assumptions, derivations, and algorithms.
+5. **Interactive examples.** Plotly-based modules for visual experimentation.
+6. **Python examples.** Code blocks that can be run or adapted in notebooks.
+7. **AI-assisted learning.** Prompts, verification rules, and common mistakes.
+8. **Exercises.** Conceptual questions, derivations, coding tasks, and project extensions.
+9. **Project connection.** How the chapter can support a final project.
+10. **Chapter summary.** The main ideas to retain.
+
+This consistency is important. Students should gradually learn how to read a machine-learning method: identify the data, specify the model, write the loss, derive or understand the algorithm, implement the method, evaluate it, and communicate the result.
+
+## Course structure
+
+The book is organized into seven parts.
+
+| Part | Chapters | Role in the course |
+|---|---:|---|
+| I. Foundations and the Machine Learning Workflow | 1--3 | Build the language of data, features, models, loss, and mathematical tools. |
+| II. Linear Methods for Regression and Classification | 4--10 | Introduce the most important regression and classification models early. |
+| III. Evaluation, Optimization, and Generalization | 11--13 | Develop metrics, gradient methods, cross-validation, and bias-variance thinking. |
+| IV. Neural Networks, CNNs, Sequence Models, and Modern AI | 14--19 | Prepare students for CNN, sequence, transformer, and AI-assisted final projects. |
+| V. Classical Nonlinear Supervised Methods | 20--23 | Study Naive Bayes, kNN, trees, random forests, boosting, SVM, and kernels. |
+| VI. Unsupervised Learning and Latent Structure | 24--27 | Study PCA, clustering, GMM/EM, and graph-based learning. |
+| VII. Learning Theory and Final Project Communication | 28 | Connect theory with reproducible project communication. |
+
+The order is chosen so that students can begin meaningful final-project work early. Linear methods provide baselines. Neural networks and CNNs arrive early enough for image projects. Sequence models and transformers broaden the project space. Classical and unsupervised methods then provide alternative baselines, interpretation tools, and extensions.
+
+## Final project philosophy
+
+The final project is a central part of the course. It should not be something students start only at the end of the semester. A good project should have:
+
+- a clear question;
+- a dataset with documented source and preprocessing steps;
+- a baseline model;
+- a validation strategy;
+- at least one stronger or more specialized model;
+- appropriate evaluation metrics;
+- visualizations and error analysis;
+- a reproducible GitHub repository;
+- a written report or presentation that communicates assumptions, results, limitations, and next steps.
+
+The goal is to produce something that can be shown in a portfolio, GitHub repository, presentation, or future research/application context.
+
+## Recommended workflow for students
+
+For each chapter, students should follow this workflow:
+
+1. **Read the chapter before running the lab.** Identify the model, loss, and assumptions.
+2. **Run the interactive examples.** Change parameters and describe what changes mathematically.
+3. **Open the Python lab in Colab.** Run every cell once without modification.
+4. **Modify the lab.** Change data, parameters, metrics, or model assumptions.
+5. **Use AI for clarification, not replacement.** Ask targeted questions and verify all answers.
+6. **Write a short summary.** State what the method learns, when it works, and how it can fail.
+7. **Connect to the final project.** Ask whether the method can be a baseline, diagnostic, feature extractor, or main model.
+
+## Recommended workflow for instructors
+
+The book is designed to support lectures, labs, homework, and projects. A typical teaching pattern is:
+
+- use the chapter theory for lecture;
+- use the interactive module for live demonstration;
+- assign selected derivations as written homework;
+- assign the Python lab for computational practice;
+- ask students to use the AI box to generate and verify explanations;
+- connect each method to project choices and baselines.
+
+For a faster semester, instructors can treat some sections as optional reading. For a more theoretical version, expand the derivations and learning theory. For a more project-oriented version, spend additional time on Chapters 16--19 and Chapter 28.
+
+## Local and Colab use
+
+The GitHub repository for the book is:
+
+[https://github.com/wanghemath/Book-MachineLearning1](https://github.com/wanghemath/Book-MachineLearning1)
+
+To render the book locally, clone the repository and run:
+
+```bash
+quarto preview
+```
+
+or
+
+```bash
+quarto render
+```
+
+The Python labs are in the `labs/` folder and are linked from the landing page and labs summary page. Students can open them directly in Google Colab, run the notebook, save a copy, and modify the examples.
+
+For deep-learning labs, students may need to choose a GPU runtime in Colab. For smaller examples, CPU runtime is sufficient.
+
+## A note on rigor and practice
+
+Machine learning sits between mathematics, computation, statistics, and application. This course therefore requires several kinds of thinking:
+
+- **Algebraic thinking:** vectors, matrices, projections, factorizations, eigenspaces;
+- **Calculus thinking:** gradients, Hessians, Taylor approximation, optimization;
+- **Probabilistic thinking:** likelihood, uncertainty, sampling, generalization;
+- **Algorithmic thinking:** iteration, convergence, complexity, numerical stability;
+- **Statistical thinking:** train/test separation, validation, bias, variance, uncertainty;
+- **Communication thinking:** explaining results to technical and nontechnical audiences.
+
+A student who completes the course should be able to move between these viewpoints. For example, least squares is at the same time a projection problem, an optimization problem, a statistical estimation problem, a numerical linear algebra problem, and a baseline machine-learning model.
+
+## Closing perspective
+
+The course begins with simple models not because simple models are enough, but because simple models reveal the structure of learning. Once students understand data matrices, loss functions, gradients, likelihoods, regularization, and evaluation in linear models, they can approach neural networks, CNNs, RNNs, transformers, SVMs, clustering, and learning theory with much more confidence.
+
+The main goal is not to memorize algorithms. The main goal is to learn how to think mathematically and computationally about learning from data.

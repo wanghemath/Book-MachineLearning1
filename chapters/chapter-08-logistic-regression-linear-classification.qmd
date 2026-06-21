@@ -1,0 +1,1459 @@
+# Logistic Regression: Linear Classification
+
+::: {.ml-note}
+**Source lecture-note connection:** This chapter expands the lecture notes on **Section 6: Logistic Regression**. The notes introduce logistic regression as a classification algorithm that predicts posterior probabilities, use pass/fail examples with sleep and study time, define the sigmoid function, and connect classification to Bayes decision boundaries and thresholds.
+:::
+
+## Chapter overview
+
+Linear regression predicts a real number. Logistic regression predicts a probability.
+
+This chapter is the first full chapter on **linear classification**. The key idea is simple but powerful: first compute a linear score
+
+$$
+z=\theta^T\widetilde{x}=\theta_0+\theta_1x_1+\cdots+\theta_dx_d,
+$$
+
+then pass that score through the sigmoid function
+
+$$
+\sigma(z)=\frac{1}{1+e^{-z}}.
+$$
+
+The output
+
+$$
+h_\theta(x)=\sigma(\theta^T\widetilde{x})
+$$
+
+is interpreted as a conditional probability:
+
+$$
+h_\theta(x)=P(Y=1\mid X=x).
+$$
+
+A classification rule is then obtained by choosing a threshold, often $0.5$:
+
+$$
+\widehat{y}=\begin{cases}
+1, & h_\theta(x)\ge 0.5,\\
+0, & h_\theta(x)<0.5.
+\end{cases}
+$$
+
+Because the model uses a linear score before the sigmoid transformation, logistic regression is a **linear classifier**. The decision boundary is the hyperplane
+
+$$
+\theta^T\widetilde{x}=0.
+$$
+
+::: {.callout-important}
+Logistic regression is not linear regression with labels $0$ and $1$. It is a probabilistic classification model with a Bernoulli likelihood and a cross-entropy loss.
+:::
+
+## Learning goals
+
+After studying this chapter, students should be able to:
+
+1. explain why linear regression is not appropriate as a probability model for binary labels;
+2. define the sigmoid function and interpret its output as a probability;
+3. write the logistic regression model in score, odds, log-odds, and probability form;
+4. derive the Bernoulli likelihood and negative log-likelihood;
+5. identify the cross-entropy loss for binary classification;
+6. compute the gradient and Hessian of the logistic loss;
+7. explain why the logistic loss is convex for linear logistic regression;
+8. train logistic regression by gradient descent or Newton-type methods;
+9. interpret the decision boundary and threshold choices;
+10. implement logistic regression from scratch in Python and compare with `scikit-learn`;
+11. use logistic regression as a baseline for later neural-network and CNN projects;
+12. use AI tools to check derivations and code while verifying shapes, signs, and probabilities independently.
+
+## Motivating problem: pass or fail
+
+Suppose we collect data from students before an exam. For each student, we record:
+
+- $x_1$: hours slept;
+- $x_2$: hours studied;
+- $y$: whether the student passed, where $y=1$ means passed and $y=0$ means failed.
+
+A few observations might look like this:
+
+| slept | studied | passed |
+|---:|---:|---:|
+| 7.63 | 7.40 | 1 |
+| 2.03 | 3.93 | 0 |
+| 3.82 | 0.72 | 0 |
+| 7.15 | 3.89 | 1 |
+| 6.47 | 8.19 | 1 |
+
+The task is not to predict a continuous test score. The task is to estimate a probability:
+
+$$
+P(Y=1\mid \text{slept}=x_1,\text{studied}=x_2).
+$$
+
+A linear regression model might predict values smaller than $0$ or larger than $1$, which cannot be probabilities. Logistic regression repairs this by mapping every real-valued score into the interval $(0,1)$.
+
+## Binary classification setup
+
+The training data are
+
+$$
+\mathcal{D}_n=\{(x^{(i)},y^{(i)})\}_{i=1}^n,
+\qquad
+x^{(i)}\in\mathbb{R}^d,
+\qquad
+y^{(i)}\in\{0,1\}.
+$$
+
+As before, we use the augmented feature vector
+
+$$
+\widetilde{x}^{(i)}=
+\begin{bmatrix}
+1\\
+x_1^{(i)}\\
+\vdots\\
+x_d^{(i)}
+\end{bmatrix}
+\in\mathbb{R}^{d+1}.
+$$
+
+The design matrix is
+
+$$
+X=
+\begin{bmatrix}
+(\widetilde{x}^{(1)})^T\\
+(\widetilde{x}^{(2)})^T\\
+\vdots\\
+(\widetilde{x}^{(n)})^T
+\end{bmatrix}
+\in\mathbb{R}^{n\times(d+1)}.
+$$
+
+The parameter vector is
+
+$$
+\theta=
+\begin{bmatrix}
+\theta_0\\
+\theta_1\\
+\vdots\\
+\theta_d
+\end{bmatrix}
+\in\mathbb{R}^{d+1}.
+$$
+
+The linear score for observation $i$ is
+
+$$
+z^{(i)}=\theta^T\widetilde{x}^{(i)}.
+$$
+
+The predicted probability is
+
+$$
+p^{(i)}=h_\theta(x^{(i)})=\sigma(z^{(i)}).
+$$
+
+In vector form,
+
+$$
+z=X\theta,
+\qquad
+p=\sigma(X\theta),
+$$
+
+where the sigmoid is applied componentwise.
+
+::: {.math-anchor}
+**Shape check:**
+$$
+X\in\mathbb{R}^{n\times(d+1)},
+\qquad
+\theta\in\mathbb{R}^{d+1},
+\qquad
+X\theta\in\mathbb{R}^n,
+\qquad
+p\in(0,1)^n.
+$$
+:::
+
+## Why not use linear regression for binary labels?
+
+A tempting idea is to fit least squares to labels $0$ and $1$:
+
+$$
+\widehat{y}=\theta^T\widetilde{x}.
+$$
+
+This has several problems.
+
+First, $\theta^T\widetilde{x}$ can be negative or larger than $1$, so it cannot always be interpreted as a probability.
+
+Second, squared error is not naturally matched to Bernoulli data. Binary labels have conditional variance
+
+$$
+\operatorname{Var}(Y\mid X=x)=p(x)(1-p(x)),
+$$
+
+which changes with $x$. The constant-variance assumption from ordinary least squares is not natural here.
+
+Third, the decision boundary from least squares can be distorted by points far from the boundary. Logistic regression focuses on modeling the conditional probability through a likelihood appropriate for binary data.
+
+::: {.callout-note}
+Linear regression can sometimes work as a rough classifier, but logistic regression is the standard first model because it gives valid probabilities and a likelihood-based loss.
+:::
+
+## The sigmoid function
+
+The sigmoid function is
+
+$$
+\sigma(z)=\frac{1}{1+e^{-z}}.
+$$
+
+It has three important properties:
+
+$$
+0<\sigma(z)<1
+\qquad\text{for all }z\in\mathbb{R},
+$$
+
+$$
+\sigma(0)=\frac{1}{2},
+$$
+
+and
+
+$$
+\lim_{z\to\infty}\sigma(z)=1,
+\qquad
+\lim_{z\to-\infty}\sigma(z)=0.
+$$
+
+Thus a large positive score means class $1$ is likely, while a large negative score means class $0$ is likely.
+
+The derivative is especially simple:
+
+$$
+\sigma'(z)=\sigma(z)(1-\sigma(z)).
+$$
+
+This identity is one reason logistic regression has a clean gradient.
+
+### Derivation of the sigmoid derivative
+
+Start from
+
+$$
+\sigma(z)=(1+e^{-z})^{-1}.
+$$
+
+Then
+
+$$
+\sigma'(z)
+=-(1+e^{-z})^{-2}(-e^{-z})
+=\frac{e^{-z}}{(1+e^{-z})^2}.
+$$
+
+But
+
+$$
+\sigma(z)=\frac{1}{1+e^{-z}},
+\qquad
+1-\sigma(z)=\frac{e^{-z}}{1+e^{-z}}.
+$$
+
+Therefore
+
+$$
+\sigma'(z)=\sigma(z)(1-\sigma(z)).
+$$
+
+::: {.callout-tip}
+The derivative is largest at $z=0$, where $\sigma(z)=0.5$. When the model is already very confident, $\sigma'(z)$ is small.
+:::
+
+## Odds and log-odds
+
+Logistic regression is often easiest to interpret through odds.
+
+If
+
+$$
+p=P(Y=1\mid X=x),
+$$
+
+then the odds of class $1$ are
+
+$$
+\frac{p}{1-p}.
+$$
+
+For logistic regression,
+
+$$
+p=\sigma(\theta^T\widetilde{x})
+=\frac{1}{1+e^{-\theta^T\widetilde{x}}}.
+$$
+
+Then
+
+$$
+1-p=\frac{e^{-\theta^T\widetilde{x}}}{1+e^{-\theta^T\widetilde{x}}}.
+$$
+
+Therefore
+
+$$
+\frac{p}{1-p}=e^{\theta^T\widetilde{x}}.
+$$
+
+Taking logarithms gives
+
+::: {.math-anchor}
+$$
+\log\left(\frac{p}{1-p}\right)=\theta^T\widetilde{x}.
+$$
+:::
+
+Thus logistic regression assumes that the **log-odds** are a linear function of the features.
+
+### Interpreting coefficients
+
+If $x_j$ increases by one unit and all other features remain fixed, then the log-odds change by $\theta_j$:
+
+$$
+\log\left(\frac{p_{\text{new}}}{1-p_{\text{new}}}\right)
+-
+\log\left(\frac{p_{\text{old}}}{1-p_{\text{old}}}\right)
+=\theta_j.
+$$
+
+Equivalently, the odds are multiplied by
+
+$$
+e^{\theta_j}.
+$$
+
+This is useful for communication, but it requires care: $\theta_j$ is not the direct change in probability. The probability change depends on the starting value of $p$.
+
+## The Bernoulli conditional model
+
+For binary classification, logistic regression assumes
+
+$$
+Y\mid X=x\sim \operatorname{Bernoulli}(p(x)),
+$$
+
+where
+
+$$
+p(x)=P(Y=1\mid X=x)=\sigma(\theta^T\widetilde{x}).
+$$
+
+The Bernoulli probability mass function can be written compactly as
+
+$$
+P(Y=y\mid X=x;\theta)
+=p(x)^y(1-p(x))^{1-y},
+\qquad y\in\{0,1\}.
+$$
+
+For observation $i$,
+
+$$
+P(Y=y^{(i)}\mid X=x^{(i)};\theta)
+=(p^{(i)})^{y^{(i)}}(1-p^{(i)})^{1-y^{(i)}}.
+$$
+
+The likelihood of the full training data is
+
+$$
+L(\theta)
+=\prod_{i=1}^n
+(p^{(i)})^{y^{(i)}}(1-p^{(i)})^{1-y^{(i)}}.
+$$
+
+The log-likelihood is
+
+$$
+\ell(\theta)
+=\sum_{i=1}^n
+\left[
+y^{(i)}\log p^{(i)}+(1-y^{(i)})\log(1-p^{(i)})
+\right].
+$$
+
+Maximum likelihood estimation chooses
+
+$$
+\widehat{\theta}_{\mathrm{MLE}}
+=
+\arg\max_\theta \ell(\theta).
+$$
+
+Equivalently, we minimize the negative log-likelihood.
+
+## Binary cross-entropy loss
+
+The negative average log-likelihood is
+
+::: {.math-anchor}
+$$
+J(\theta)
+=-\frac{1}{n}\sum_{i=1}^n
+\left[
+y^{(i)}\log p^{(i)}+(1-y^{(i)})\log(1-p^{(i)})
+\right].
+$$
+:::
+
+This is called the **binary cross-entropy loss** or **log loss**.
+
+For one observation, the loss is
+
+$$
+L(p,y)=-y\log p-(1-y)\log(1-p).
+$$
+
+There are two cases:
+
+If $y=1$, then
+
+$$
+L(p,1)=-\log p.
+$$
+
+The loss is small when $p$ is close to $1$ and large when $p$ is close to $0$.
+
+If $y=0$, then
+
+$$
+L(p,0)=-\log(1-p).
+$$
+
+The loss is small when $p$ is close to $0$ and large when $p$ is close to $1$.
+
+::: {.callout-warning}
+Cross-entropy penalizes confident wrong predictions heavily. This is a feature, not a bug: a model that says $p=0.999$ for the wrong class should receive a large penalty.
+:::
+
+## Loss as a function of the linear score
+
+For one observation, let
+
+$$
+z=\theta^T\widetilde{x},
+\qquad
+p=\sigma(z).
+$$
+
+The loss is
+
+$$
+L(z,y)=-y\log\sigma(z)-(1-y)\log(1-\sigma(z)).
+$$
+
+Using identities for the sigmoid, this can be written in a numerically useful form:
+
+$$
+L(z,y)=\log(1+e^z)-yz.
+$$
+
+This formula is often used in stable implementations.
+
+### Derivation
+
+Since
+
+$$
+\sigma(z)=\frac{e^z}{1+e^z},
+\qquad
+1-\sigma(z)=\frac{1}{1+e^z},
+$$
+
+we get
+
+$$
+\log\sigma(z)=z-\log(1+e^z),
+$$
+
+and
+
+$$
+\log(1-\sigma(z))=-\log(1+e^z).
+$$
+
+Therefore
+
+$$
+L(z,y)
+=-y[z-\log(1+e^z)]-(1-y)[-\log(1+e^z)]
+=\log(1+e^z)-yz.
+$$
+
+In numerical code, a stable version is often written using `np.logaddexp(0, z)`.
+
+## Gradient of the logistic loss
+
+Let
+
+$$
+p=\sigma(X\theta).
+$$
+
+The average loss is
+
+$$
+J(\theta)=
+-\frac{1}{n}\sum_{i=1}^n
+\left[
+y^{(i)}\log p^{(i)}+(1-y^{(i)})\log(1-p^{(i)})
+\right].
+$$
+
+The gradient has a simple form:
+
+::: {.math-anchor}
+$$
+\nabla J(\theta)=\frac{1}{n}X^T(p-y).
+$$
+:::
+
+This formula should be memorized and understood.
+
+### Derivation for one observation
+
+For one observation,
+
+$$
+L(z,y)=\log(1+e^z)-yz.
+$$
+
+Then
+
+$$
+\frac{\partial L}{\partial z}
+=\frac{e^z}{1+e^z}-y
+=\sigma(z)-y
+=p-y.
+$$
+
+Since
+
+$$
+z=\theta^T\widetilde{x},
+$$
+
+we have
+
+$$
+\frac{\partial z}{\partial \theta}=\widetilde{x}.
+$$
+
+By the chain rule,
+
+$$
+\nabla_\theta L
+=(p-y)\widetilde{x}.
+$$
+
+Averaging over all observations gives
+
+$$
+\nabla J(\theta)
+=\frac{1}{n}\sum_{i=1}^n (p^{(i)}-y^{(i)})\widetilde{x}^{(i)}
+=\frac{1}{n}X^T(p-y).
+$$
+
+::: {.callout-tip}
+The vector $p-y$ is the probability residual. Logistic regression does not use the ordinary residual $X\theta-y$; it uses the residual after the sigmoid map.
+:::
+
+## Hessian and convexity
+
+The Hessian of the average logistic loss is
+
+$$
+\nabla^2J(\theta)=\frac{1}{n}X^TWX,
+$$
+
+where
+
+$$
+W=\operatorname{diag}(p^{(1)}(1-p^{(1)}),\ldots,p^{(n)}(1-p^{(n)})).
+$$
+
+Since
+
+$$
+p^{(i)}(1-p^{(i)})\ge 0,
+$$
+
+$W$ is positive semidefinite. Therefore, for any vector $v$,
+
+$$
+v^T\nabla^2J(\theta)v
+=rac{1}{n}v^TX^TWXv
+=rac{1}{n}(Xv)^TW(Xv)
+\ge 0.
+$$
+
+Thus $J(\theta)$ is convex.
+
+::: {.math-anchor}
+Linear logistic regression has a convex training objective. This is very different from neural networks, whose loss surfaces are usually nonconvex.
+:::
+
+Convexity means every local minimum is a global minimum. However, the minimizer may not be finite if the data are perfectly linearly separable and no regularization is used. In that case, the model can drive the likelihood toward its supremum by making $\|\theta\|$ arbitrarily large.
+
+## Training by gradient descent
+
+Gradient descent updates the parameters by
+
+$$
+\theta^{(t+1)}=\theta^{(t)}-\alpha\nabla J(\theta^{(t)}),
+$$
+
+where $\alpha>0$ is the learning rate.
+
+For logistic regression,
+
+$$
+\theta^{(t+1)}
+=
+\theta^{(t)}-
+\alpha\frac{1}{n}X^T(p^{(t)}-y),
+$$
+
+where
+
+$$
+p^{(t)}=\sigma(X\theta^{(t)}).
+$$
+
+A basic training algorithm is:
+
+1. initialize $\theta$;
+2. compute scores $z=X\theta$;
+3. compute probabilities $p=\sigma(z)$;
+4. compute loss $J(\theta)$;
+5. compute gradient $X^T(p-y)/n$;
+6. update $\theta$;
+7. repeat until convergence.
+
+## Training by Newton's method
+
+Because the Hessian is available, logistic regression can also be trained by Newton's method:
+
+$$
+\theta^{(t+1)}
+=
+\theta^{(t)}-[\nabla^2J(\theta^{(t)})]^{-1}\nabla J(\theta^{(t)}).
+$$
+
+Using the formulas above,
+
+$$
+\theta^{(t+1)}
+=
+\theta^{(t)}-
+(X^TWX)^{-1}X^T(p-y),
+$$
+
+ignoring the common factor $1/n$.
+
+This is closely related to **iteratively reweighted least squares** (IRLS). Newton's method often converges in fewer iterations than gradient descent, but each iteration is more expensive because it requires solving a linear system involving $X^TWX$.
+
+::: {.callout-note}
+For large datasets, stochastic gradient descent or quasi-Newton methods are common. For small and medium datasets, library implementations often use efficient variants of Newton or quasi-Newton optimization.
+:::
+
+## Decision boundary
+
+The default logistic classifier predicts class $1$ when
+
+$$
+p(x)=\sigma(\theta^T\widetilde{x})\ge 0.5.
+$$
+
+Since $\sigma(z)\ge 0.5$ exactly when $z\ge 0$, this is equivalent to
+
+$$
+\theta^T\widetilde{x}\ge 0.
+$$
+
+Therefore the decision boundary is
+
+$$
+\theta^T\widetilde{x}=0.
+$$
+
+In two dimensions, this is a line:
+
+$$
+\theta_0+\theta_1x_1+\theta_2x_2=0.
+$$
+
+If $\theta_2\ne 0$, we can write
+
+$$
+x_2=-\frac{\theta_0+\theta_1x_1}{\theta_2}.
+$$
+
+In $d$ dimensions, the decision boundary is a hyperplane.
+
+::: {.callout-important}
+The probability surface is nonlinear because of the sigmoid, but the default decision boundary is linear in the original features. Nonlinear boundaries require nonlinear feature maps or nonlinear models.
+:::
+
+## Thresholds and Bayes decision rule
+
+The threshold $0.5$ is natural when the two types of mistakes have equal cost. But in many applications, false positives and false negatives have different consequences.
+
+Let $c_{10}$ be the cost of predicting $1$ when the true class is $0$, and let $c_{01}$ be the cost of predicting $0$ when the true class is $1$.
+
+If the predicted probability is $p=P(Y=1\mid X=x)$, then:
+
+- expected cost of predicting $1$ is $c_{10}(1-p)$;
+- expected cost of predicting $0$ is $c_{01}p$.
+
+Predict $1$ when
+
+$$
+c_{10}(1-p)\le c_{01}p.
+$$
+
+Solving gives
+
+$$
+p\ge \frac{c_{10}}{c_{01}+c_{10}}.
+$$
+
+Thus the optimal threshold depends on the relative cost of errors.
+
+For example, in a medical screening problem, a false negative may be much worse than a false positive. Then we may choose a threshold below $0.5$ to increase sensitivity.
+
+## Regularized logistic regression
+
+As with linear regression, logistic regression can overfit, especially with many features, polynomial expansions, sparse text features, or nearly separable data.
+
+The $L^2$-regularized objective is
+
+$$
+J_\lambda(\theta)
+=
+-rac{1}{n}\sum_{i=1}^n
+\left[
+y^{(i)}\log p^{(i)}+(1-y^{(i)})\log(1-p^{(i)})
+\right]
++
+\frac{\lambda}{2}\|\theta_{-0}\|_2^2,
+$$
+
+where $\theta_{-0}$ excludes the intercept.
+
+The gradient becomes
+
+$$
+\nabla J_\lambda(\theta)
+=
+\frac{1}{n}X^T(p-y)+\lambda
+\begin{bmatrix}
+0\\
+\theta_1\\
+\vdots\\
+\theta_d
+\end{bmatrix}.
+$$
+
+The $L^1$-regularized objective is
+
+$$
+J_\lambda(\theta)
+=
+\text{cross-entropy}(\theta)+\lambda\|\theta_{-0}\|_1.
+$$
+
+This can produce sparse logistic regression models, useful when many features are irrelevant.
+
+::: {.callout-warning}
+Feature scaling is important for regularized logistic regression. Without scaling, the penalty treats coefficients unfairly because coefficient size depends on feature units.
+:::
+
+## Logistic regression with feature maps
+
+Logistic regression is linear in the features it receives. If we use a nonlinear feature map
+
+$$
+\phi:\mathbb{R}^d\to\mathbb{R}^p,
+$$
+
+then the model becomes
+
+$$
+P(Y=1\mid X=x)=\sigma(\theta^T\phi(x)).
+$$
+
+The decision boundary is linear in $\phi(x)$, but nonlinear in the original $x$.
+
+For example, in two dimensions, using quadratic features
+
+$$
+\phi(x_1,x_2)=
+\begin{bmatrix}
+1\\
+x_1\\
+x_2\\
+x_1^2\\
+x_1x_2\\
+x_2^2
+\end{bmatrix}
+$$
+
+allows conic-section decision boundaries.
+
+This idea is a bridge to later models:
+
+- polynomial logistic regression;
+- kernel methods;
+- neural networks, where the feature map is learned from data;
+- CNNs, where image features are learned by convolutional layers.
+
+## Numerical stability
+
+Directly computing
+
+$$
+\sigma(z)=\frac{1}{1+e^{-z}}
+$$
+
+can overflow when $z$ is a large negative number. Directly computing $\log(1+e^z)$ can overflow when $z$ is a large positive number.
+
+Use stable formulas in code:
+
+```python
+p = 1 / (1 + np.exp(-z))          # okay for moderate z
+loss = np.mean(np.logaddexp(0, z) - y * z)  # stable cross-entropy
+```
+
+In deep learning libraries, use built-in losses such as `BCEWithLogitsLoss` in PyTorch or `BinaryCrossentropy(from_logits=True)` in Keras when working with raw logits.
+
+::: {.callout-important}
+A logit is the raw score $z=\theta^Tx$. A probability is $\sigma(z)$. Do not apply the sigmoid twice.
+:::
+
+## Interactive example 1: sigmoid and threshold
+
+The following interactive block uses Plotly from the global book header. It does **not** load Plotly.js again. Move the threshold slider to see how the same probability model gives different classification rules.
+
+<div id="ch08-sigmoid-controls" class="interactive-panel">
+  <label>Classification threshold: <span id="ch08-threshold-value">0.50</span></label>
+  <input id="ch08-threshold" type="range" min="0.05" max="0.95" step="0.01" value="0.50" style="width:100%;">
+</div>
+<div id="ch08-sigmoid-plot" style="width:100%;height:520px;"></div>
+
+<script>
+(function(){
+  function ready(fn){ if(document.readyState !== "loading") fn(); else document.addEventListener("DOMContentLoaded", fn); }
+  ready(function(){
+    const plot = document.getElementById("ch08-sigmoid-plot");
+    const slider = document.getElementById("ch08-threshold");
+    const value = document.getElementById("ch08-threshold-value");
+    if(!plot || !window.Plotly){ if(plot){ plot.innerHTML = "<p>Plotly.js did not load. Check the global Plotly header.</p>"; } return; }
+
+    const z = [];
+    for(let t=-8; t<=8.001; t+=0.05){ z.push(t); }
+    const sigmoid = z.map(v => 1/(1+Math.exp(-v)));
+
+    function logit(p){ return Math.log(p/(1-p)); }
+
+    function draw(){
+      const tau = parseFloat(slider.value);
+      value.textContent = tau.toFixed(2);
+      const ztau = logit(tau);
+      const class0x = z.filter(v => v < ztau);
+      const class0y = class0x.map(v => 1/(1+Math.exp(-v)));
+      const class1x = z.filter(v => v >= ztau);
+      const class1y = class1x.map(v => 1/(1+Math.exp(-v)));
+
+      Plotly.react(plot, [
+        {x:z, y:sigmoid, mode:"lines", type:"scatter", name:"p = sigmoid(z)", line:{width:3}},
+        {x:class0x, y:class0y, mode:"markers", type:"scatter", name:"predict 0", marker:{size:5}},
+        {x:class1x, y:class1y, mode:"markers", type:"scatter", name:"predict 1", marker:{size:5}},
+        {x:[-8,8], y:[tau,tau], mode:"lines", type:"scatter", name:"threshold", line:{dash:"dash"}},
+        {x:[ztau,ztau], y:[0,1], mode:"lines", type:"scatter", name:"logit(threshold)", line:{dash:"dot"}}
+      ], {
+        title:"Sigmoid probability and classification threshold",
+        xaxis:{title:"linear score z = θᵀx", zeroline:true},
+        yaxis:{title:"P(Y = 1 | X = x)", range:[-0.02,1.02]},
+        margin:{t:50,l:60,r:20,b:55},
+        legend:{orientation:"h"}
+      }, {responsive:true});
+    }
+    slider.addEventListener("input", draw);
+    draw();
+  });
+})();
+</script>
+
+::: {.callout-tip}
+Changing the threshold does not change the fitted logistic regression model. It changes the decision rule built from the fitted probabilities.
+:::
+
+## Interactive example 2: linear decision boundary in two dimensions
+
+In two dimensions, the model is
+
+$$
+P(Y=1\mid X=x)=\sigma(\theta_0+\theta_1x_1+\theta_2x_2).
+$$
+
+The default decision boundary is
+
+$$
+\theta_0+\theta_1x_1+\theta_2x_2=0.
+$$
+
+Move the sliders to see how the boundary and probability contours change.
+
+<div id="ch08-boundary-controls" class="interactive-panel">
+  <label>Intercept $\theta_0$: <span id="ch08-b0-value">-1.0</span></label>
+  <input id="ch08-b0" type="range" min="-6" max="6" step="0.1" value="-1.0" style="width:100%;">
+  <label>Coefficient $\theta_1$: <span id="ch08-b1-value">1.2</span></label>
+  <input id="ch08-b1" type="range" min="-4" max="4" step="0.1" value="1.2" style="width:100%;">
+  <label>Coefficient $\theta_2$: <span id="ch08-b2-value">1.0</span></label>
+  <input id="ch08-b2" type="range" min="-4" max="4" step="0.1" value="1.0" style="width:100%;">
+</div>
+<div id="ch08-boundary-plot" style="width:100%;height:560px;"></div>
+
+<script>
+(function(){
+  function ready(fn){ if(document.readyState !== "loading") fn(); else document.addEventListener("DOMContentLoaded", fn); }
+  ready(function(){
+    const plot = document.getElementById("ch08-boundary-plot");
+    const b0Slider = document.getElementById("ch08-b0");
+    const b1Slider = document.getElementById("ch08-b1");
+    const b2Slider = document.getElementById("ch08-b2");
+    const b0Value = document.getElementById("ch08-b0-value");
+    const b1Value = document.getElementById("ch08-b1-value");
+    const b2Value = document.getElementById("ch08-b2-value");
+    if(!plot || !window.Plotly){ if(plot){ plot.innerHTML = "<p>Plotly.js did not load. Check the global Plotly header.</p>"; } return; }
+
+    const X0 = [[0.5,1.2],[0.8,0.6],[1.1,1.8],[1.4,0.9],[1.7,1.4],[2.0,0.8],[2.2,1.7],[1.0,2.3],[2.6,1.1],[1.8,2.5]];
+    const X1 = [[3.0,3.3],[3.4,2.6],[3.8,3.2],[4.2,2.8],[4.5,3.7],[5.0,3.1],[4.8,4.4],[3.5,4.2],[5.3,3.8],[4.1,4.8]];
+    const gx = [];
+    const gy = [];
+    for(let v=0; v<=6.001; v+=0.15){ gx.push(v); gy.push(v); }
+
+    function sigmoid(z){ return 1/(1+Math.exp(-z)); }
+
+    function draw(){
+      const b0 = parseFloat(b0Slider.value);
+      const b1 = parseFloat(b1Slider.value);
+      const b2 = parseFloat(b2Slider.value);
+      b0Value.textContent = b0.toFixed(1);
+      b1Value.textContent = b1.toFixed(1);
+      b2Value.textContent = b2.toFixed(1);
+
+      const Z = [];
+      for(let j=0; j<gy.length; j++){
+        const row = [];
+        for(let i=0; i<gx.length; i++){
+          row.push(sigmoid(b0 + b1*gx[i] + b2*gy[j]));
+        }
+        Z.push(row);
+      }
+
+      const lineX = [];
+      const lineY = [];
+      if(Math.abs(b2) > 1e-6){
+        for(let x=0; x<=6; x+=0.05){
+          const y = -(b0 + b1*x)/b2;
+          if(y>=0 && y<=6){ lineX.push(x); lineY.push(y); }
+        }
+      }
+
+      Plotly.react(plot, [
+        {x:gx, y:gy, z:Z, type:"contour", name:"probability", contours:{start:0.1,end:0.9,size:0.1}, showscale:true, colorbar:{title:"p"}},
+        {x:X0.map(v=>v[0]), y:X0.map(v=>v[1]), mode:"markers", type:"scatter", name:"class 0", marker:{size:10, symbol:"circle"}},
+        {x:X1.map(v=>v[0]), y:X1.map(v=>v[1]), mode:"markers", type:"scatter", name:"class 1", marker:{size:10, symbol:"diamond"}},
+        {x:lineX, y:lineY, mode:"lines", type:"scatter", name:"p = 0.5 boundary", line:{width:4}}
+      ], {
+        title:"Logistic regression probability contours and decision boundary",
+        xaxis:{title:"x₁", range:[0,6]},
+        yaxis:{title:"x₂", range:[0,6], scaleanchor:"x", scaleratio:1},
+        margin:{t:50,l:55,r:20,b:55},
+        legend:{orientation:"h"}
+      }, {responsive:true});
+    }
+    [b0Slider,b1Slider,b2Slider].forEach(s => s.addEventListener("input", draw));
+    draw();
+  });
+})();
+</script>
+
+## Interactive example 3: cross-entropy and gradient descent
+
+The next demonstration uses a one-feature logistic regression model
+
+$$
+P(Y=1\mid X=x)=\sigma(\theta_0+\theta_1x).
+$$
+
+The plot shows the cross-entropy loss surface and the path of gradient descent.
+
+<div id="ch08-gd-controls" class="interactive-panel">
+  <label>Learning rate $\alpha$: <span id="ch08-alpha-value">0.40</span></label>
+  <input id="ch08-alpha" type="range" min="0.05" max="1.20" step="0.05" value="0.40" style="width:100%;">
+  <label>Iterations: <span id="ch08-iter-value">20</span></label>
+  <input id="ch08-iter" type="range" min="1" max="80" step="1" value="20" style="width:100%;">
+</div>
+<div id="ch08-gd-plot" style="width:100%;height:560px;"></div>
+
+<script>
+(function(){
+  function ready(fn){ if(document.readyState !== "loading") fn(); else document.addEventListener("DOMContentLoaded", fn); }
+  ready(function(){
+    const plot = document.getElementById("ch08-gd-plot");
+    const alphaSlider = document.getElementById("ch08-alpha");
+    const iterSlider = document.getElementById("ch08-iter");
+    const alphaValue = document.getElementById("ch08-alpha-value");
+    const iterValue = document.getElementById("ch08-iter-value");
+    if(!plot || !window.Plotly){ if(plot){ plot.innerHTML = "<p>Plotly.js did not load. Check the global Plotly header.</p>"; } return; }
+
+    const x = [-3.0,-2.5,-2.0,-1.6,-1.1,-0.7,-0.2,0.3,0.8,1.1,1.5,1.9,2.3,2.8,3.2];
+    const y = [0,0,0,0,0,0,0,1,0,1,1,1,1,1,1];
+
+    function sigmoid(z){ return 1/(1+Math.exp(-z)); }
+    function softplus(z){ return Math.log1p(Math.exp(-Math.abs(z))) + Math.max(z,0); }
+    function loss(b0,b1){
+      let s = 0;
+      for(let i=0;i<x.length;i++){
+        const z = b0 + b1*x[i];
+        s += softplus(z) - y[i]*z;
+      }
+      return s/x.length;
+    }
+    function grad(b0,b1){
+      let g0=0, g1=0;
+      for(let i=0;i<x.length;i++){
+        const p = sigmoid(b0 + b1*x[i]);
+        const r = p - y[i];
+        g0 += r;
+        g1 += r*x[i];
+      }
+      return [g0/x.length, g1/x.length];
+    }
+
+    const b0Grid = [];
+    const b1Grid = [];
+    for(let v=-4; v<=4.001; v+=0.2){ b0Grid.push(v); }
+    for(let v=-1; v<=5.001; v+=0.2){ b1Grid.push(v); }
+    const Z = [];
+    for(let j=0;j<b1Grid.length;j++){
+      const row = [];
+      for(let i=0;i<b0Grid.length;i++) row.push(loss(b0Grid[i], b1Grid[j]));
+      Z.push(row);
+    }
+
+    function draw(){
+      const alpha = parseFloat(alphaSlider.value);
+      const nIter = parseInt(iterSlider.value);
+      alphaValue.textContent = alpha.toFixed(2);
+      iterValue.textContent = nIter.toString();
+
+      let b0 = -3.2;
+      let b1 = 0.2;
+      const path0 = [b0];
+      const path1 = [b1];
+      const pathLoss = [loss(b0,b1)];
+      for(let t=0;t<nIter;t++){
+        const g = grad(b0,b1);
+        b0 -= alpha*g[0];
+        b1 -= alpha*g[1];
+        path0.push(b0);
+        path1.push(b1);
+        pathLoss.push(loss(b0,b1));
+      }
+
+      Plotly.react(plot, [
+        {x:b0Grid, y:b1Grid, z:Z, type:"contour", name:"cross-entropy", contours:{showlabels:true}, showscale:true},
+        {x:path0, y:path1, mode:"lines+markers", type:"scatter", name:"gradient descent path", marker:{size:6}},
+        {x:[path0[path0.length-1]], y:[path1[path1.length-1]], mode:"markers", type:"scatter", name:"current iterate", marker:{size:12, symbol:"star"}}
+      ], {
+        title:"Gradient descent on logistic cross-entropy",
+        xaxis:{title:"θ₀"},
+        yaxis:{title:"θ₁"},
+        margin:{t:50,l:55,r:20,b:55},
+        legend:{orientation:"h"}
+      }, {responsive:true});
+    }
+    alphaSlider.addEventListener("input", draw);
+    iterSlider.addEventListener("input", draw);
+    draw();
+  });
+})();
+</script>
+
+::: {.callout-note}
+For this convex problem, gradient descent should move toward a global minimizer when the learning rate is reasonable. If the learning rate is too large, the path can become unstable.
+:::
+
+## Python example 1: sigmoid, loss, and gradient
+
+```{python}
+import numpy as np
+
+
+def sigmoid(z):
+    """Numerically stable sigmoid for NumPy arrays."""
+    z = np.asarray(z, dtype=float)
+    out = np.empty_like(z)
+    pos = z >= 0
+    out[pos] = 1 / (1 + np.exp(-z[pos]))
+    exp_z = np.exp(z[~pos])
+    out[~pos] = exp_z / (1 + exp_z)
+    return out
+
+
+def logistic_loss_and_grad(X, y, theta):
+    """
+    Average binary cross-entropy and gradient.
+
+    X: shape (n, d)
+    y: shape (n,), values 0 or 1
+    theta: shape (d,)
+    """
+    n = X.shape[0]
+    z = X @ theta
+    p = sigmoid(z)
+
+    # Stable expression: log(1 + exp(z)) - y*z
+    loss = np.mean(np.logaddexp(0, z) - y * z)
+    grad = (X.T @ (p - y)) / n
+    return loss, grad
+
+
+# Small design matrix with intercept column
+X = np.array([
+    [1.0, 7.63, 7.40],
+    [1.0, 2.03, 3.93],
+    [1.0, 3.82, 0.72],
+    [1.0, 7.15, 3.89],
+    [1.0, 6.47, 8.19],
+])
+y = np.array([1, 0, 0, 1, 1], dtype=float)
+
+theta = np.zeros(X.shape[1])
+loss, grad = logistic_loss_and_grad(X, y, theta)
+print("loss:", loss)
+print("gradient:", grad)
+```
+
+At $\theta=0$, every score is $0$ and every predicted probability is $0.5$. The gradient points in a direction that increases probabilities for positive examples and decreases probabilities for negative examples.
+
+## Python example 2: train logistic regression from scratch
+
+```{python}
+import numpy as np
+
+rng = np.random.default_rng(7243)
+
+# Synthetic pass/fail data: x1 = slept, x2 = studied
+n = 200
+slept = rng.normal(6.0, 1.4, size=n)
+studied = rng.normal(4.5, 1.8, size=n)
+
+true_theta = np.array([-7.0, 0.75, 0.95])
+X = np.column_stack([np.ones(n), slept, studied])
+prob = sigmoid(X @ true_theta)
+y = rng.binomial(1, prob)
+
+# Standardize non-intercept features using training data only in real projects.
+X_train = X.copy()
+mu = X_train[:, 1:].mean(axis=0)
+sd = X_train[:, 1:].std(axis=0)
+X_train[:, 1:] = (X_train[:, 1:] - mu) / sd
+
+# Gradient descent
+alpha = 0.2
+theta = np.zeros(X_train.shape[1])
+history = []
+
+for t in range(2000):
+    loss, grad = logistic_loss_and_grad(X_train, y, theta)
+    theta -= alpha * grad
+    if t % 100 == 0:
+        history.append(loss)
+
+print("estimated theta:", theta)
+print("first losses:", history[:5])
+print("last loss:", history[-1])
+
+p_hat = sigmoid(X_train @ theta)
+y_hat = (p_hat >= 0.5).astype(int)
+accuracy = np.mean(y_hat == y)
+print("training accuracy:", accuracy)
+```
+
+This example is intentionally simple. In a real workflow, split the data before scaling, fit preprocessing only on the training set, evaluate on held-out data, and compare against a baseline.
+
+## Python example 3: compare with scikit-learn
+
+```{python}
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import make_pipeline
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, log_loss, confusion_matrix
+
+X_raw = np.column_stack([slept, studied])
+X_train, X_test, y_train, y_test = train_test_split(
+    X_raw, y, test_size=0.25, random_state=7243, stratify=y
+)
+
+clf = make_pipeline(
+    StandardScaler(),
+    LogisticRegression(penalty="l2", C=1.0, solver="lbfgs")
+)
+
+clf.fit(X_train, y_train)
+
+p_test = clf.predict_proba(X_test)[:, 1]
+y_pred = (p_test >= 0.5).astype(int)
+
+print("test accuracy:", accuracy_score(y_test, y_pred))
+print("test log loss:", log_loss(y_test, p_test))
+print("confusion matrix:\n", confusion_matrix(y_test, y_pred))
+```
+
+The `C` parameter in `LogisticRegression` is the inverse of regularization strength. Smaller `C` means stronger regularization.
+
+::: {.callout-warning}
+Common scikit-learn confusion: `C` is not $\lambda$. Roughly, larger $C$ means weaker regularization; smaller $C$ means stronger regularization.
+:::
+
+## Python example 4: decision boundary visualization
+
+```{python}
+import matplotlib.pyplot as plt
+from sklearn.inspection import DecisionBoundaryDisplay
+
+model = make_pipeline(
+    StandardScaler(),
+    LogisticRegression(C=1.0, solver="lbfgs")
+)
+model.fit(X_train, y_train)
+
+fig, ax = plt.subplots(figsize=(6, 5))
+DecisionBoundaryDisplay.from_estimator(
+    model,
+    X_raw,
+    response_method="predict_proba",
+    plot_method="contourf",
+    levels=20,
+    ax=ax,
+    alpha=0.6,
+)
+ax.scatter(X_raw[:, 0], X_raw[:, 1], c=y, edgecolor="k")
+ax.set_xlabel("hours slept")
+ax.set_ylabel("hours studied")
+ax.set_title("Logistic regression probability surface")
+plt.show()
+```
+
+This plot shows probabilities, not just labels. The $p=0.5$ contour is the default decision boundary.
+
+## Python example 5: checking the gradient numerically
+
+Gradient checking is a good way to verify a manual implementation.
+
+```{python}
+def numerical_gradient(f, theta, eps=1e-6):
+    grad = np.zeros_like(theta, dtype=float)
+    for j in range(theta.size):
+        step = np.zeros_like(theta, dtype=float)
+        step[j] = eps
+        grad[j] = (f(theta + step) - f(theta - step)) / (2 * eps)
+    return grad
+
+rng = np.random.default_rng(123)
+X_small = rng.normal(size=(8, 3))
+X_small[:, 0] = 1.0
+true_theta_small = np.array([-0.2, 0.7, -1.1])
+y_small = rng.binomial(1, sigmoid(X_small @ true_theta_small))
+theta0 = rng.normal(size=3)
+
+loss0, grad0 = logistic_loss_and_grad(X_small, y_small, theta0)
+num_grad = numerical_gradient(
+    lambda th: logistic_loss_and_grad(X_small, y_small, th)[0],
+    theta0
+)
+
+print("analytic gradient:", grad0)
+print("numeric gradient: ", num_grad)
+print("max difference:  ", np.max(np.abs(grad0 - num_grad)))
+```
+
+If the maximum difference is small, the gradient implementation is likely correct.
+
+## Common modeling mistakes
+
+### Mistake 1: using linear regression as a probability model
+
+A linear model can output values outside $[0,1]$. Logistic regression fixes this by using the sigmoid function.
+
+### Mistake 2: applying the sigmoid twice
+
+If a library loss expects logits, pass raw scores. If it expects probabilities, pass sigmoid outputs. Do not confuse these two conventions.
+
+### Mistake 3: interpreting coefficients as probability changes
+
+A coefficient is a change in log-odds per unit feature change, not a constant change in probability.
+
+### Mistake 4: fitting preprocessing before the train/test split
+
+Scaling, imputation, feature selection, and PCA should be fitted using only the training data.
+
+### Mistake 5: evaluating only accuracy
+
+Accuracy can be misleading for imbalanced data. Use confusion matrices, precision, recall, ROC curves, AUC, and log loss when appropriate. These will be studied in more detail in Chapter 11.
+
+### Mistake 6: ignoring separation
+
+If the classes are perfectly linearly separable, unregularized logistic regression may not have a finite MLE. Regularization is usually necessary in practice.
+
+## AI-assisted learning box
+
+::: {.ai-box}
+**Good AI prompt for theory:**  
+"I am studying logistic regression in an applied mathematics machine-learning course. Derive the binary cross-entropy loss from the Bernoulli likelihood. Use notation $p^{(i)}=\sigma(\theta^Tx^{(i)})$. Then derive the gradient $X^T(p-y)/n$ and include a dimension check."
+
+**Good AI prompt for implementation:**  
+"Write a NumPy implementation of binary logistic regression trained by gradient descent. Use a stable cross-entropy calculation with `np.logaddexp`. Include a numerical gradient check and compare the final model with `sklearn.linear_model.LogisticRegression`."
+
+**Verification rule:**  
+Do not accept the answer until you can check all of the following:
+
+1. predicted probabilities are in $(0,1)$;
+2. the gradient has the same shape as $\theta$;
+3. the loss decreases during training for a reasonable learning rate;
+4. the model is evaluated on data not used for fitting;
+5. the threshold is stated explicitly;
+6. the code does not apply sigmoid twice.
+:::
+
+## Project connection
+
+Logistic regression should be used as an early baseline in many final projects.
+
+For a medical-image CNN project, logistic regression can be trained on hand-crafted features, pretrained embeddings, or flattened low-resolution images. The CNN should then be compared against this baseline.
+
+For a text project, logistic regression on bag-of-words or TF-IDF features is a strong baseline.
+
+For a tabular-data project, logistic regression gives interpretable coefficients and calibrated probability estimates when the model is well specified.
+
+A good project report should answer:
+
+1. What are the features?
+2. What is the label?
+3. What is the baseline probability or majority-class accuracy?
+4. What logistic model was fitted?
+5. Was regularization used?
+6. What threshold was used?
+7. What evaluation metrics were reported?
+8. How did the logistic baseline compare with more complex models?
+
+## Exercises
+
+### Conceptual exercises
+
+1. Explain why the sigmoid function is useful for binary classification.
+2. What is the difference between a score, a logit, a probability, and a class prediction?
+3. Why is logistic regression called a linear classifier?
+4. What is the decision boundary for two-dimensional logistic regression?
+5. Explain why changing the threshold can change precision and recall without changing the fitted model.
+6. In what sense is logistic regression a discriminative model?
+7. Explain why logistic regression can fail on data whose classes are separated by a circle in the original feature space.
+8. Explain how polynomial features can make logistic regression nonlinear in the original input space.
+
+### Mathematical exercises
+
+1. Prove that $\sigma'(z)=\sigma(z)(1-\sigma(z))$.
+2. Starting from the Bernoulli likelihood, derive the log-likelihood for logistic regression.
+3. Derive the binary cross-entropy loss from the negative log-likelihood.
+4. Prove that the gradient of the average logistic loss is $X^T(p-y)/n$.
+5. Derive the Hessian $X^TWX/n$.
+6. Prove that the logistic loss is convex.
+7. Suppose $p=\sigma(\theta^Tx)$. Show that $\log(p/(1-p))=\theta^Tx$.
+8. Derive the Bayes threshold when false positives and false negatives have unequal costs.
+
+### Coding exercises
+
+1. Implement the sigmoid function using a numerically stable formula.
+2. Implement binary cross-entropy using `np.logaddexp`.
+3. Implement gradient descent for logistic regression from scratch.
+4. Add $L^2$ regularization to your implementation.
+5. Compare your implementation with `sklearn.linear_model.LogisticRegression`.
+6. Plot the loss history for several learning rates.
+7. Generate a two-dimensional synthetic dataset and plot the learned decision boundary.
+8. Change the classification threshold and record the confusion matrix.
+9. Use polynomial features to fit a nonlinear decision boundary.
+10. Apply logistic regression as a baseline for a dataset you may use in your final project.
+
+## Chapter summary
+
+Logistic regression is the first central model for classification in this book. It uses a linear score
+
+$$
+z=\theta^T\widetilde{x}
+$$
+
+and maps it to a probability with the sigmoid function
+
+$$
+p=\sigma(z)=\frac{1}{1+e^{-z}}.
+$$
+
+The model can be written as
+
+$$
+P(Y=1\mid X=x)=\sigma(\theta^T\widetilde{x}).
+$$
+
+The log-odds are linear:
+
+$$
+\log\left(\frac{p}{1-p}\right)=\theta^T\widetilde{x}.
+$$
+
+Training is usually done by minimizing binary cross-entropy:
+
+$$
+J(\theta)
+=-\frac{1}{n}\sum_{i=1}^n
+\left[
+y^{(i)}\log p^{(i)}+(1-y^{(i)})\log(1-p^{(i)})
+\right].
+$$
+
+The gradient is
+
+$$
+\nabla J(\theta)=\frac{1}{n}X^T(p-y).
+$$
+
+The Hessian is
+
+$$
+\nabla^2J(\theta)=\frac{1}{n}X^TWX,
+$$
+
+which is positive semidefinite, so the optimization problem is convex.
+
+Logistic regression is simple, interpretable, mathematically clean, and useful as a baseline. It also prepares students for softmax regression, neural networks, CNNs, and modern classification systems.

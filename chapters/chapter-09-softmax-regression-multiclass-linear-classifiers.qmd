@@ -1,0 +1,1366 @@
+# Softmax Regression and Multiclass Linear Classifiers
+
+::: {.ml-note}
+**Source lecture-note connection:** This chapter expands the **softmax regression** part of the logistic-regression lecture notes. The earlier chapter studied binary logistic regression. Here we generalize the same idea to $K$ classes: linear scores, probability normalization, cross-entropy loss, gradient-based training, and decision boundaries.
+:::
+
+## Chapter overview
+
+Many machine-learning problems have more than two labels.
+
+- A handwritten digit is one of $0,1,2,\dots,9$.
+- A medical image may be classified as normal, mild, moderate, or severe.
+- A document may be assigned to one of several topics.
+- A CNN may output probabilities for many image classes.
+
+Binary logistic regression uses one linear score
+
+$$
+z=\theta^T\widetilde{x}
+$$
+
+and maps it to a probability using the sigmoid function. For $K$ classes, softmax regression uses $K$ linear scores
+
+$$
+z_k=w_k^T\widetilde{x}, \qquad k=1,\dots,K,
+$$
+
+and transforms them into class probabilities by
+
+$$
+P(Y=k\mid X=x)
+=\frac{e^{z_k}}{\sum_{\ell=1}^K e^{z_\ell}}.
+$$
+
+Softmax regression is also called **multinomial logistic regression**. It is the standard linear baseline for multiclass classification and is also the final layer of many neural networks and CNNs.
+
+::: {.callout-important}
+Softmax regression is a **linear classifier**. The probabilities are nonlinear functions of the scores, but the score for each class is linear in the features.
+:::
+
+## Learning goals
+
+After studying this chapter, students should be able to:
+
+1. explain why binary logistic regression needs a multiclass generalization;
+2. encode class labels using one-hot vectors;
+3. define the score matrix $Z=XW$ and the softmax probability matrix $P$;
+4. explain the probability simplex and why softmax probabilities sum to one;
+5. write the categorical likelihood and multiclass cross-entropy loss;
+6. derive the gradient of the softmax cross-entropy loss;
+7. explain why class decision boundaries are linear hyperplanes;
+8. implement stable softmax and cross-entropy in NumPy;
+9. train a multiclass linear classifier by gradient descent;
+10. compare a from-scratch implementation with `scikit-learn`;
+11. understand how softmax regression becomes the final classification layer of a neural network or CNN;
+12. use AI tools to check derivations and code while verifying shapes, signs, and numerical stability independently.
+
+## Motivating problem: digit classification
+
+Suppose each input $x\in\mathbb{R}^d$ is an image of a handwritten digit. If the image is $28\times 28$ grayscale, then after flattening,
+
+$$
+d=28\cdot 28=784.
+$$
+
+The output label is
+
+$$
+y\in\{0,1,2,\dots,9\}.
+$$
+
+A binary classifier is not enough. We need a model that estimates ten probabilities:
+
+$$
+P(Y=0\mid X=x),\ P(Y=1\mid X=x),\ \dots,\ P(Y=9\mid X=x),
+$$
+
+with the constraint
+
+$$
+\sum_{k=0}^9 P(Y=k\mid X=x)=1.
+$$
+
+Softmax regression solves this by giving each class its own linear score and then normalizing all scores into one probability vector.
+
+::: {.callout-note}
+For a CNN final project, the CNN learns image features automatically. But the last classification step is often just a softmax classifier applied to the final feature vector.
+:::
+
+## From binary logistic regression to multiclass softmax
+
+Binary logistic regression can be written as
+
+$$
+P(Y=1\mid X=x)=\frac{e^{\theta^T\widetilde{x}}}{1+e^{\theta^T\widetilde{x}}},
+\qquad
+P(Y=0\mid X=x)=\frac{1}{1+e^{\theta^T\widetilde{x}}}.
+$$
+
+This already has a two-class softmax form. Define two scores
+
+$$
+z_0=0,
+\qquad
+z_1=\theta^T\widetilde{x}.
+$$
+
+Then
+
+$$
+P(Y=1\mid X=x)
+=\frac{e^{z_1}}{e^{z_0}+e^{z_1}}
+=\frac{e^{\theta^T\widetilde{x}}}{1+e^{\theta^T\widetilde{x}}}.
+$$
+
+For $K$ classes, we simply use $K$ scores:
+
+$$
+z_1,z_2,\dots,z_K.
+$$
+
+The softmax function maps the score vector $z\in\mathbb{R}^K$ to a probability vector $p\in\mathbb{R}^K$:
+
+$$
+p_k=\operatorname{softmax}(z)_k
+=\frac{e^{z_k}}{\sum_{\ell=1}^K e^{z_\ell}},
+\qquad k=1,\dots,K.
+$$
+
+::: {.math-anchor}
+**Softmax map:**
+$$
+\operatorname{softmax}(z)
+=
+\left(
+\frac{e^{z_1}}{\sum_{\ell=1}^K e^{z_\ell}},
+\dots,
+\frac{e^{z_K}}{\sum_{\ell=1}^K e^{z_\ell}}
+\right).
+$$
+:::
+
+## Data and notation
+
+The training data are
+
+$$
+\mathcal{D}_n=\{(x^{(i)},y^{(i)})\}_{i=1}^n,
+\qquad
+x^{(i)}\in\mathbb{R}^d,
+\qquad
+ y^{(i)}\in\{1,2,\dots,K\}.
+$$
+
+As before, we use the augmented feature vector
+
+$$
+\widetilde{x}^{(i)}=
+\begin{bmatrix}
+1\\
+x_1^{(i)}\\
+\vdots\\
+x_d^{(i)}
+\end{bmatrix}
+\in\mathbb{R}^{d+1}.
+$$
+
+The design matrix is
+
+$$
+X=
+\begin{bmatrix}
+(\widetilde{x}^{(1)})^T\\
+(\widetilde{x}^{(2)})^T\\
+\vdots\\
+(\widetilde{x}^{(n)})^T
+\end{bmatrix}
+\in\mathbb{R}^{n\times(d+1)}.
+$$
+
+For multiclass classification, the parameter is a matrix, not a vector:
+
+$$
+W=
+\begin{bmatrix}
+| & | &        & |\\
+w_1 & w_2 & \cdots & w_K\\
+| & | &        & |
+\end{bmatrix}
+\in\mathbb{R}^{(d+1)\times K}.
+$$
+
+The $k$th column $w_k$ contains the parameters for class $k$.
+
+The score matrix is
+
+$$
+Z=XW\in\mathbb{R}^{n\times K}.
+$$
+
+The entry
+
+$$
+Z_{ik}=(\widetilde{x}^{(i)})^T w_k
+$$
+
+is the score assigned to class $k$ for observation $i$.
+
+Applying softmax row by row gives the probability matrix
+
+$$
+P=\operatorname{softmax}(Z)\in\mathbb{R}^{n\times K},
+$$
+
+where
+
+$$
+P_{ik}=P(Y=k\mid X=x^{(i)};W)
+=\frac{e^{Z_{ik}}}{\sum_{\ell=1}^K e^{Z_{i\ell}}}.
+$$
+
+::: {.math-anchor}
+**Shape check:**
+$$
+X\in\mathbb{R}^{n\times(d+1)},
+\qquad
+W\in\mathbb{R}^{(d+1)\times K},
+\qquad
+Z=XW\in\mathbb{R}^{n\times K},
+\qquad
+P\in\mathbb{R}^{n\times K}.
+$$
+:::
+
+## One-hot encoding
+
+The label $y^{(i)}$ is often stored as an integer. For example, if $K=4$, then $y^{(i)}=3$ means the third class.
+
+For the likelihood and loss, it is convenient to use a one-hot vector
+
+$$
+e_{y^{(i)}}=
+\begin{bmatrix}
+0\\
+0\\
+1\\
+0
+\end{bmatrix}.
+$$
+
+In general, define
+
+$$
+Y_{ik}=\mathbb{I}(y^{(i)}=k),
+$$
+
+where $Y\in\mathbb{R}^{n\times K}$ is the one-hot label matrix.
+
+For each row,
+
+$$
+\sum_{k=1}^K Y_{ik}=1.
+$$
+
+The model prediction row $P_{i\cdot}$ is also a probability vector, so
+
+$$
+\sum_{k=1}^K P_{ik}=1.
+$$
+
+The training goal is to make $P_{i\cdot}$ close to $Y_{i\cdot}$ for each observation.
+
+## The probability simplex
+
+A probability vector over $K$ classes belongs to the simplex
+
+$$
+\Delta^{K-1}=\left\{p\in\mathbb{R}^K:
+ p_k\ge 0,\ \sum_{k=1}^K p_k=1\right\}.
+$$
+
+For $K=3$, the simplex is a triangle. Each point inside the triangle represents a probability vector
+
+$$
+p=(p_1,p_2,p_3),
+\qquad
+p_1+p_2+p_3=1.
+$$
+
+Softmax is a map
+
+$$
+\operatorname{softmax}:\mathbb{R}^K\to\Delta^{K-1}.
+$$
+
+It converts unconstrained real scores into constrained probabilities.
+
+::: {.callout-tip}
+Softmax does not choose the largest score directly. It converts all scores into relative probabilities. The largest score gets the largest probability, but the other classes can still receive nonzero probability.
+:::
+
+## A basic numerical example
+
+Suppose a model gives the scores
+
+$$
+z=(2.0,1.0,-1.0).
+$$
+
+Then
+
+$$
+e^z=(e^2,e^1,e^{-1})\approx(7.389,2.718,0.368).
+$$
+
+The denominator is
+
+$$
+7.389+2.718+0.368=10.475.
+$$
+
+Therefore
+
+$$
+\operatorname{softmax}(z)
+\approx
+(0.705,0.260,0.035).
+$$
+
+The model predicts class $1$, because class $1$ has the largest probability.
+
+## Softmax invariance and numerical stability
+
+Softmax is unchanged if we add the same constant to every score:
+
+$$
+\operatorname{softmax}(z+c\mathbf{1})=
+\operatorname{softmax}(z).
+$$
+
+Indeed,
+
+$$
+\frac{e^{z_k+c}}{\sum_{\ell=1}^K e^{z_\ell+c}}
+=
+\frac{e^c e^{z_k}}{e^c\sum_{\ell=1}^K e^{z_\ell}}
+=
+\frac{e^{z_k}}{\sum_{\ell=1}^K e^{z_\ell}}.
+$$
+
+This property is used for numerical stability. Instead of computing
+
+$$
+e^{z_k},
+$$
+
+we compute
+
+$$
+e^{z_k-m},
+\qquad
+m=\max_\ell z_\ell.
+$$
+
+The stable formula is
+
+$$
+\operatorname{softmax}(z)_k
+=
+\frac{e^{z_k-m}}{\sum_{\ell=1}^K e^{z_\ell-m}}.
+$$
+
+::: {.callout-warning}
+Never implement softmax as `np.exp(z) / np.sum(np.exp(z))` on large logits without subtracting the maximum. Exponentials can overflow.
+:::
+
+## Categorical likelihood
+
+For one observation $(x^{(i)},y^{(i)})$, the model assigns probability
+
+$$
+P(Y=y^{(i)}\mid X=x^{(i)};W)=P_{i,y^{(i)}}.
+$$
+
+Using one-hot labels, this can be written as
+
+$$
+P(Y=y^{(i)}\mid X=x^{(i)};W)
+=\prod_{k=1}^K P_{ik}^{Y_{ik}}.
+$$
+
+For the full training set, assuming independent observations, the likelihood is
+
+$$
+L(W)=\prod_{i=1}^n\prod_{k=1}^K P_{ik}^{Y_{ik}}.
+$$
+
+The log-likelihood is
+
+$$
+\ell(W)=\sum_{i=1}^n\sum_{k=1}^K Y_{ik}\log P_{ik}.
+$$
+
+Maximum likelihood chooses
+
+$$
+\widehat{W}=\arg\max_W \ell(W).
+$$
+
+Equivalently, we minimize the negative average log-likelihood.
+
+## Multiclass cross-entropy loss
+
+The multiclass cross-entropy loss is
+
+$$
+J(W)
+= -\frac{1}{n}\sum_{i=1}^n\sum_{k=1}^K Y_{ik}\log P_{ik}.
+$$
+
+Since only one entry of each one-hot row is $1$, this simplifies to
+
+$$
+J(W)
+= -\frac{1}{n}\sum_{i=1}^n \log P_{i,y^{(i)}}.
+$$
+
+This says: punish the model when it assigns low probability to the true class.
+
+::: {.math-anchor}
+**Softmax cross-entropy:**
+$$
+J(W)
+= -\frac{1}{n}\sum_{i=1}^n\sum_{k=1}^K
+Y_{ik}\log\left(\frac{e^{Z_{ik}}}{\sum_{\ell=1}^K e^{Z_{i\ell}}}\right),
+\qquad
+Z=XW.
+$$
+:::
+
+## Cross-entropy in log-sum-exp form
+
+Because
+
+$$
+\log P_{ik}
+=Z_{ik}-\log\left(\sum_{\ell=1}^K e^{Z_{i\ell}}\right),
+$$
+
+the loss can be written as
+
+$$
+J(W)
+=\frac{1}{n}\sum_{i=1}^n
+\left[
+\log\left(\sum_{\ell=1}^K e^{Z_{i\ell}}\right)
+-
+Z_{i,y^{(i)}}
+\right].
+$$
+
+The function
+
+$$
+\operatorname{LSE}(z)=\log\left(\sum_{\ell=1}^K e^{z_\ell}\right)
+$$
+
+is called the **log-sum-exp** function. It is a smooth approximation to the maximum:
+
+$$
+\max_k z_k \le \operatorname{LSE}(z)
+\le \max_k z_k + \log K.
+$$
+
+This is one reason softmax regression can be viewed as a smooth version of choosing the largest linear score.
+
+## Derivative of softmax
+
+For one observation, let
+
+$$
+p_k=\frac{e^{z_k}}{\sum_{\ell=1}^K e^{z_\ell}}.
+$$
+
+The derivative of $p_k$ with respect to $z_j$ is
+
+$$
+\frac{\partial p_k}{\partial z_j}
+=p_k(\delta_{kj}-p_j),
+$$
+
+where
+
+$$
+\delta_{kj}=\begin{cases}
+1, & k=j,\\
+0, & k\ne j.
+\end{cases}
+$$
+
+Thus,
+
+$$
+\frac{\partial p_k}{\partial z_k}=p_k(1-p_k),
+$$
+
+and for $j\ne k$,
+
+$$
+\frac{\partial p_k}{\partial z_j}=-p_kp_j.
+$$
+
+The probabilities are coupled: increasing one score decreases the other probabilities after normalization.
+
+## Gradient of softmax cross-entropy for one observation
+
+For one observation with one-hot label $y\in\mathbb{R}^K$, define
+
+$$
+L(z,y)=-\sum_{k=1}^K y_k\log p_k,
+\qquad
+p=\operatorname{softmax}(z).
+$$
+
+A key simplification is
+
+$$
+\frac{\partial L}{\partial z_k}=p_k-y_k.
+$$
+
+Vectorially,
+
+$$
+\nabla_z L = p-y.
+$$
+
+This is one of the most important formulas in classification and deep learning.
+
+::: {.callout-important}
+For softmax plus cross-entropy, the derivative with respect to the logits is simply
+$$
+p-y.
+$$
+This is why deep-learning libraries combine softmax and cross-entropy into one numerically stable loss function.
+:::
+
+## Gradient with respect to the weight matrix
+
+For the full data matrix, the loss is
+
+$$
+J(W)=-\frac{1}{n}\operatorname{trace}(Y^T\log P),
+\qquad
+P=\operatorname{softmax}(XW).
+$$
+
+Using the previous result row by row,
+
+$$
+\frac{\partial J}{\partial Z}=\frac{1}{n}(P-Y).
+$$
+
+Since
+
+$$
+Z=XW,
+$$
+
+the matrix-chain rule gives
+
+$$
+\nabla_W J(W)=\frac{1}{n}X^T(P-Y).
+$$
+
+::: {.math-anchor}
+**Gradient formula:**
+$$
+\boxed{\nabla_W J(W)=\frac{1}{n}X^T(P-Y)}
+$$
+where
+$$
+P=\operatorname{softmax}(XW).
+$$
+:::
+
+### Shape check for the gradient
+
+$$
+X^T\in\mathbb{R}^{(d+1)\times n},
+\qquad
+P-Y\in\mathbb{R}^{n\times K}.
+$$
+
+Therefore,
+
+$$
+X^T(P-Y)\in\mathbb{R}^{(d+1)\times K},
+$$
+
+which has the same shape as $W$.
+
+## Convexity
+
+For one observation, the loss can be written as
+
+$$
+L(W)
+=\log\left(\sum_{k=1}^K e^{w_k^T\widetilde{x}}\right)
+-w_y^T\widetilde{x}.
+$$
+
+The first term is a log-sum-exp of affine functions of $W$, which is convex. The second term is linear in $W$, hence both convex and concave. Therefore, the softmax regression loss is convex in $W$.
+
+This means softmax regression has a more favorable optimization landscape than neural networks. Gradient descent may still be slow if the data are poorly scaled, but there are no bad local minima caused by the model itself.
+
+::: {.callout-note}
+Softmax regression is convex. A neural network with a softmax output layer is generally **not** convex, because the learned hidden features make the logits nonlinear in the parameters.
+:::
+
+## Prediction rule
+
+Once $W$ has been trained, the predicted class is
+
+$$
+\widehat{y}(x)=\arg\max_{k\in\{1,\dots,K\}} P(Y=k\mid X=x;W).
+$$
+
+Since softmax preserves the order of the scores,
+
+$$
+\arg\max_k P(Y=k\mid X=x;W)
+=
+\arg\max_k z_k
+=
+\arg\max_k w_k^T\widetilde{x}.
+$$
+
+Therefore, for classification decisions, softmax regression chooses the class with the largest linear score.
+
+## Linear decision boundaries
+
+The boundary between class $a$ and class $b$ occurs where the two scores are equal:
+
+$$
+w_a^T\widetilde{x}=w_b^T\widetilde{x}.
+$$
+
+Equivalently,
+
+$$
+(w_a-w_b)^T\widetilde{x}=0.
+$$
+
+This is a hyperplane. Therefore, softmax regression partitions the feature space into regions bounded by hyperplanes.
+
+::: {.callout-tip}
+Softmax regression can create several linear regions, but each pairwise boundary is still linear. To obtain nonlinear boundaries, use nonlinear features, kernels, trees, or neural networks.
+:::
+
+## Identifiability: parameters are not unique
+
+Softmax probabilities do not change if the same vector $a\in\mathbb{R}^{d+1}$ is added to every class weight vector:
+
+$$
+w_k' = w_k+a,
+\qquad k=1,\dots,K.
+$$
+
+Then
+
+$$
+(w_k')^T\widetilde{x}=w_k^T\widetilde{x}+a^T\widetilde{x}.
+$$
+
+The same constant $a^T\widetilde{x}$ is added to all class scores for that observation, so softmax probabilities are unchanged.
+
+This means the parameter matrix $W$ is not unique unless we impose a constraint or use regularization. For example, one may set one class vector to zero as a reference class, or use an $L^2$ penalty.
+
+## Regularized softmax regression
+
+To control overfitting, we often add an $L^2$ penalty:
+
+$$
+J_\lambda(W)
+= -\frac{1}{n}\sum_{i=1}^n\sum_{k=1}^K Y_{ik}\log P_{ik}
++\frac{\lambda}{2}\|W_{\text{no intercept}}\|_F^2.
+$$
+
+The Frobenius norm is
+
+$$
+\|W\|_F^2=\sum_{j=1}^{d+1}\sum_{k=1}^K W_{jk}^2.
+$$
+
+Usually the intercept row is not penalized.
+
+The gradient becomes
+
+$$
+\nabla_W J_\lambda(W)
+=\frac{1}{n}X^T(P-Y)+\lambda W_{\text{penalty}},
+$$
+
+where $W_{\text{penalty}}$ is equal to $W$ except that the intercept row is zero.
+
+## Optimization by gradient descent
+
+A basic batch gradient descent algorithm is:
+
+1. initialize $W$;
+2. compute scores $Z=XW$;
+3. compute probabilities $P=\operatorname{softmax}(Z)$;
+4. compute the gradient $G=\frac{1}{n}X^T(P-Y)$;
+5. update
+
+$$
+W\leftarrow W-\alpha G;
+$$
+
+6. repeat until convergence.
+
+For large datasets, we use mini-batch stochastic gradient descent. At each iteration, choose a subset $B\subset\{1,\dots,n\}$ and update using only those rows:
+
+$$
+G_B=\frac{1}{|B|}X_B^T(P_B-Y_B).
+$$
+
+This is the same idea that later appears in neural-network training.
+
+## Softmax regression as the final layer of a neural network
+
+A neural network transforms the input into learned features
+
+$$
+h_\Theta(x)\in\mathbb{R}^m.
+$$
+
+The final layer often computes logits
+
+$$
+z=W^T h_\Theta(x)+b.
+$$
+
+Then softmax converts logits into class probabilities:
+
+$$
+p=\operatorname{softmax}(z).
+$$
+
+The loss is still cross-entropy:
+
+$$
+L=-\log p_y.
+$$
+
+Thus, softmax regression is not only a classical linear model. It is also the mathematical template for the output layer of modern classification networks.
+
+::: {.callout-warning}
+In PyTorch, `nn.CrossEntropyLoss` expects raw logits, not softmax probabilities. Do **not** apply `softmax` before passing logits to `CrossEntropyLoss`.
+:::
+
+## Interactive example 1: softmax probabilities from three logits
+
+Move the logit sliders. The bar plot shows the probability assigned to each class, and the triangular plot shows the same probability vector inside the three-class simplex.
+
+This block uses Plotly from the global book header. It does **not** load Plotly.js again.
+
+<div id="ch09-softmax-controls" class="interactive-panel" style="border:1px solid rgba(36,99,235,.22);border-radius:.9rem;padding:1rem;margin:1rem 0;">
+  <label>Logit $z_1$: <span id="ch09-z1-value">1.0</span></label>
+  <input id="ch09-z1" type="range" min="-5" max="5" step="0.1" value="1.0" style="width:100%;">
+  <label>Logit $z_2$: <span id="ch09-z2-value">0.0</span></label>
+  <input id="ch09-z2" type="range" min="-5" max="5" step="0.1" value="0.0" style="width:100%;">
+  <label>Logit $z_3$: <span id="ch09-z3-value">-1.0</span></label>
+  <input id="ch09-z3" type="range" min="-5" max="5" step="0.1" value="-1.0" style="width:100%;">
+</div>
+<div id="ch09-softmax-plot" style="width:100%;height:560px;"></div>
+
+<script>
+(function(){
+  function ready(fn){ if(document.readyState !== "loading") fn(); else document.addEventListener("DOMContentLoaded", fn); }
+  ready(function(){
+    const plot = document.getElementById("ch09-softmax-plot");
+    const sliders = [document.getElementById("ch09-z1"), document.getElementById("ch09-z2"), document.getElementById("ch09-z3")];
+    const values = [document.getElementById("ch09-z1-value"), document.getElementById("ch09-z2-value"), document.getElementById("ch09-z3-value")];
+    if(!plot || !window.Plotly){ if(plot){ plot.innerHTML = "<p>Plotly.js did not load. Check the global Plotly header.</p>"; } return; }
+
+    function stableSoftmax(z){
+      const m = Math.max(...z);
+      const ex = z.map(v => Math.exp(v-m));
+      const s = ex.reduce((a,b)=>a+b,0);
+      return ex.map(v => v/s);
+    }
+    function draw(){
+      const z = sliders.map(s => parseFloat(s.value));
+      values.forEach((v,i) => v.textContent = z[i].toFixed(1));
+      const p = stableSoftmax(z);
+      const xSimplex = [0,1,0.5,0];
+      const ySimplex = [0,0,Math.sqrt(3)/2,0];
+      const px = p[1] + 0.5*p[2];
+      const py = (Math.sqrt(3)/2)*p[2];
+      Plotly.react(plot, [
+        {x:["class 1","class 2","class 3"], y:p, type:"bar", name:"softmax probability", xaxis:"x", yaxis:"y", text:p.map(v=>v.toFixed(3)), textposition:"auto"},
+        {x:xSimplex, y:ySimplex, mode:"lines", type:"scatter", name:"simplex", xaxis:"x2", yaxis:"y2", hoverinfo:"skip"},
+        {x:[0,1,0.5], y:[0,0,Math.sqrt(3)/2], mode:"text", type:"scatter", text:["p₁=1","p₂=1","p₃=1"], textposition:["bottom left","bottom right","top center"], showlegend:false, xaxis:"x2", yaxis:"y2"},
+        {x:[px], y:[py], mode:"markers+text", type:"scatter", name:"p vector", text:["p=("+p.map(v=>v.toFixed(2)).join(", ")+")"], textposition:"top center", marker:{size:14}, xaxis:"x2", yaxis:"y2"}
+      ], {
+        title:"Softmax converts logits into a probability vector",
+        grid:{rows:1,columns:2,pattern:"independent"},
+        xaxis:{title:"class"},
+        yaxis:{title:"probability", range:[0,1]},
+        xaxis2:{visible:false, range:[-0.15,1.15]},
+        yaxis2:{visible:false, range:[-0.12,1.0], scaleanchor:"x2", scaleratio:1},
+        margin:{t:55,l:55,r:20,b:45},
+        legend:{orientation:"h"}
+      }, {responsive:true});
+    }
+    sliders.forEach(s => s.addEventListener("input", draw));
+    draw();
+  });
+})();
+</script>
+
+::: {.callout-tip}
+Only score differences matter. Try increasing all three logits by roughly the same amount; the probabilities change very little if the differences are preserved.
+:::
+
+## Interactive example 2: multiclass linear decision regions
+
+The following example shows a two-dimensional, three-class softmax classifier. Each class has a linear score. The predicted region is the class with the largest score.
+
+<div id="ch09-boundary-controls" class="interactive-panel" style="border:1px solid rgba(36,99,235,.22);border-radius:.9rem;padding:1rem;margin:1rem 0;">
+  <label>Class 2 horizontal shift: <span id="ch09-shift-value">0.0</span></label>
+  <input id="ch09-shift" type="range" min="-2.5" max="2.5" step="0.1" value="0.0" style="width:100%;">
+  <label>Boundary sharpness / temperature: <span id="ch09-temp-value">1.0</span></label>
+  <input id="ch09-temp" type="range" min="0.4" max="3.0" step="0.1" value="1.0" style="width:100%;">
+</div>
+<div id="ch09-boundary-plot" style="width:100%;height:580px;"></div>
+
+<script>
+(function(){
+  function ready(fn){ if(document.readyState !== "loading") fn(); else document.addEventListener("DOMContentLoaded", fn); }
+  ready(function(){
+    const plot = document.getElementById("ch09-boundary-plot");
+    const shiftSlider = document.getElementById("ch09-shift");
+    const tempSlider = document.getElementById("ch09-temp");
+    const shiftValue = document.getElementById("ch09-shift-value");
+    const tempValue = document.getElementById("ch09-temp-value");
+    if(!plot || !window.Plotly){ if(plot){ plot.innerHTML = "<p>Plotly.js did not load. Check the global Plotly header.</p>"; } return; }
+
+    const gx = [], gy = [];
+    for(let v=-4; v<=4.001; v+=0.12){ gx.push(v); gy.push(v); }
+    const C0 = [[-2.7,-1.4],[-2.2,-0.7],[-1.6,-1.2],[-2.5,-2.1],[-1.4,-2.0],[-3.0,-0.9],[-1.8,-0.4]];
+    const C1 = [[2.2,-1.2],[2.8,-1.8],[1.5,-1.5],[2.5,-0.4],[3.0,-0.8],[1.6,-0.3],[2.0,-2.2]];
+    const C2 = [[-0.5,2.0],[0.3,2.7],[1.0,1.8],[-1.0,2.6],[0.0,1.3],[1.3,2.4],[-1.2,1.7]];
+
+    function softmax(z){
+      const m = Math.max(...z);
+      const e = z.map(v => Math.exp(v-m));
+      const s = e.reduce((a,b)=>a+b,0);
+      return e.map(v => v/s);
+    }
+    function draw(){
+      const shift = parseFloat(shiftSlider.value);
+      const temp = parseFloat(tempSlider.value);
+      shiftValue.textContent = shift.toFixed(1);
+      tempValue.textContent = temp.toFixed(1);
+      const region = [];
+      const maxprob = [];
+      for(let j=0; j<gy.length; j++){
+        const rrow = [];
+        const prow = [];
+        for(let i=0; i<gx.length; i++){
+          const x = gx[i], y = gy[j];
+          const z0 = (-1.2*x -0.7*y -0.8)/temp;
+          const z1 = (1.2*(x-shift) -0.6*y -0.8)/temp;
+          const z2 = (0.05*x +1.35*y -1.0)/temp;
+          const p = softmax([z0,z1,z2]);
+          let cls = 0;
+          if(p[1] > p[cls]) cls = 1;
+          if(p[2] > p[cls]) cls = 2;
+          rrow.push(cls);
+          prow.push(Math.max(...p));
+        }
+        region.push(rrow);
+        maxprob.push(prow);
+      }
+      Plotly.react(plot, [
+        {x:gx, y:gy, z:region, type:"heatmap", name:"predicted class", showscale:false, opacity:0.35},
+        {x:gx, y:gy, z:maxprob, type:"contour", name:"max probability", contours:{start:0.4,end:0.95,size:0.1}, showscale:true, colorbar:{title:"confidence"}},
+        {x:C0.map(v=>v[0]), y:C0.map(v=>v[1]), mode:"markers", type:"scatter", name:"class 1 data", marker:{size:11, symbol:"circle"}},
+        {x:C1.map(v=>v[0]), y:C1.map(v=>v[1]), mode:"markers", type:"scatter", name:"class 2 data", marker:{size:11, symbol:"diamond"}},
+        {x:C2.map(v=>v[0]), y:C2.map(v=>v[1]), mode:"markers", type:"scatter", name:"class 3 data", marker:{size:11, symbol:"triangle-up"}}
+      ], {
+        title:"Three-class linear decision regions",
+        xaxis:{title:"x₁", range:[-4,4]},
+        yaxis:{title:"x₂", range:[-4,4]},
+        margin:{t:55,l:55,r:20,b:55},
+        legend:{orientation:"h"}
+      }, {responsive:true});
+    }
+    [shiftSlider,tempSlider].forEach(s => s.addEventListener("input", draw));
+    draw();
+  });
+})();
+</script>
+
+::: {.callout-note}
+The temperature changes how concentrated the probabilities are. It does not change the argmax regions if all logits are divided by the same positive temperature, but it changes confidence.
+:::
+
+## Interactive example 3: cross-entropy for one observation
+
+For one observation with true class $y=1$, the loss is
+
+$$
+L=-\log p_1.
+$$
+
+The next plot shows how the loss changes over the probability simplex. The loss becomes very large when the model assigns very small probability to the true class.
+
+<div id="ch09-ce-controls" class="interactive-panel" style="border:1px solid rgba(36,99,235,.22);border-radius:.9rem;padding:1rem;margin:1rem 0;">
+  <label>True class:
+    <select id="ch09-true-class">
+      <option value="0">class 1</option>
+      <option value="1">class 2</option>
+      <option value="2">class 3</option>
+    </select>
+  </label>
+</div>
+<div id="ch09-ce-plot" style="width:100%;height:560px;"></div>
+
+<script>
+(function(){
+  function ready(fn){ if(document.readyState !== "loading") fn(); else document.addEventListener("DOMContentLoaded", fn); }
+  ready(function(){
+    const plot = document.getElementById("ch09-ce-plot");
+    const select = document.getElementById("ch09-true-class");
+    if(!plot || !window.Plotly){ if(plot){ plot.innerHTML = "<p>Plotly.js did not load. Check the global Plotly header.</p>"; } return; }
+    function draw(){
+      const y = parseInt(select.value);
+      const xs=[], ys=[], loss=[], text=[];
+      for(let i=0;i<=40;i++){
+        for(let j=0;j<=40-i;j++){
+          const p1 = i/40;
+          const p2 = j/40;
+          const p3 = 1-p1-p2;
+          const p = [p1,p2,p3];
+          const x = p2 + 0.5*p3;
+          const yy = (Math.sqrt(3)/2)*p3;
+          xs.push(x); ys.push(yy); loss.push(-Math.log(Math.max(p[y],1e-6))); text.push("p=("+p.map(v=>v.toFixed(2)).join(", ")+")<br>loss="+loss[loss.length-1].toFixed(2));
+        }
+      }
+      Plotly.react(plot, [
+        {x:xs, y:ys, mode:"markers", type:"scatter", marker:{size:8, color:loss, colorscale:"Viridis", colorbar:{title:"loss"}}, text:text, hovertemplate:"%{text}<extra></extra>", name:"cross-entropy"},
+        {x:[0,1,0.5,0], y:[0,0,Math.sqrt(3)/2,0], mode:"lines", type:"scatter", name:"simplex boundary"}
+      ], {
+        title:"Cross-entropy loss over the three-class probability simplex",
+        xaxis:{visible:false, range:[-0.1,1.1]},
+        yaxis:{visible:false, range:[-0.1,1.0], scaleanchor:"x", scaleratio:1},
+        margin:{t:55,l:20,r:20,b:20},
+        legend:{orientation:"h"}
+      }, {responsive:true});
+    }
+    select.addEventListener("change", draw);
+    draw();
+  });
+})();
+</script>
+
+## Python example 1: stable softmax and one-hot encoding
+
+```{python}
+import numpy as np
+
+
+def stable_softmax(Z):
+    """Row-wise numerically stable softmax."""
+    Z = np.asarray(Z, dtype=float)
+    Z_shifted = Z - np.max(Z, axis=1, keepdims=True)
+    exp_Z = np.exp(Z_shifted)
+    return exp_Z / np.sum(exp_Z, axis=1, keepdims=True)
+
+
+def one_hot(y, K):
+    """Convert integer labels 0,...,K-1 into a one-hot matrix."""
+    y = np.asarray(y, dtype=int)
+    Y = np.zeros((y.size, K))
+    Y[np.arange(y.size), y] = 1.0
+    return Y
+
+Z = np.array([
+    [2.0, 1.0, -1.0],
+    [0.5, 2.0, 0.0],
+    [-1.0, 0.0, 3.0]
+])
+
+P = stable_softmax(Z)
+print(P)
+print(P.sum(axis=1))
+```
+
+Expected verification:
+
+- each row of `P` should sum to $1$;
+- every entry should be between $0$ and $1$;
+- the largest logit in each row should correspond to the largest probability.
+
+## Python example 2: cross-entropy loss and gradient
+
+```{python}
+def softmax_cross_entropy_loss_and_grad(X, y, W, reg=0.0):
+    """
+    X: shape (n, d)
+    y: integer labels 0,...,K-1, shape (n,)
+    W: shape (d, K)
+    reg: L2 regularization strength
+    """
+    n = X.shape[0]
+    K = W.shape[1]
+    Y = one_hot(y, K)
+
+    logits = X @ W
+    P = stable_softmax(logits)
+
+    # Negative log probability of the true class
+    data_loss = -np.mean(np.log(P[np.arange(n), y] + 1e-15))
+    reg_loss = 0.5 * reg * np.sum(W * W)
+    loss = data_loss + reg_loss
+
+    grad = (X.T @ (P - Y)) / n + reg * W
+    return loss, grad
+
+# Shape test
+rng = np.random.default_rng(7243)
+X_test = rng.normal(size=(5, 4))
+y_test = np.array([0, 1, 2, 1, 0])
+W_test = rng.normal(scale=0.1, size=(4, 3))
+
+loss, grad = softmax_cross_entropy_loss_and_grad(X_test, y_test, W_test)
+print("loss:", loss)
+print("gradient shape:", grad.shape)
+```
+
+The gradient shape must match the parameter shape:
+
+$$
+\nabla_W J(W)\in\mathbb{R}^{d\times K}.
+$$
+
+## Python example 3: gradient checking
+
+Before trusting a from-scratch implementation, compare the analytic gradient with a finite-difference approximation.
+
+```{python}
+def numerical_gradient(f, W, eps=1e-6):
+    grad = np.zeros_like(W)
+    it = np.nditer(W, flags=["multi_index"], op_flags=["readwrite"])
+    while not it.finished:
+        idx = it.multi_index
+        old_value = W[idx]
+        W[idx] = old_value + eps
+        f_plus = f(W)
+        W[idx] = old_value - eps
+        f_minus = f(W)
+        W[idx] = old_value
+        grad[idx] = (f_plus - f_minus) / (2 * eps)
+        it.iternext()
+    return grad
+
+f = lambda W: softmax_cross_entropy_loss_and_grad(X_test, y_test, W, reg=0.01)[0]
+loss, analytic_grad = softmax_cross_entropy_loss_and_grad(X_test, y_test, W_test.copy(), reg=0.01)
+numeric_grad = numerical_gradient(f, W_test.copy())
+
+relative_error = np.linalg.norm(analytic_grad - numeric_grad) / (
+    np.linalg.norm(analytic_grad) + np.linalg.norm(numeric_grad) + 1e-15
+)
+print("relative gradient error:", relative_error)
+```
+
+A small relative error gives evidence that the gradient formula and code agree.
+
+## Python example 4: training softmax regression from scratch
+
+The following code trains a three-class linear classifier on a synthetic dataset.
+
+```{python}
+import numpy as np
+from sklearn.datasets import make_blobs
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import accuracy_score, log_loss, confusion_matrix
+
+rng = np.random.default_rng(7243)
+
+X_raw, y_raw = make_blobs(
+    n_samples=600,
+    centers=[(-2, -1), (2, -1), (0, 2)],
+    cluster_std=1.0,
+    random_state=7243
+)
+
+X_train_raw, X_test_raw, y_train, y_test = train_test_split(
+    X_raw, y_raw, test_size=0.25, random_state=7243, stratify=y_raw
+)
+
+# Fit preprocessing only on the training data.
+scaler = StandardScaler()
+X_train_scaled = scaler.fit_transform(X_train_raw)
+X_test_scaled = scaler.transform(X_test_raw)
+
+# Add intercept column.
+X_train = np.column_stack([np.ones(X_train_scaled.shape[0]), X_train_scaled])
+X_test = np.column_stack([np.ones(X_test_scaled.shape[0]), X_test_scaled])
+
+n, d = X_train.shape
+K = len(np.unique(y_train))
+W = rng.normal(scale=0.01, size=(d, K))
+
+alpha = 0.5
+reg = 1e-3
+history = []
+
+for t in range(1000):
+    loss, grad = softmax_cross_entropy_loss_and_grad(X_train, y_train, W, reg=reg)
+    W -= alpha * grad
+    history.append(loss)
+
+P_test = stable_softmax(X_test @ W)
+y_pred = np.argmax(P_test, axis=1)
+
+print("final training loss:", history[-1])
+print("test accuracy:", accuracy_score(y_test, y_pred))
+print("test log loss:", log_loss(y_test, P_test))
+print(confusion_matrix(y_test, y_pred))
+```
+
+Important points:
+
+- the scaler is fitted only on the training data;
+- the model outputs probabilities, not just class labels;
+- accuracy and log loss measure different properties;
+- the confusion matrix shows which classes are confused.
+
+## Python example 5: comparison with scikit-learn
+
+```{python}
+from sklearn.pipeline import make_pipeline
+from sklearn.linear_model import LogisticRegression
+
+sk_model = make_pipeline(
+    StandardScaler(),
+    LogisticRegression(
+        multi_class="multinomial",
+        solver="lbfgs",
+        C=100.0,
+        max_iter=2000
+    )
+)
+
+sk_model.fit(X_train_raw, y_train)
+sk_prob = sk_model.predict_proba(X_test_raw)
+sk_pred = sk_model.predict(X_test_raw)
+
+print("sklearn accuracy:", accuracy_score(y_test, sk_pred))
+print("sklearn log loss:", log_loss(y_test, sk_prob))
+```
+
+The purpose of this comparison is not to prove the from-scratch code is perfect. It is to check whether the results are reasonable and to understand what the library is doing.
+
+## Python example 6: plotting decision regions
+
+```{python}
+import matplotlib.pyplot as plt
+
+# Create a grid in the original feature scale.
+x_min, x_max = X_raw[:, 0].min() - 1, X_raw[:, 0].max() + 1
+y_min, y_max = X_raw[:, 1].min() - 1, X_raw[:, 1].max() + 1
+xx, yy = np.meshgrid(
+    np.linspace(x_min, x_max, 250),
+    np.linspace(y_min, y_max, 250)
+)
+
+grid_raw = np.column_stack([xx.ravel(), yy.ravel()])
+grid_scaled = scaler.transform(grid_raw)
+grid_aug = np.column_stack([np.ones(grid_scaled.shape[0]), grid_scaled])
+grid_pred = np.argmax(stable_softmax(grid_aug @ W), axis=1).reshape(xx.shape)
+
+plt.figure(figsize=(7, 5))
+plt.contourf(xx, yy, grid_pred, alpha=0.25)
+plt.scatter(X_test_raw[:, 0], X_test_raw[:, 1], c=y_test, edgecolor="k")
+plt.title("Softmax regression decision regions")
+plt.xlabel("feature 1")
+plt.ylabel("feature 2")
+plt.show()
+```
+
+Because the model is linear in the features, the decision boundaries are straight lines in this two-dimensional example.
+
+## Common modeling mistakes
+
+### Mistake 1: applying softmax before a library cross-entropy loss
+
+Many libraries combine softmax and cross-entropy into one stable operation. Passing probabilities instead of logits can cause incorrect training.
+
+### Mistake 2: ignoring feature scaling
+
+Softmax regression is trained by optimization. Poorly scaled features can lead to slow convergence or unstable updates.
+
+### Mistake 3: interpreting probabilities without calibration checks
+
+A class probability of $0.90$ should mean that the model is correct about $90\%$ of the time among similar cases. This may not hold automatically.
+
+### Mistake 4: using accuracy only
+
+Accuracy can hide poor performance on minority classes. Use confusion matrices and classwise metrics.
+
+### Mistake 5: forgetting the baseline
+
+For a multiclass problem with imbalanced classes, compare with a simple baseline that always predicts the most common class.
+
+## AI-assisted learning box
+
+::: {.ai-box}
+**Good AI prompt:**
+
+"I am studying softmax regression for a graduate applied machine-learning class. Please derive the multiclass cross-entropy gradient. Use the notation $X\in\mathbb{R}^{n\times d}$, $W\in\mathbb{R}^{d\times K}$, $Z=XW$, $P=\operatorname{softmax}(Z)$, and one-hot labels $Y\in\mathbb{R}^{n\times K}$. Show the shape of every matrix and explain why the final gradient is $X^T(P-Y)/n$."
+
+**Verification rule:**
+
+After receiving an AI explanation, check four things yourself:
+
+1. Does each row of the softmax output sum to $1$?
+2. Does the gradient have the same shape as $W$?
+3. Does the derivative with respect to logits simplify to $p-y$?
+4. Does a numerical gradient check match the analytic gradient?
+:::
+
+::: {.ai-box}
+**Prompt for coding help:**
+
+"Write a NumPy implementation of multiclass softmax regression from scratch. Include stable softmax, one-hot encoding, cross-entropy loss, gradient descent, prediction, and a gradient check. Do not use scikit-learn except for generating a toy dataset and comparing the final accuracy."
+
+**Common AI mistake:**
+
+AI tools may write an unstable softmax implementation or use inconsistent label indexing. Always test a small example where you know the shapes and row sums.
+:::
+
+## Connection to final projects
+
+Softmax regression should appear in many final projects in at least one of three roles.
+
+### 1. Baseline model
+
+Before training a CNN, students should often train a linear classifier on simple features or flattened images. This gives a baseline.
+
+Example:
+
+$$
+\text{flattened image}\to\text{softmax regression}\to\text{class probabilities}.
+$$
+
+### 2. Final layer of a neural network
+
+A CNN often has the structure
+
+$$
+\text{image}\to\text{convolutional feature extractor}\to\text{linear logits}\to\text{softmax probabilities}.
+$$
+
+The final linear-plus-softmax layer is exactly the idea from this chapter.
+
+### 3. Diagnostic tool
+
+If a deep model does not outperform softmax regression, possible explanations include:
+
+- the dataset is too small;
+- the train/test split has leakage;
+- the CNN is overfitting;
+- the task is nearly linearly separable already;
+- the deep model was not trained long enough or tuned properly.
+
+::: {.callout-important}
+For project reports, students should not only say "we used a CNN." They should explain the baseline, the loss function, the evaluation metric, and how the final softmax probabilities were interpreted.
+:::
+
+## Exercises
+
+### Conceptual exercises
+
+1. Explain the difference between a score, a logit, and a probability.
+2. Why must the probabilities in a multiclass classifier sum to one?
+3. Explain why softmax regression is a linear classifier.
+4. Why is the decision boundary between two classes a hyperplane?
+5. Explain why softmax probabilities are unchanged if the same constant is added to every logit.
+6. Why is numerical stability important in softmax?
+7. What is the difference between one-hot labels and integer labels?
+8. Why is cross-entropy more natural than squared error for multiclass classification?
+
+### Mathematical exercises
+
+1. Let $z=(0,0,0)$. Compute $\operatorname{softmax}(z)$.
+2. Let $z=(2,1,-1)$. Compute the softmax probabilities approximately.
+3. Prove that $\sum_{k=1}^K \operatorname{softmax}(z)_k=1$.
+4. Prove the invariance identity
+   $$
+   \operatorname{softmax}(z+c\mathbf{1})=\operatorname{softmax}(z).
+   $$
+5. Derive
+   $$
+   \frac{\partial p_k}{\partial z_j}=p_k(\delta_{kj}-p_j).
+   $$
+6. Using the previous result, derive
+   $$
+   \nabla_z L=p-y.
+   $$
+7. Derive
+   $$
+   \nabla_W J(W)=\frac{1}{n}X^T(P-Y).
+   $$
+8. Show that the boundary between classes $a$ and $b$ is
+   $$
+   (w_a-w_b)^T\widetilde{x}=0.
+   $$
+
+### Python exercises
+
+1. Write a stable row-wise softmax function.
+2. Write a one-hot encoder for labels $0,1,\dots,K-1$.
+3. Implement multiclass cross-entropy.
+4. Implement the gradient $X^T(P-Y)/n$.
+5. Run a numerical gradient check.
+6. Train softmax regression on a synthetic three-class dataset.
+7. Compare your implementation with `LogisticRegression(multi_class="multinomial")`.
+8. Plot decision regions in two dimensions.
+9. Try polynomial features before softmax regression and compare the decision boundary.
+10. Use softmax regression as a baseline for an image-classification dataset.
+
+## Summary
+
+Softmax regression generalizes logistic regression from two classes to $K$ classes. The model computes one linear score per class, then normalizes the scores into probabilities using the softmax function.
+
+The central formulas are
+
+$$
+Z=XW,
+\qquad
+P=\operatorname{softmax}(Z),
+$$
+
+$$
+J(W)=-\frac{1}{n}\sum_{i=1}^n\sum_{k=1}^K Y_{ik}\log P_{ik},
+$$
+
+and
+
+$$
+\nabla_W J(W)=\frac{1}{n}X^T(P-Y).
+$$
+
+Softmax regression is convex, interpretable, and useful as a baseline. It is also the mathematical foundation of the final classification layer in neural networks and CNNs.
+
+## Lab notebook
+
+Lab notebook: [`chapter-09-softmax-regression.ipynb`](../labs/chapter-09-softmax-regression.ipynb)
+
+The lab asks students to implement softmax regression from scratch, verify the gradient, train on a synthetic multiclass dataset, compare with `scikit-learn`, and connect the method to CNN classification projects.

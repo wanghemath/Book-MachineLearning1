@@ -1,0 +1,1415 @@
+# Support Vector Machines and Kernel Methods
+
+::: {.ml-note}
+**Source lecture-note connection:** Section 15 Support Vector Machines and Kernel Methods.  
+Your lecture notes introduce SVMs as maximum-margin classifiers, then develop the geometric formulation, Lagrange multipliers, KKT conditions, regularization, and kernel methods. This chapter follows that mathematical path, but places SVM after neural networks so students can compare margin-based learning with CNNs, transformers, trees, and $k$-NN.
+:::
+
+## Chapter overview
+
+Support vector machines are one of the cleanest examples of the applied-math structure of machine learning:
+
+$$
+\text{data} \longrightarrow \text{geometry} \longrightarrow \text{convex optimization} \longrightarrow \text{prediction}.
+$$
+
+For binary classification, the data are
+
+$$
+\mathcal D=\{(x_i,y_i): i=1,\ldots,n\},
+\qquad x_i\in \mathbb R^d,
+\qquad y_i\in\{-1,+1\}.
+$$
+
+A linear classifier predicts by the sign of an affine function:
+
+$$
+\widehat y=\operatorname{sign}(w^Tx+b).
+$$
+
+The decision boundary is the hyperplane
+
+$$
+H=\{x\in\mathbb R^d: w^Tx+b=0\}.
+$$
+
+Many hyperplanes may separate the training data. SVM chooses the separating hyperplane with the largest margin. The margin is the geometric gap between the decision boundary and the nearest training points. Those nearest points are the **support vectors**.
+
+For nonseparable data, SVM allows violations through slack variables or equivalently uses the hinge loss:
+
+$$
+\ell_i(w,b)=\max\{0,1-y_i(w^Tx_i+b)\}.
+$$
+
+For nonlinear classification, SVM uses kernels. A kernel computes inner products in a transformed feature space without explicitly constructing the transformed features:
+
+$$
+K(x,z)=\phi(x)^T\phi(z).
+$$
+
+This chapter develops SVM as geometry, optimization, and practical modeling. The goal is not only to use `sklearn.svm.SVC`, but to understand what the parameters $C$, $\gamma$, and the kernel are doing.
+
+::: {.math-anchor}
+A support vector machine is a regularized margin classifier. It fits a decision boundary that is simple in parameter norm but large in geometric margin.
+:::
+
+## Learning goals
+
+After studying this chapter, students should be able to:
+
+1. write the equation of a linear decision boundary;
+2. compute the distance from a point to a hyperplane;
+3. define functional margin and geometric margin;
+4. derive the hard-margin SVM optimization problem;
+5. explain why maximizing margin is equivalent to minimizing $\|w\|^2$ under margin constraints;
+6. formulate the soft-margin SVM with slack variables;
+7. connect soft-margin SVM to hinge-loss minimization;
+8. explain the role of the regularization parameter $C$;
+9. derive the Lagrangian and dual form of the hard-margin SVM;
+10. state the key KKT conditions and interpret support vectors;
+11. explain the kernel trick;
+12. compare linear, polynomial, and RBF kernels;
+13. tune $C$ and kernel parameters using cross-validation;
+14. use SVMs as strong baselines for tabular, text, image-feature, and embedding-based projects;
+15. use AI tools to check SVM derivations and code without accepting unsupported claims.
+
+## Motivating problem: a clean separating boundary
+
+Suppose a dataset has two classes. A logistic-regression model fits probabilities:
+
+$$
+P(Y=1\mid X=x)=\sigma(w^Tx+b).
+$$
+
+A neural network fits a nonlinear score by many layers. A decision tree partitions the feature space. A $k$-NN classifier predicts from nearby examples.
+
+SVM asks a different question:
+
+> Among all boundaries that classify the training data well, which boundary has the largest safety gap from the data?
+
+This is a geometric question. It is particularly appealing for applied mathematics students because it uses:
+
+- hyperplanes from linear algebra;
+- constrained optimization;
+- Lagrange multipliers;
+- convexity;
+- duality;
+- inner products and kernels.
+
+The maximum-margin idea is useful even when a neural network is the final project model. For example, students may extract features from a CNN or transformer and then train a linear SVM on those features as a strong comparison model.
+
+## Binary classification notation
+
+Throughout most of the chapter, labels are encoded as
+
+$$
+y_i\in\{-1,+1\}.
+$$
+
+This is convenient because correct classification can be written compactly. The classifier is
+
+$$
+f(x)=w^Tx+b,
+\qquad
+\widehat y=\operatorname{sign}(f(x)).
+$$
+
+The prediction is correct when $y_i$ and $f(x_i)$ have the same sign. Equivalently,
+
+$$
+y_i f(x_i)>0.
+$$
+
+The quantity
+
+$$
+y_i(w^Tx_i+b)
+$$
+
+is positive when the point is correctly classified and negative when it is incorrectly classified.
+
+::: {.callout-tip}
+## Why use labels $\{-1,+1\}$ instead of $\{0,1\}$?
+
+For logistic regression, $\{0,1\}$ labels are natural because they match Bernoulli probabilities. For SVM, $\{-1,+1\}$ labels are natural because correctness is encoded by one product: $y_i(w^Tx_i+b)>0$.
+:::
+
+## Hyperplanes and their normal vectors
+
+A hyperplane in $\mathbb R^d$ is the set
+
+$$
+H=\{x\in\mathbb R^d:w^Tx+b=0\}.
+$$
+
+The vector $w$ is normal to the hyperplane. To see this, let $x$ and $z$ be two points on $H$. Then
+
+$$
+w^Tx+b=0,
+\qquad
+w^Tz+b=0.
+$$
+
+Subtracting gives
+
+$$
+w^T(x-z)=0.
+$$
+
+So $w$ is orthogonal to every direction vector lying inside the hyperplane.
+
+For a point $x_0$, the distance to the hyperplane is
+
+$$
+\operatorname{dist}(x_0,H)=\frac{|w^Tx_0+b|}{\|w\|_2}.
+$$
+
+The signed distance is
+
+$$
+\frac{w^Tx_0+b}{\|w\|_2}.
+$$
+
+If the point has label $y_i\in\{-1,+1\}$, its signed distance in the correct class direction is
+
+$$
+\frac{y_i(w^Tx_i+b)}{\|w\|_2}.
+$$
+
+## Functional margin and geometric margin
+
+The **functional margin** of example $i$ is
+
+$$
+\widehat\gamma_i=y_i(w^Tx_i+b).
+$$
+
+The **geometric margin** of example $i$ is
+
+$$
+\gamma_i=\frac{y_i(w^Tx_i+b)}{\|w\|_2}.
+$$
+
+The geometric margin is invariant under rescaling. If we replace $(w,b)$ by $(cw,cb)$ for some $c>0$, then the classifier does not change:
+
+$$
+\operatorname{sign}(cw^Tx+cb)=\operatorname{sign}(w^Tx+b).
+$$
+
+The functional margin changes by a factor of $c$, but the geometric margin does not:
+
+$$
+\frac{y_i(cw^Tx_i+cb)}{\|cw\|_2}
+=
+\frac{c\,y_i(w^Tx_i+b)}{c\|w\|_2}
+=
+\frac{y_i(w^Tx_i+b)}{\|w\|_2}.
+$$
+
+This rescaling issue is why the SVM formulation fixes the functional margin to be at least $1$ and then minimizes $\|w\|$.
+
+## Hard-margin SVM
+
+Assume the data are linearly separable. We want the classifier with the largest minimum geometric margin:
+
+$$
+\max_{w,b}\; \min_{1\le i\le n}\frac{y_i(w^Tx_i+b)}{\|w\|_2}.
+$$
+
+Because the classifier is unchanged by positive rescaling, we impose the normalization
+
+$$
+y_i(w^Tx_i+b)\ge 1,
+\qquad i=1,\ldots,n.
+$$
+
+Under this normalization, the margin is
+
+$$
+\gamma=\frac{1}{\|w\|_2}.
+$$
+
+Maximizing $\gamma$ is equivalent to minimizing $\|w\|_2$, or more conveniently minimizing $\frac12\|w\|_2^2$:
+
+$$
+\begin{aligned}
+\min_{w,b}\quad & \frac12\|w\|_2^2 \\
+\text{subject to}\quad & y_i(w^Tx_i+b)\ge 1,
+\qquad i=1,\ldots,n.
+\end{aligned}
+$$
+
+This is the hard-margin SVM problem.
+
+::: {.callout-note}
+## Why use $\frac12\|w\|^2$?
+
+The factor $\frac12$ simplifies derivatives. Minimizing $\frac12\|w\|^2$ gives the same optimizer as minimizing $\|w\|^2$ or $\|w\|$, because these are monotone transformations for nonnegative values.
+:::
+
+## The margin strip
+
+The decision boundary is
+
+$$
+w^Tx+b=0.
+$$
+
+The two margin boundaries are
+
+$$
+w^Tx+b=1
+\qquad\text{and}\qquad
+w^Tx+b=-1.
+$$
+
+The distance from the decision boundary to either margin boundary is
+
+$$
+\frac{1}{\|w\|_2}.
+$$
+
+The full width of the margin strip is
+
+$$
+\frac{2}{\|w\|_2}.
+$$
+
+The support vectors are training points that lie on the margin boundaries:
+
+$$
+y_i(w^Tx_i+b)=1.
+$$
+
+These points determine the solution. Points far from the margin do not directly affect the maximum-margin hyperplane.
+
+## Interactive example 1: hyperplane, margin, and support vectors
+
+The plot below shows a two-dimensional binary classification dataset. Move the angle and intercept of the hyperplane. The dashed lines are the margin boundaries. The displayed violations measure how many points fail the margin condition $y_i(w^Tx_i+b)\ge 1$.
+
+```{=html}
+<div class="ml-interactive" id="svm-margin-demo">
+  <div class="interactive-header">
+    <h3>Interactive: SVM margin geometry</h3>
+    <p>Change the boundary and observe the margin strip and margin violations.</p>
+  </div>
+  <div class="controls">
+    <label for="svm-angle-slider">Angle: <span id="svm-angle-value">35</span> degrees</label>
+    <input id="svm-angle-slider" type="range" min="-20" max="80" step="1" value="35">
+    <label for="svm-b-slider" style="margin-left:1rem;">Intercept b: <span id="svm-b-value">0.00</span></label>
+    <input id="svm-b-slider" type="range" min="-3" max="3" step="0.05" value="0">
+    <span id="svm-margin-status" style="margin-left:1rem;font-weight:600;"></span>
+  </div>
+  <div id="svm-margin-plot" style="width:100%;height:540px;"></div>
+</div>
+
+<script>
+(function(){
+  const Xp = [[1.1,2.7],[1.5,3.0],[2.0,2.6],[2.4,3.2],[2.8,3.0],[3.2,3.4],[3.6,3.1]];
+  const Xn = [[-1.3,-2.2],[-1.8,-1.7],[-2.4,-2.6],[-2.9,-1.8],[-3.2,-2.9],[-0.9,-2.8],[-2.1,-3.2]];
+  const all = Xp.map(p=>({x:p[0], y:p[1], lab:1})).concat(Xn.map(p=>({x:p[0], y:p[1], lab:-1})));
+  function lineY(x, w1, w2, b, level){ return (level - b - w1*x)/w2; }
+  function draw(){
+    const angle = parseFloat(document.getElementById('svm-angle-slider').value);
+    const b = parseFloat(document.getElementById('svm-b-slider').value);
+    document.getElementById('svm-angle-value').innerText = angle.toFixed(0);
+    document.getElementById('svm-b-value').innerText = b.toFixed(2);
+    const rad = angle*Math.PI/180;
+    const w1 = Math.cos(rad);
+    const w2 = Math.sin(rad) || 0.001;
+    const xs = [-4,4];
+    let violations = 0;
+    let minMargin = 1e9;
+    const colors = [];
+    const sizes = [];
+    for(const p of all){
+      const m = p.lab*(w1*p.x + w2*p.y + b);
+      minMargin = Math.min(minMargin, m);
+      if(m < 1) violations += 1;
+      colors.push(m < 1 ? 'crimson' : (p.lab===1 ? 'steelblue' : 'darkorange'));
+      sizes.push(Math.abs(m-1)<0.18 ? 16 : 11);
+    }
+    document.getElementById('svm-margin-status').innerText = 'margin violations = ' + violations + ', min functional margin = ' + minMargin.toFixed(2);
+    const pos = {x:Xp.map(p=>p[0]), y:Xp.map(p=>p[1]), mode:'markers', type:'scatter', name:'+1 class', marker:{size:Xp.map(()=>12)}};
+    const neg = {x:Xn.map(p=>p[0]), y:Xn.map(p=>p[1]), mode:'markers', type:'scatter', name:'-1 class', marker:{size:Xn.map(()=>12), symbol:'diamond'}};
+    const boundary = {x:xs, y:xs.map(x=>lineY(x,w1,w2,b,0)), mode:'lines', type:'scatter', name:'decision boundary', line:{width:4}};
+    const mplus = {x:xs, y:xs.map(x=>lineY(x,w1,w2,b,1)), mode:'lines', type:'scatter', name:'margin +1', line:{dash:'dash', width:2}};
+    const mminus = {x:xs, y:xs.map(x=>lineY(x,w1,w2,b,-1)), mode:'lines', type:'scatter', name:'margin -1', line:{dash:'dash', width:2}};
+    const marked = {x:all.map(p=>p.x), y:all.map(p=>p.y), mode:'markers', type:'scatter', name:'margin check', marker:{size:sizes, color:colors, opacity:0.35, line:{width:2}}};
+    Plotly.react('svm-margin-plot', [pos,neg,boundary,mplus,mminus,marked], {
+      margin:{l:55,r:20,t:20,b:50},
+      xaxis:{title:'x1', range:[-4,4]}, yaxis:{title:'x2', range:[-4,4], scaleanchor:'x', scaleratio:1},
+      legend:{orientation:'h'},
+      paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(0,0,0,0)'
+    }, {responsive:true});
+  }
+  document.getElementById('svm-angle-slider').addEventListener('input', draw);
+  document.getElementById('svm-b-slider').addEventListener('input', draw);
+  if(window.Plotly) draw();
+})();
+</script>
+```
+
+## Why the hard-margin problem is convex
+
+The hard-margin objective is
+
+$$
+\frac12\|w\|_2^2.
+$$
+
+This is a convex quadratic function of $w$. The constraints are linear inequalities:
+
+$$
+y_i(w^Tx_i+b)\ge 1.
+$$
+
+Therefore the feasible set is an intersection of half-spaces, which is convex. A convex objective minimized over a convex feasible set gives a convex optimization problem.
+
+This matters because convex optimization problems do not have the same local-minimum difficulty as neural networks. If a hard-margin SVM problem is feasible, the optimum is globally optimal.
+
+## The Lagrangian for hard-margin SVM
+
+The hard-margin primal problem is
+
+$$
+\begin{aligned}
+\min_{w,b}\quad & \frac12\|w\|_2^2 \\
+\text{subject to}\quad & 1-y_i(w^Tx_i+b)\le 0,
+\qquad i=1,\ldots,n.
+\end{aligned}
+$$
+
+Introduce Lagrange multipliers
+
+$$
+\alpha_i\ge 0.
+$$
+
+The Lagrangian is
+
+$$
+\mathcal L(w,b,\alpha)
+=
+\frac12\|w\|_2^2
++
+\sum_{i=1}^n \alpha_i\left[1-y_i(w^Tx_i+b)\right].
+$$
+
+To form the dual, differentiate with respect to $w$ and $b$.
+
+For $w$:
+
+$$
+\nabla_w\mathcal L
+=
+w-\sum_{i=1}^n\alpha_i y_i x_i.
+$$
+
+Setting this equal to zero gives
+
+$$
+w=\sum_{i=1}^n\alpha_i y_i x_i.
+$$
+
+For $b$:
+
+$$
+\frac{\partial \mathcal L}{\partial b}
+= -\sum_{i=1}^n\alpha_i y_i.
+$$
+
+Setting this equal to zero gives
+
+$$
+\sum_{i=1}^n\alpha_i y_i=0.
+$$
+
+Substituting into the Lagrangian gives the dual optimization problem:
+
+$$
+\begin{aligned}
+\max_{\alpha}\quad &
+\sum_{i=1}^n\alpha_i
+-
+\frac12\sum_{i=1}^n\sum_{j=1}^n
+\alpha_i\alpha_j y_i y_j x_i^Tx_j \\
+\text{subject to}\quad &
+\alpha_i\ge 0,
+\qquad i=1,\ldots,n,\\
+&\sum_{i=1}^n\alpha_i y_i=0.
+\end{aligned}
+$$
+
+The dual uses the data only through inner products $x_i^Tx_j$. This is the key opening for kernels.
+
+## KKT conditions and support vectors
+
+The KKT conditions include:
+
+1. primal feasibility:
+
+$$
+y_i(w^Tx_i+b)\ge 1;
+$$
+
+2. dual feasibility:
+
+$$
+\alpha_i\ge 0;
+$$
+
+3. stationarity:
+
+$$
+w=\sum_{i=1}^n\alpha_i y_i x_i,
+\qquad
+\sum_{i=1}^n\alpha_i y_i=0;
+$$
+
+4. complementary slackness:
+
+$$
+\alpha_i\left[y_i(w^Tx_i+b)-1\right]=0.
+$$
+
+Complementary slackness gives the support-vector interpretation:
+
+- if $\alpha_i=0$, point $i$ does not contribute to $w$;
+- if $\alpha_i>0$, then $y_i(w^Tx_i+b)=1$, so point $i$ lies on a margin boundary.
+
+Thus the classifier can be written as
+
+$$
+f(x)=w^Tx+b
+=
+\sum_{i=1}^n\alpha_i y_i x_i^Tx+b.
+$$
+
+Only training points with nonzero $\alpha_i$ matter. These are the support vectors.
+
+## Soft-margin SVM
+
+Real data are rarely perfectly separable. Measurement noise, overlapping classes, outliers, and imperfect features can make hard-margin SVM infeasible or unstable.
+
+Soft-margin SVM introduces slack variables
+
+$$
+\xi_i\ge 0.
+$$
+
+The constraints become
+
+$$
+y_i(w^Tx_i+b)\ge 1-\xi_i.
+$$
+
+The optimization problem is
+
+$$
+\begin{aligned}
+\min_{w,b,\xi}\quad &
+\frac12\|w\|_2^2+C\sum_{i=1}^n\xi_i \\
+\text{subject to}\quad &
+ y_i(w^Tx_i+b)\ge 1-\xi_i,
+\qquad i=1,\ldots,n,\\
+& \xi_i\ge 0,
+\qquad i=1,\ldots,n.
+\end{aligned}
+$$
+
+The parameter $C>0$ controls the tradeoff:
+
+- large $C$: violations are expensive, so the model tries hard to classify training points correctly;
+- small $C$: violations are cheaper, so the model allows more training errors to obtain a larger margin.
+
+::: {.callout-warning}
+## Common mistake
+
+Do not say that larger $C$ means stronger regularization. In the common SVM formulation,
+
+$$
+\frac12\|w\|^2+C\sum_i\xi_i,
+$$
+
+larger $C$ means **less tolerance for violations**, often behaving like weaker regularization. Smaller $C$ allows more violations and usually gives a smoother, more regularized boundary.
+:::
+
+## Hinge-loss formulation
+
+The soft-margin problem can be written without explicit slack variables. For a point $i$, define the margin score
+
+$$
+m_i=y_i(w^Tx_i+b).
+$$
+
+The hinge loss is
+
+$$
+\ell_i=\max\{0,1-m_i\}.
+$$
+
+So the soft-margin objective becomes
+
+$$
+J(w,b)=\frac12\|w\|_2^2+C\sum_{i=1}^n\max\{0,1-y_i(w^Tx_i+b)\}.
+$$
+
+Sometimes the objective is written with an average loss and a regularization parameter $\lambda$:
+
+$$
+J(w,b)=\frac{\lambda}{2}\|w\|_2^2+rac1n\sum_{i=1}^n\max\{0,1-y_i(w^Tx_i+b)\}.
+$$
+
+These are equivalent up to parameter scaling.
+
+The hinge loss has three regimes:
+
+$$
+\ell_i=
+\begin{cases}
+0, & y_i f(x_i)\ge 1,\\
+1-y_i f(x_i), & y_i f(x_i)<1.
+\end{cases}
+$$
+
+A point receives zero loss only when it is correctly classified with margin at least $1$.
+
+## Interactive example 2: hinge loss
+
+The slider controls the margin score $m=yf(x)$. The hinge loss is zero only when the margin score is at least $1$.
+
+```{=html}
+<div class="ml-interactive" id="svm-hinge-loss-demo">
+  <div class="interactive-header">
+    <h3>Interactive: hinge loss</h3>
+    <p>Move the margin score and compare correct classification with sufficient margin.</p>
+  </div>
+  <div class="controls">
+    <label for="svm-margin-score-slider">Margin score m = y f(x): <span id="svm-margin-score-value">0.00</span></label>
+    <input id="svm-margin-score-slider" type="range" min="-2" max="3" step="0.01" value="0">
+    <span id="svm-hinge-value" style="margin-left:1rem;font-weight:600;"></span>
+  </div>
+  <div id="svm-hinge-loss-plot" style="width:100%;height:460px;"></div>
+</div>
+
+<script>
+(function(){
+  function draw(){
+    const m = parseFloat(document.getElementById('svm-margin-score-slider').value);
+    const loss = Math.max(0,1-m);
+    document.getElementById('svm-margin-score-value').innerText = m.toFixed(2);
+    document.getElementById('svm-hinge-value').innerText = 'hinge loss = ' + loss.toFixed(2);
+    const xs = [];
+    const ys = [];
+    for(let t=-2;t<=3.001;t+=0.02){ xs.push(t); ys.push(Math.max(0,1-t)); }
+    const curve = {x:xs, y:ys, mode:'lines', type:'scatter', name:'max(0, 1 - m)', line:{width:4}};
+    const pt = {x:[m], y:[loss], mode:'markers', type:'scatter', name:'current point', marker:{size:15}};
+    const threshold = {x:[1,1], y:[0,3.2], mode:'lines', type:'scatter', name:'margin threshold m=1', line:{dash:'dash', width:2}};
+    Plotly.react('svm-hinge-loss-plot', [curve,pt,threshold], {
+      margin:{l:55,r:20,t:20,b:50},
+      xaxis:{title:'margin score m = y f(x)', range:[-2,3]},
+      yaxis:{title:'hinge loss', range:[-0.05,3.2]},
+      legend:{orientation:'h'},
+      annotations:[
+        {x:-0.7,y:2.2,text:'misclassified or inside margin', showarrow:false},
+        {x:2.1,y:0.25,text:'zero loss: correct with margin', showarrow:false}
+      ],
+      paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(0,0,0,0)'
+    }, {responsive:true});
+  }
+  document.getElementById('svm-margin-score-slider').addEventListener('input', draw);
+  if(window.Plotly) draw();
+})();
+</script>
+```
+
+## Subgradients for hinge loss
+
+The hinge loss is not differentiable at $m=1$, but it has subgradients. For one example,
+
+$$
+\ell_i(w,b)=\max\{0,1-y_i(w^Tx_i+b)\}.
+$$
+
+If $y_i(w^Tx_i+b)>1$, then
+
+$$
+\nabla_w\ell_i=0,
+\qquad
+\frac{\partial \ell_i}{\partial b}=0.
+$$
+
+If $y_i(w^Tx_i+b)<1$, then
+
+$$
+\nabla_w\ell_i=-y_i x_i,
+\qquad
+\frac{\partial \ell_i}{\partial b}=-y_i.
+$$
+
+At equality, any convex combination of the two limiting gradients is a valid subgradient.
+
+This means gradient-based training updates only examples that are misclassified or inside the margin.
+
+## The soft-margin dual
+
+The soft-margin dual has almost the same form as the hard-margin dual, except the multipliers are bounded:
+
+$$
+\begin{aligned}
+\max_{\alpha}\quad &
+\sum_{i=1}^n\alpha_i
+-
+\frac12\sum_{i=1}^n\sum_{j=1}^n
+\alpha_i\alpha_j y_i y_j x_i^Tx_j \\
+\text{subject to}\quad &
+0\le \alpha_i\le C,
+\qquad i=1,\ldots,n,\\
+&\sum_{i=1}^n\alpha_i y_i=0.
+\end{aligned}
+$$
+
+The bound $\alpha_i\le C$ comes from the slack penalty. In the soft-margin case:
+
+- $\alpha_i=0$: point is outside the margin and irrelevant to the boundary;
+- $0<\alpha_i<C$: point is on the margin;
+- $\alpha_i=C$: point is inside the margin or misclassified.
+
+## Why feature scaling matters
+
+The SVM margin uses Euclidean geometry. If one feature is measured in dollars and another in percentages, the larger-scale feature can dominate the margin.
+
+Suppose
+
+$$
+x=(\text{income in dollars}, \text{age in years}).
+$$
+
+The raw feature scales are very different. The hyperplane norm $\|w\|$ and the distance calculation become sensitive to units.
+
+Therefore SVM pipelines almost always include standardization:
+
+$$
+z_{ij}=\frac{x_{ij}-\mu_j}{s_j}.
+$$
+
+The scaler must be fitted only on the training data, then applied to validation and test data. This prevents leakage.
+
+::: {.callout-important}
+## SVM workflow rule
+
+Use a pipeline:
+
+```python
+Pipeline([
+    ("scaler", StandardScaler()),
+    ("svm", SVC(kernel="rbf"))
+])
+```
+
+Then cross-validate the pipeline, not the already-scaled full dataset.
+:::
+
+## Kernels and nonlinear classification
+
+A linear SVM may fail when the classes are not linearly separable in the original feature space. One idea is to transform features:
+
+$$
+\phi:\mathbb R^d\to\mathcal H.
+$$
+
+Then train a linear classifier in the transformed space:
+
+$$
+f(x)=v^T\phi(x)+b.
+$$
+
+The dual depends only on inner products between transformed features:
+
+$$
+\phi(x_i)^T\phi(x_j).
+$$
+
+A kernel function computes these inner products directly:
+
+$$
+K(x_i,x_j)=\phi(x_i)^T\phi(x_j).
+$$
+
+Then the classifier becomes
+
+$$
+f(x)=\sum_{i=1}^n\alpha_i y_i K(x_i,x)+b.
+$$
+
+Again, only support vectors with nonzero $\alpha_i$ contribute.
+
+## Common kernels
+
+### Linear kernel
+
+$$
+K(x,z)=x^Tz.
+$$
+
+This gives a linear SVM. It is often strong for high-dimensional sparse features, such as bag-of-words text features.
+
+### Polynomial kernel
+
+$$
+K(x,z)=(\gamma x^Tz+r)^p.
+$$
+
+This corresponds to polynomial feature interactions up to degree $p$. It can model curved boundaries but can overfit if the degree is too high.
+
+### Radial basis function kernel
+
+$$
+K(x,z)=\exp(-\gamma\|x-z\|_2^2).
+$$
+
+The RBF kernel measures similarity by distance. If $x$ and $z$ are close, $K(x,z)$ is near $1$. If they are far, $K(x,z)$ is near $0$.
+
+The parameter $\gamma$ controls locality:
+
+- small $\gamma$: broad similarity, smoother boundary;
+- large $\gamma$: highly local similarity, more flexible boundary.
+
+In many practical SVM applications, the RBF kernel is the default nonlinear kernel to try first.
+
+## Interactive example 3: RBF kernel locality
+
+The RBF kernel converts distances into similarities. Move $\gamma$ to see how quickly similarity decays from the center point.
+
+```{=html}
+<div class="ml-interactive" id="svm-rbf-kernel-demo">
+  <div class="interactive-header">
+    <h3>Interactive: RBF kernel similarity</h3>
+    <p>The center point is at the origin. The surface shows K(x,0)=exp(-gamma ||x||²).</p>
+  </div>
+  <div class="controls">
+    <label for="svm-gamma-slider">gamma: <span id="svm-gamma-value">1.00</span></label>
+    <input id="svm-gamma-slider" type="range" min="0.05" max="5" step="0.05" value="1">
+  </div>
+  <div id="svm-rbf-kernel-plot" style="width:100%;height:540px;"></div>
+</div>
+
+<script>
+(function(){
+  function draw(){
+    const gamma = parseFloat(document.getElementById('svm-gamma-slider').value);
+    document.getElementById('svm-gamma-value').innerText = gamma.toFixed(2);
+    const xs = [];
+    for(let x=-3; x<=3.0001; x+=0.15){ xs.push(Number(x.toFixed(2))); }
+    const ys = xs.slice();
+    const z = ys.map(y => xs.map(x => Math.exp(-gamma*(x*x+y*y))));
+    const surface = {x:xs, y:ys, z:z, type:'surface', colorscale:'Viridis', showscale:true, name:'RBF similarity'};
+    Plotly.react('svm-rbf-kernel-plot', [surface], {
+      margin:{l:0,r:0,t:20,b:0},
+      scene:{
+        xaxis:{title:'x1'}, yaxis:{title:'x2'}, zaxis:{title:'K(x,0)', range:[0,1]},
+        camera:{eye:{x:1.5,y:1.4,z:1.0}}
+      },
+      paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(0,0,0,0)'
+    }, {responsive:true});
+  }
+  document.getElementById('svm-gamma-slider').addEventListener('input', draw);
+  if(window.Plotly) draw();
+})();
+</script>
+```
+
+## Kernel matrices
+
+Given training inputs $x_1,\ldots,x_n$, the kernel matrix is
+
+$$
+K_{ij}=K(x_i,x_j).
+$$
+
+A valid kernel matrix must be symmetric and positive semidefinite:
+
+$$
+K=K^T,
+\qquad
+c^TKc\ge 0\quad\text{for all }c\in\mathbb R^n.
+$$
+
+This condition ensures that the kernel behaves like an inner product in some feature space. Not every similarity function is a valid SVM kernel.
+
+## Model complexity: $C$ and $\gamma$
+
+For an RBF SVM, two hyperparameters are especially important.
+
+The parameter $C$ controls how expensive margin violations are:
+
+$$
+\text{large } C \Rightarrow \text{fit training data more aggressively}.
+$$
+
+The parameter $\gamma$ controls how local the RBF kernel is:
+
+$$
+\text{large } \gamma \Rightarrow \text{more local and more flexible boundary}.
+$$
+
+The combination matters:
+
+- small $C$, small $\gamma$: very smooth boundary, possible underfitting;
+- large $C$, large $\gamma$: very flexible boundary, possible overfitting;
+- moderate values: often best generalization.
+
+Use cross-validation to choose them.
+
+## SVM versus logistic regression
+
+Linear logistic regression and linear SVM both fit linear decision boundaries:
+
+$$
+w^Tx+b=0.
+$$
+
+But they use different losses.
+
+Logistic regression minimizes cross-entropy:
+
+$$
+\ell_{\log}(m)=\log(1+e^{-m}),
+\qquad m=yf(x).
+$$
+
+SVM minimizes hinge loss:
+
+$$
+\ell_{\text{hinge}}(m)=\max\{0,1-m\}.
+$$
+
+Logistic regression naturally outputs probabilities. SVM naturally outputs signed margins, not calibrated probabilities.
+
+Use logistic regression when probability calibration is central. Use SVM when margin-based classification is a good fit and a strong decision boundary is more important than probability estimates.
+
+## SVM versus neural networks
+
+A neural network learns features and a classifier jointly:
+
+$$
+x\mapsto h_\Theta(x)\mapsto \widehat y.
+$$
+
+An SVM usually works with fixed features:
+
+$$
+x\mapsto \phi(x)\mapsto \operatorname{sign}\left(\sum_i\alpha_i y_i K(x_i,x)+b\right).
+$$
+
+Modern project workflow often combines them:
+
+1. train or use a pretrained CNN/transformer to extract embeddings;
+2. train a linear SVM or logistic regression on the embeddings;
+3. compare this baseline with fine-tuning the deep model.
+
+This is an excellent final-project strategy because it separates representation learning from classifier learning.
+
+## Multiclass SVM
+
+The basic SVM is binary. Multiclass classification can be handled in several ways.
+
+### One-vs-rest
+
+Train $K$ binary classifiers. Classifier $k$ separates class $k$ from all other classes. Predict the class with the largest score:
+
+$$
+\widehat y=\arg\max_{k} f_k(x).
+$$
+
+### One-vs-one
+
+Train one binary classifier for every pair of classes. For $K$ classes, this gives
+
+$$
+\frac{K(K-1)}{2}
+$$
+
+classifiers. Prediction is by voting.
+
+### Direct multiclass hinge loss
+
+For scores $s_k(x)$, a multiclass hinge loss can be written as
+
+$$
+\ell_i=\sum_{k\ne y_i}\max\{0,1+s_k(x_i)-s_{y_i}(x_i)\}.
+$$
+
+This is closely related to the loss used in some linear multiclass classifiers.
+
+## Support vector regression
+
+SVM ideas also apply to regression. Support vector regression uses an $\varepsilon$-insensitive loss:
+
+$$
+\ell_\varepsilon(y,f(x))=\max\{0, |y-f(x)|-\varepsilon\}.
+$$
+
+Errors inside a tube of radius $\varepsilon$ receive zero loss. Errors outside the tube are penalized. The model tries to find a flat function that keeps most points inside the tube.
+
+SVR is not the main focus of this chapter, but it is useful for comparison with ridge regression, random forests, and neural networks on regression tasks.
+
+# Python examples
+
+## Example 1: linear SVM with a leakage-safe pipeline
+
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+
+from sklearn.datasets import make_classification
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import LinearSVC
+from sklearn.metrics import accuracy_score, classification_report
+
+X, y01 = make_classification(
+    n_samples=400,
+    n_features=2,
+    n_redundant=0,
+    n_informative=2,
+    n_clusters_per_class=1,
+    class_sep=1.3,
+    random_state=7
+)
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y01, test_size=0.25, stratify=y01, random_state=7
+)
+
+linear_svm = Pipeline([
+    ("scaler", StandardScaler()),
+    ("svm", LinearSVC(C=1.0, loss="hinge", max_iter=10000, random_state=7))
+])
+
+linear_svm.fit(X_train, y_train)
+y_pred = linear_svm.predict(X_test)
+
+print("Test accuracy:", accuracy_score(y_test, y_pred))
+print(classification_report(y_test, y_pred))
+```
+
+The scaler is inside the pipeline. This means the scaling parameters are learned only from the training folds during cross-validation.
+
+## Example 2: plotting a linear SVM decision boundary
+
+```{python}
+def plot_2d_classifier(model, X, y, title="classifier"):
+    x_min, x_max = X[:, 0].min() - 0.8, X[:, 0].max() + 0.8
+    y_min, y_max = X[:, 1].min() - 0.8, X[:, 1].max() + 0.8
+    xx, yy = np.meshgrid(
+        np.linspace(x_min, x_max, 300),
+        np.linspace(y_min, y_max, 300)
+    )
+    grid = np.c_[xx.ravel(), yy.ravel()]
+    Z = model.predict(grid).reshape(xx.shape)
+
+    plt.figure(figsize=(7, 5))
+    plt.contourf(xx, yy, Z, alpha=0.25)
+    plt.scatter(X[:, 0], X[:, 1], c=y, edgecolor="k", s=35)
+    plt.xlabel("x1")
+    plt.ylabel("x2")
+    plt.title(title)
+    plt.show()
+
+plot_2d_classifier(linear_svm, X_test, y_test, "Linear SVM decision regions")
+```
+
+## Example 3: hinge loss from scratch
+
+```{python}
+def hinge_loss(y_signed, scores):
+    """Return mean hinge loss for y in {-1,+1}."""
+    margins = y_signed * scores
+    return np.mean(np.maximum(0.0, 1.0 - margins))
+
+# Example scores for labels {-1,+1}
+y_signed = np.array([1, 1, -1, -1, 1])
+scores = np.array([2.0, 0.4, -0.2, 1.1, -0.5])
+
+print("margins:", y_signed * scores)
+print("hinge losses:", np.maximum(0, 1 - y_signed * scores))
+print("mean hinge loss:", hinge_loss(y_signed, scores))
+```
+
+A correctly classified point can still have positive hinge loss if it lies inside the margin.
+
+## Example 4: RBF kernel SVM on nonlinear data
+
+```{python}
+from sklearn.datasets import make_moons
+from sklearn.svm import SVC
+
+X, y = make_moons(n_samples=500, noise=0.18, random_state=11)
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.25, stratify=y, random_state=11
+)
+
+rbf_svm = Pipeline([
+    ("scaler", StandardScaler()),
+    ("svm", SVC(kernel="rbf", C=10.0, gamma=1.0))
+])
+
+rbf_svm.fit(X_train, y_train)
+print("Test accuracy:", rbf_svm.score(X_test, y_test))
+
+plot_2d_classifier(rbf_svm, X_test, y_test, "RBF SVM on moons")
+```
+
+The original data are not linearly separable, but the RBF kernel creates a nonlinear decision boundary.
+
+## Example 5: cross-validating $C$ and $\gamma$
+
+```{python}
+from sklearn.model_selection import GridSearchCV, StratifiedKFold
+
+pipe = Pipeline([
+    ("scaler", StandardScaler()),
+    ("svm", SVC(kernel="rbf"))
+])
+
+param_grid = {
+    "svm__C": [0.1, 1, 10, 100],
+    "svm__gamma": [0.01, 0.1, 1, 10]
+}
+
+cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=11)
+search = GridSearchCV(
+    pipe,
+    param_grid=param_grid,
+    cv=cv,
+    scoring="accuracy",
+    n_jobs=-1
+)
+
+search.fit(X_train, y_train)
+
+print("Best parameters:", search.best_params_)
+print("Best CV score:", search.best_score_)
+print("Test score:", search.score(X_test, y_test))
+```
+
+The grid search refits the scaler inside each training fold. This is the correct way to avoid preprocessing leakage.
+
+## Example 6: inspecting support vectors
+
+```{python}
+svc_model = search.best_estimator_.named_steps["svm"]
+print("Number of support vectors per class:", svc_model.n_support_)
+print("Total number of support vectors:", svc_model.support_vectors_.shape[0])
+```
+
+For a nonlinear kernel, the support vectors are stored in the scaled feature space because the SVM step receives scaled data from the pipeline.
+
+## Example 7: comparing SVM and logistic regression
+
+```{python}
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import cross_val_score
+
+models = {
+    "logistic": Pipeline([
+        ("scaler", StandardScaler()),
+        ("model", LogisticRegression(max_iter=5000))
+    ]),
+    "linear_svm": Pipeline([
+        ("scaler", StandardScaler()),
+        ("model", LinearSVC(C=1.0, max_iter=10000, random_state=11))
+    ]),
+    "rbf_svm": Pipeline([
+        ("scaler", StandardScaler()),
+        ("model", SVC(kernel="rbf", C=10, gamma=1))
+    ])
+}
+
+for name, model in models.items():
+    scores = cross_val_score(model, X_train, y_train, cv=cv, scoring="accuracy")
+    print(name, "CV mean:", scores.mean(), "CV std:", scores.std())
+```
+
+A good project report should compare a flexible model with simpler baselines.
+
+## Example 8: linear SVM for text features
+
+High-dimensional sparse text features are often a good setting for linear SVM.
+
+```{python}
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.pipeline import Pipeline
+from sklearn.svm import LinearSVC
+
+texts = [
+    "free prize click now",
+    "limited offer free money",
+    "meeting schedule attached",
+    "please review the project report",
+    "win money now",
+    "project meeting tomorrow"
+]
+labels = [1, 1, 0, 0, 1, 0]
+
+text_svm = Pipeline([
+    ("tfidf", TfidfVectorizer()),
+    ("svm", LinearSVC())
+])
+
+text_svm.fit(texts, labels)
+print(text_svm.predict(["free project offer", "meeting report attached"]))
+```
+
+For real text data, use proper train/validation/test splits and avoid building the vocabulary on the full dataset before splitting.
+
+## Example 9: support vector regression
+
+```{python}
+from sklearn.svm import SVR
+from sklearn.metrics import mean_squared_error
+
+rng = np.random.default_rng(4)
+x = np.linspace(-3, 3, 180)
+y = np.sin(2 * x) + 0.25 * rng.normal(size=x.shape)
+X_reg = x.reshape(-1, 1)
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X_reg, y, test_size=0.25, random_state=4
+)
+
+svr = Pipeline([
+    ("scaler", StandardScaler()),
+    ("svr", SVR(kernel="rbf", C=10, gamma=0.8, epsilon=0.1))
+])
+
+svr.fit(X_train, y_train)
+y_hat = svr.predict(X_test)
+print("Test MSE:", mean_squared_error(y_test, y_hat))
+
+x_grid = np.linspace(-3.2, 3.2, 400).reshape(-1, 1)
+y_grid = svr.predict(x_grid)
+
+plt.figure(figsize=(7, 4))
+plt.scatter(X_train[:, 0], y_train, s=25, label="train")
+plt.scatter(X_test[:, 0], y_test, s=25, label="test")
+plt.plot(x_grid[:, 0], y_grid, linewidth=3, label="SVR")
+plt.xlabel("x")
+plt.ylabel("y")
+plt.legend()
+plt.title("Support vector regression")
+plt.show()
+```
+
+# AI-assisted learning components
+
+## AI prompt 1: derive the hard-margin SVM carefully
+
+::: {.ai-box}
+**Prompt:**  
+I am studying hard-margin SVM for a graduate applied mathematics machine learning course. Derive the optimization problem from the geometric margin. Use labels $y_i\in\{-1,+1\}$. Explain why we can impose $y_i(w^Tx_i+b)\ge 1$ and why maximizing the margin becomes minimizing $\frac12\|w\|^2$. Include a dimension check.
+
+**Verification rule:**  
+Check that the distance formula contains $\|w\|$ in the denominator and that the constraints are written with $y_i(w^Tx_i+b)$, not just $w^Tx_i+b$.
+:::
+
+## AI prompt 2: debug an SVM pipeline
+
+::: {.ai-box}
+**Prompt:**  
+Here is my scikit-learn SVM code. Check for data leakage, incorrect scaling, wrong label encoding, and misuse of cross-validation. Do not rewrite everything first. List the issues, explain why each matters mathematically, and then give a corrected pipeline.
+
+**Verification rule:**  
+A correct answer should fit `StandardScaler` inside a `Pipeline` and tune `svm__C` and kernel parameters through cross-validation.
+:::
+
+## AI prompt 3: compare SVM with CNN project models
+
+::: {.ai-box}
+**Prompt:**  
+For an image classification final project, I have a CNN and extracted image embeddings. Explain how to use a linear SVM as a baseline classifier on the embeddings. What should be compared: accuracy, confusion matrix, class imbalance metrics, training time, and error examples?
+
+**Verification rule:**  
+The SVM should be trained only on training embeddings. Any preprocessing must be fit on training embeddings only.
+:::
+
+# Common mistakes and how to avoid them
+
+1. **Confusing functional and geometric margin.**  
+   Functional margin is $y_i(w^Tx_i+b)$. Geometric margin divides by $\|w\|$.
+
+2. **Forgetting feature scaling.**  
+   SVM is margin-based and distance-sensitive. Scaling matters.
+
+3. **Using $C$ backwards.**  
+   Larger $C$ makes violations more expensive. Smaller $C$ is usually more regularized.
+
+4. **Treating SVM scores as probabilities.**  
+   SVM decision values are signed margins, not probabilities unless calibrated.
+
+5. **Tuning preprocessing outside cross-validation.**  
+   Scaling, PCA, feature selection, and vocabulary construction must happen inside the training fold.
+
+6. **Using an RBF kernel on very large datasets without considering cost.**  
+   Kernel SVMs often scale poorly with the number of samples.
+
+7. **Not comparing to simple baselines.**  
+   Always compare SVM with logistic regression, trees, random forests, or neural-network baselines depending on the project.
+
+# Exercises
+
+## Conceptual exercises
+
+1. Explain why the classifier $\operatorname{sign}(w^Tx+b)$ does not change when $(w,b)$ is replaced by $(cw,cb)$ for $c>0$.
+
+2. Define the functional margin and geometric margin of a labeled point $(x_i,y_i)$.
+
+3. Explain why the hard-margin SVM problem is convex.
+
+4. In the soft-margin problem, explain the role of $\xi_i$. What does it mean when $\xi_i=0$? What does it mean when $\xi_i>1$?
+
+5. Compare logistic loss and hinge loss as functions of the margin score $m=yf(x)$.
+
+6. Explain why support vectors determine the SVM decision boundary.
+
+7. Why is feature scaling especially important for SVM?
+
+8. Explain the difference between a linear kernel and an RBF kernel.
+
+## Mathematical exercises
+
+1. Let $H=\{x:w^Tx+b=0\}$. Prove that the distance from $x_0$ to $H$ is
+
+   $$
+   \frac{|w^Tx_0+b|}{\|w\|_2}.
+   $$
+
+2. Starting from the maximum-margin objective
+
+   $$
+   \max_{w,b}\min_i \frac{y_i(w^Tx_i+b)}{\|w\|_2},
+   $$
+
+   derive the hard-margin SVM problem.
+
+3. Derive the hard-margin SVM Lagrangian and show that
+
+   $$
+   w=\sum_{i=1}^n\alpha_i y_i x_i.
+   $$
+
+4. Derive the hard-margin dual problem.
+
+5. Show that the RBF kernel satisfies
+
+   $$
+   K(x,x)=1
+   $$
+
+   for every $x$.
+
+6. For the polynomial kernel
+
+   $$
+   K(x,z)=(x^Tz+1)^2,
+   $$
+
+   expand it for $x,z\in\mathbb R^2$ and identify the corresponding polynomial features up to scaling.
+
+7. Let $m=yf(x)$. Find a subgradient of
+
+   $$
+   \ell(m)=\max\{0,1-m\}
+   $$
+
+   with respect to $w$ when $m<1$.
+
+## Coding exercises
+
+1. Implement hinge loss from scratch for labels in $\{-1,+1\}$.
+
+2. Train a linear SVM and logistic regression on the same standardized dataset. Compare decision boundaries and test accuracy.
+
+3. Use `GridSearchCV` to tune $C$ for a linear SVM.
+
+4. Use `GridSearchCV` to tune both $C$ and $\gamma$ for an RBF SVM.
+
+5. Create a two-moons dataset and compare logistic regression, linear SVM, and RBF SVM.
+
+6. Extract embeddings from a pretrained model or use PCA features from image data. Train a linear SVM on the extracted features.
+
+7. Use a text dataset and compare multinomial Naive Bayes, logistic regression, and linear SVM.
+
+8. For support vector regression, explore how $\epsilon$ changes the fitted curve.
+
+# Mini-project ideas
+
+1. **CNN embeddings plus SVM.**  
+   Use a pretrained CNN to extract image embeddings. Compare linear SVM, logistic regression, and a fine-tuned CNN.
+
+2. **Text classification.**  
+   Compare Naive Bayes, logistic regression, linear SVM, and transformer embeddings on a document classification task.
+
+3. **Medical classification with limited data.**  
+   Use SVM as a strong baseline when the dataset is too small for training a deep neural network from scratch.
+
+4. **Kernel comparison.**  
+   Compare linear, polynomial, and RBF kernels on synthetic and real datasets. Discuss underfitting and overfitting.
+
+5. **Margin and robustness.**  
+   Study how the margin changes when noisy examples or outliers are added.
+
+# Project connection
+
+SVM is especially useful in final projects as a baseline or comparison method. For a CNN project, SVM may not replace the CNN, but it can answer important questions:
+
+- Are the learned CNN embeddings linearly separable?
+- Does a simple classifier on frozen embeddings work nearly as well as fine-tuning?
+- Are errors caused by weak representations or by the final classifier?
+- Does the model generalize better with a margin-based classifier?
+
+A good project report might include a table like this:
+
+| Model | Features | Validation accuracy | Test accuracy | Notes |
+|---|---|---:|---:|---|
+| Logistic regression | frozen CNN embeddings |  |  | calibrated baseline |
+| Linear SVM | frozen CNN embeddings |  |  | margin baseline |
+| RBF SVM | frozen CNN embeddings |  |  | nonlinear baseline |
+| Fine-tuned CNN | images |  |  | end-to-end model |
+
+The goal is not to use the most complicated model. The goal is to understand which part of the pipeline contributes to performance.
+
+# Chapter summary
+
+Support vector machines are margin-based classifiers. A linear SVM finds a hyperplane
+
+$$
+w^Tx+b=0
+$$
+
+that separates classes with a large margin. For separable data, the hard-margin SVM solves
+
+$$
+\min_{w,b}\frac12\|w\|^2
+\quad\text{subject to}\quad
+ y_i(w^Tx_i+b)\ge 1.
+$$
+
+For nonseparable data, the soft-margin SVM solves
+
+$$
+\min_{w,b}\frac12\|w\|^2+C\sum_{i=1}^n\max\{0,1-y_i(w^Tx_i+b)\}.
+$$
+
+The dual form depends only on inner products. Kernels replace inner products with
+
+$$
+K(x,z)=\phi(x)^T\phi(z),
+$$
+
+allowing nonlinear decision boundaries without explicitly constructing $\phi(x)$.
+
+The support vectors are the training points that determine the decision boundary. In practice, SVM models require careful scaling, cross-validation, and comparison with simpler and more flexible models. For final projects, SVM is a strong baseline for tabular data, text features, image embeddings, and neural-network representations.

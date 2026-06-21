@@ -1,0 +1,1247 @@
+# Resampling, Cross-Validation, and Bias--Variance
+
+::: {.ml-note}
+**Source lecture-note connection:** This chapter follows the **Section 8 Resampling Methods** lecture notes. The lecture notes introduce expected prediction error, training error versus test error, the bias--variance tradeoff, cross-validation, leave-one-out cross-validation, $K$-fold cross-validation, bootstrap, and optional degrees of freedom/VC-dimension ideas. This e-book version expands those notes into a full chapter with mathematical theory, interactive visualizations, Python implementation, AI-assisted verification, and final-project guidance.
+:::
+
+## Chapter overview
+
+By this point in the course, we have built several supervised models:
+
+- linear regression;
+- ridge, LASSO, and elastic net regression;
+- logistic regression;
+- softmax regression;
+- GDA, LDA, and QDA.
+
+Each model can look good on the data used to train it. But machine learning is not mainly about explaining the training data. It is about making reliable predictions on **new data**.
+
+This chapter studies how to estimate and control out-of-sample performance. The central question is:
+
+::: {.math-anchor}
+How well will the fitted model perform on data it has not seen before?
+:::
+
+The answer requires three connected ideas:
+
+1. **resampling:** repeatedly splitting or resampling the available data;
+2. **cross-validation:** estimating test error using multiple train/validation splits;
+3. **bias--variance analysis:** explaining why simple models underfit and complex models overfit.
+
+These ideas are essential before moving to neural networks and CNNs. In deep learning projects, students must decide architectures, regularization, learning rates, augmentation strategies, and stopping times. Those decisions should be made using validation data, not by looking at the test set repeatedly.
+
+::: {.callout-important}
+A model that has excellent training accuracy but poor validation accuracy has not learned the pattern. It has learned the training set.
+:::
+
+## Learning goals
+
+After studying this chapter, students should be able to:
+
+1. distinguish training error, validation error, test error, and expected prediction error;
+2. explain why training error is usually optimistic;
+3. derive the bias--variance decomposition for squared-error prediction;
+4. describe how model complexity affects bias and variance;
+5. implement a validation-set split correctly;
+6. implement $K$-fold cross-validation and leave-one-out cross-validation;
+7. use cross-validation to choose tuning parameters such as polynomial degree, ridge penalty, LASSO penalty, number of neighbors, tree depth, and neural-network hyperparameters;
+8. explain why preprocessing must happen inside a pipeline during cross-validation;
+9. use bootstrap resampling to estimate uncertainty of statistics and model performance;
+10. distinguish cross-validation from bootstrap;
+11. identify data leakage in common ML workflows;
+12. use Python to produce validation curves, learning curves, bootstrap confidence intervals, and model-selection summaries;
+13. use AI tools to check workflow logic while independently verifying that no information from the validation/test set leaks into training.
+
+## The prediction problem
+
+Let
+
+$$
+\mathcal{D}=\{(x_i,y_i):i=1,\dots,n\}
+$$
+
+be the observed dataset. Assume the observations are sampled from an unknown population distribution
+
+$$
+(X,Y)\sim P.
+$$
+
+A learning algorithm $\mathcal{A}$ takes a training dataset $\mathcal{D}_{\mathrm{train}}$ and returns a fitted model
+
+$$
+\widehat{h}_{\mathcal{D}_{\mathrm{train}}}=\mathcal{A}(\mathcal{D}_{\mathrm{train}}).
+$$
+
+For a loss function $\ell(\widehat{h}(X),Y)$, the **population risk** or **generalization error** is
+
+$$
+R(\widehat{h})
+=
+\mathbb{E}_{(X,Y)\sim P}\left[\ell(\widehat{h}(X),Y)\right].
+$$
+
+For regression with squared loss,
+
+$$
+\ell(\widehat{h}(X),Y)=(\widehat{h}(X)-Y)^2.
+$$
+
+For classification with $0$--$1$ loss,
+
+$$
+\ell(\widehat{h}(X),Y)=\mathbb{I}\{\widehat{h}(X)\ne Y\}.
+$$
+
+The problem is that $P$ is unknown, so $R(\widehat{h})$ is unknown. We only have a finite dataset. Resampling methods help estimate $R(\widehat{h})$ using the data available.
+
+::: {.math-anchor}
+**Training a model:** choose parameters using training data.
+
+**Evaluating a model:** estimate performance on new data not used for training.
+:::
+
+## Training error, validation error, and test error
+
+Suppose a fitted model $\widehat{h}$ is trained on $\mathcal{D}_{\mathrm{train}}$.
+
+The **training error** is
+
+$$
+\widehat{R}_{\mathrm{train}}(\widehat{h})
+=
+\frac{1}{|\mathcal{D}_{\mathrm{train}}|}
+\sum_{(x_i,y_i)\in \mathcal{D}_{\mathrm{train}}}
+\ell(\widehat{h}(x_i),y_i).
+$$
+
+If we also have a validation set $\mathcal{D}_{\mathrm{val}}$, then the **validation error** is
+
+$$
+\widehat{R}_{\mathrm{val}}(\widehat{h})
+=
+\frac{1}{|\mathcal{D}_{\mathrm{val}}|}
+\sum_{(x_i,y_i)\in \mathcal{D}_{\mathrm{val}}}
+\ell(\widehat{h}(x_i),y_i).
+$$
+
+If we reserve a final test set $\mathcal{D}_{\mathrm{test}}$, then the **test error** is
+
+$$
+\widehat{R}_{\mathrm{test}}(\widehat{h})
+=
+\frac{1}{|\mathcal{D}_{\mathrm{test}}|}
+\sum_{(x_i,y_i)\in \mathcal{D}_{\mathrm{test}}}
+\ell(\widehat{h}(x_i),y_i).
+$$
+
+The roles are different:
+
+- training set: fit parameters;
+- validation set: choose tuning parameters and compare models;
+- test set: final estimate of performance after model selection is finished.
+
+::: {.callout-warning}
+The test set should not be used for repeated model selection. Once the test set influences decisions, it is no longer a clean test set.
+:::
+
+## Why training error is optimistic
+
+Training error is evaluated on the same data used to fit the model. A more flexible model can adapt to noise in the training data. Therefore, training error often underestimates future prediction error.
+
+Let $\mathcal{H}_1\subseteq\mathcal{H}_2$ be two model classes, where $\mathcal{H}_2$ is more flexible. Because $\mathcal{H}_2$ contains all models in $\mathcal{H}_1$, we have
+
+$$
+\min_{h\in\mathcal{H}_2}\widehat{R}_{\mathrm{train}}(h)
+\le
+\min_{h\in\mathcal{H}_1}\widehat{R}_{\mathrm{train}}(h).
+$$
+
+So training error usually decreases as model complexity increases. But test error may decrease at first and then increase. This is the classical overfitting phenomenon.
+
+::: {.math-anchor}
+Increasing model complexity cannot make the best training error worse, but it can make future prediction error worse.
+:::
+
+## Bias--variance decomposition
+
+The bias--variance decomposition explains why test error often has a U-shape as model complexity increases.
+
+Assume a regression model
+
+$$
+Y=f(X)+\varepsilon,
+\qquad
+\mathbb{E}[\varepsilon\mid X]=0,
+\qquad
+\mathrm{Var}(\varepsilon\mid X)=\sigma^2.
+$$
+
+Let $\widehat{f}_{\mathcal{D}}$ be the fitted function obtained from a random training dataset $\mathcal{D}$. Fix a test input $x_0$. The expected squared prediction error at $x_0$ is
+
+$$
+\mathbb{E}_{\mathcal{D},\varepsilon}\left[(Y_0-\widehat{f}_{\mathcal{D}}(x_0))^2\mid X_0=x_0\right].
+$$
+
+Since
+
+$$
+Y_0=f(x_0)+\varepsilon_0,
+$$
+
+we get
+
+$$
+\mathbb{E}\left[(Y_0-\widehat{f}_{\mathcal{D}}(x_0))^2\mid X_0=x_0\right]
+=
+\mathbb{E}_{\mathcal{D},\varepsilon}\left[(f(x_0)+\varepsilon_0-\widehat{f}_{\mathcal{D}}(x_0))^2\right].
+$$
+
+Let
+
+$$
+\bar{f}(x_0)=\mathbb{E}_{\mathcal{D}}[\widehat{f}_{\mathcal{D}}(x_0)].
+$$
+
+Then add and subtract $\bar{f}(x_0)$:
+
+$$
+f(x_0)+\varepsilon_0-\widehat{f}_{\mathcal{D}}(x_0)
+=
+\left(f(x_0)-\bar{f}(x_0)\right)
++
+\left(\bar{f}(x_0)-\widehat{f}_{\mathcal{D}}(x_0)\right)
++
+\varepsilon_0.
+$$
+
+After taking expectations and using the mean-zero properties, the cross terms vanish. Therefore,
+
+$$
+\mathbb{E}\left[(Y_0-\widehat{f}_{\mathcal{D}}(x_0))^2\mid X_0=x_0\right]
+=
+\underbrace{\left(f(x_0)-\bar{f}(x_0)\right)^2}_{\text{bias}^2}
++
+\underbrace{\mathbb{E}_{\mathcal{D}}\left[\left(\widehat{f}_{\mathcal{D}}(x_0)-\bar{f}(x_0)\right)^2\right]}_{\text{variance}}
++
+\underbrace{\sigma^2}_{\text{irreducible noise}}.
+$$
+
+Thus,
+
+$$
+\boxed{
+\mathrm{Expected\ prediction\ error}
+=
+\mathrm{Bias}^2+\mathrm{Variance}+\mathrm{Noise}.
+}
+$$
+
+### Meaning of the three terms
+
+**Bias** measures systematic error caused by using a model class that is too simple.
+
+**Variance** measures instability caused by the fitted model changing too much when the training data changes.
+
+**Noise** is irreducible error in the data-generating process. No model can remove it completely.
+
+::: {.callout-note}
+A high-bias model underfits. A high-variance model overfits. A good model balances bias and variance.
+:::
+
+## Model complexity and the U-shaped test-error curve
+
+As model complexity increases:
+
+- training error usually decreases;
+- squared bias usually decreases;
+- variance usually increases;
+- test error often decreases first, then increases.
+
+Examples of complexity controls include:
+
+| Model family | Complexity parameter |
+|---|---|
+| polynomial regression | polynomial degree |
+| ridge regression | smaller $\lambda$ means more flexibility |
+| LASSO | smaller $\lambda$ means more selected features |
+| logistic regression | weaker regularization means more flexibility |
+| kNN | smaller $k$ means more flexibility |
+| decision tree | larger depth means more flexibility |
+| random forest | tree depth, number of features, sample size |
+| neural network | number of layers, units, epochs, regularization strength |
+| CNN | architecture size, augmentation, dropout, training epochs |
+
+::: {.math-anchor}
+The goal is not to minimize training error. The goal is to minimize estimated future error.
+:::
+
+## Interactive example 1: bias--variance and polynomial degree
+
+This visualization simulates noisy data from a smooth nonlinear function. Change the polynomial degree and the noise level. Watch how training error and test error behave differently.
+
+::: {.ml-interactive}
+<div id="bv-poly-plot" style="width:100%;height:520px;"></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;align-items:center;">
+  <label>Polynomial degree: <span id="bv-degree-value">3</span>
+    <input id="bv-degree-slider" type="range" min="0" max="15" step="1" value="3">
+  </label>
+  <label>Noise level: <span id="bv-noise-value">0.30</span>
+    <input id="bv-noise-slider" type="range" min="0.05" max="0.80" step="0.05" value="0.30">
+  </label>
+</div>
+<div id="bv-poly-summary" style="font-weight:600;margin-top:0.5rem;"></div>
+<script>
+(function(){
+  function rng(seed){ let s = seed; return function(){ s = (1664525*s + 1013904223) % 4294967296; return s/4294967296; }; }
+  function normal(rand){
+    const u = Math.max(rand(), 1e-12), v = Math.max(rand(), 1e-12);
+    return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);
+  }
+  function truef(x){ return Math.sin(2.2*x) + 0.35*x; }
+  function linspace(a,b,n){ const out=[]; for(let i=0;i<n;i++) out.push(a+(b-a)*i/(n-1)); return out; }
+  function transpose(A){ return A[0].map((_,j)=>A.map(row=>row[j])); }
+  function matmul(A,B){ return A.map(row => B[0].map((_,j)=>row.reduce((s,_,k)=>s+row[k]*B[k][j],0))); }
+  function solve(A,b){
+    const n=A.length; const M=A.map((r,i)=>r.slice().concat([b[i]]));
+    for(let i=0;i<n;i++){
+      let max=i; for(let k=i+1;k<n;k++){ if(Math.abs(M[k][i])>Math.abs(M[max][i])) max=k; }
+      const tmp=M[i]; M[i]=M[max]; M[max]=tmp;
+      const pivot = Math.abs(M[i][i])<1e-10 ? (M[i][i] < 0 ? -1e-10 : 1e-10) : M[i][i];
+      for(let j=i;j<=n;j++) M[i][j] /= pivot;
+      for(let k=0;k<n;k++) if(k!==i){ const f=M[k][i]; for(let j=i;j<=n;j++) M[k][j]-=f*M[i][j]; }
+    }
+    return M.map(r=>r[n]);
+  }
+  function design(xs,deg){ return xs.map(x => { const row=[]; for(let j=0;j<=deg;j++) row.push(Math.pow(x,j)); return row; }); }
+  function fitPoly(xs,ys,deg){
+    const X=design(xs,deg), Xt=transpose(X), XtX=matmul(Xt,X), Xty=Xt.map(row=>row.reduce((s,v,i)=>s+v*ys[i],0));
+    const lam = 1e-8;
+    for(let j=0;j<XtX.length;j++) XtX[j][j]+=lam;
+    return solve(XtX,Xty);
+  }
+  function predict(beta,x){ return beta.reduce((s,b,j)=>s+b*Math.pow(x,j),0); }
+  const rand = rng(7243);
+  const xTrain = linspace(-2.7,2.7,28);
+  const epsBase = xTrain.map(()=>normal(rand));
+  const xTest = linspace(-3,3,240);
+  function update(){
+    if(typeof Plotly === 'undefined') return;
+    const deg = Number(document.getElementById('bv-degree-slider').value);
+    const noise = Number(document.getElementById('bv-noise-slider').value);
+    document.getElementById('bv-degree-value').textContent = deg;
+    document.getElementById('bv-noise-value').textContent = noise.toFixed(2);
+    const yTrain = xTrain.map((x,i)=>truef(x)+noise*epsBase[i]);
+    const beta = fitPoly(xTrain,yTrain,deg);
+    const yhatTrain = xTrain.map(x=>predict(beta,x));
+    const yTrueTest = xTest.map(truef);
+    const yhatTest = xTest.map(x=>predict(beta,x));
+    const trainMSE = yTrain.reduce((s,y,i)=>s+Math.pow(y-yhatTrain[i],2),0)/yTrain.length;
+    const testMSE = yTrueTest.reduce((s,y,i)=>s+Math.pow(y-yhatTest[i],2),0)/yTrueTest.length;
+    const data = [
+      {x:xTrain,y:yTrain,mode:'markers',name:'training data',marker:{size:8}},
+      {x:xTest,y:yTrueTest,mode:'lines',name:'true function',line:{width:3}},
+      {x:xTest,y:yhatTest,mode:'lines',name:'polynomial fit',line:{width:3,dash:'dash'}}
+    ];
+    const layout = {margin:{l:50,r:20,t:45,b:45},title:'Polynomial complexity: training fit versus future behavior',xaxis:{title:'x'},yaxis:{title:'y'},legend:{orientation:'h'}};
+    Plotly.react('bv-poly-plot',data,layout,{responsive:true});
+    let diagnosis = 'balanced region';
+    if(deg <= 1) diagnosis = 'likely underfitting: high bias';
+    if(deg >= 10) diagnosis = 'likely overfitting: high variance';
+    document.getElementById('bv-poly-summary').textContent = `Train MSE ≈ ${trainMSE.toFixed(3)}; clean test MSE ≈ ${testMSE.toFixed(3)}; diagnosis: ${diagnosis}.`;
+  }
+  document.getElementById('bv-degree-slider').addEventListener('input',update);
+  document.getElementById('bv-noise-slider').addEventListener('input',update);
+  update();
+})();
+</script>
+:::
+
+## The validation-set approach
+
+The simplest way to estimate test performance is to split the data into training and validation sets:
+
+$$
+\mathcal{D}=\mathcal{D}_{\mathrm{train}}\cup \mathcal{D}_{\mathrm{val}},
+\qquad
+\mathcal{D}_{\mathrm{train}}\cap \mathcal{D}_{\mathrm{val}}=\varnothing.
+$$
+
+For each candidate model $h_\lambda$, where $\lambda$ is a tuning parameter, fit the model on $\mathcal{D}_{\mathrm{train}}$ and evaluate on $\mathcal{D}_{\mathrm{val}}$:
+
+$$
+\widehat{R}_{\mathrm{val}}(\lambda)
+=
+\frac{1}{|\mathcal{D}_{\mathrm{val}}|}
+\sum_{(x_i,y_i)\in\mathcal{D}_{\mathrm{val}}}
+\ell(\widehat{h}_{\lambda}(x_i),y_i).
+$$
+
+Then choose
+
+$$
+\widehat{\lambda}
+=
+\arg\min_{\lambda}\widehat{R}_{\mathrm{val}}(\lambda).
+$$
+
+### Advantages
+
+- Simple to understand and implement.
+- Fast because each candidate model is trained once.
+- Useful when the dataset is large.
+
+### Disadvantages
+
+- The estimate can depend strongly on the random split.
+- Less data is used for training.
+- Less data is used for validation, so the validation estimate may be noisy.
+
+## $K$-fold cross-validation
+
+$K$-fold cross-validation reduces the instability of a single validation split.
+
+Split the dataset into $K$ approximately equal folds:
+
+$$
+\mathcal{D}=F_1\cup F_2\cup\cdots\cup F_K,
+\qquad
+F_j\cap F_k=\varnothing\quad (j\ne k).
+$$
+
+For each fold $k$:
+
+- use $F_k$ as the validation set;
+- use $\mathcal{D}\setminus F_k$ as the training set;
+- train the model and compute validation error on $F_k$.
+
+The $K$-fold cross-validation estimate is
+
+$$
+\widehat{R}_{\mathrm{CV}}(\lambda)
+=
+\frac{1}{K}
+\sum_{k=1}^K
+\widehat{R}^{(k)}_{\mathrm{val}}(\lambda).
+$$
+
+If the folds are equal size and the loss is averaged over observations, this is equivalent to
+
+$$
+\widehat{R}_{\mathrm{CV}}(\lambda)
+=
+\frac{1}{n}
+\sum_{k=1}^K
+\sum_{(x_i,y_i)\in F_k}
+\ell\left(\widehat{h}^{(-k)}_\lambda(x_i),y_i\right),
+$$
+
+where $\widehat{h}^{(-k)}_\lambda$ is trained without fold $F_k$.
+
+::: {.math-anchor}
+**Cross-validation principle:** every observation is used for validation exactly once and for training $K-1$ times.
+:::
+
+### Typical values of $K$
+
+Common choices are $K=5$ and $K=10$.
+
+- Smaller $K$ is faster but may have more bias because less data is used for training in each fold.
+- Larger $K$ uses more data for training in each fold but may be more expensive and may have more variability in some settings.
+
+## Leave-one-out cross-validation
+
+Leave-one-out cross-validation, or LOOCV, is the special case $K=n$.
+
+For each observation $i$, train the model on all observations except $i$, then test on observation $i$:
+
+$$
+\widehat{R}_{\mathrm{LOOCV}}
+=
+\frac{1}{n}
+\sum_{i=1}^n
+\ell\left(\widehat{h}^{(-i)}(x_i),y_i\right).
+$$
+
+LOOCV uses almost all data for training each model, but it requires fitting $n$ models. This may be expensive for large datasets or complex models.
+
+For ordinary least squares, LOOCV has a useful shortcut. Let $\widehat{y}=Hy$, where
+
+$$
+H=X(X^TX)^{-1}X^T
+$$
+
+is the hat matrix. Let
+
+$$
+e_i=y_i-\widehat{y}_i
+$$
+
+be the ordinary residual and $h_{ii}$ be the $i$-th diagonal entry of $H$. Then the leave-one-out residual is
+
+$$
+e_i^{(-i)}=\frac{e_i}{1-h_{ii}}.
+$$
+
+Therefore,
+
+$$
+\widehat{R}_{\mathrm{LOOCV}}
+=
+\frac{1}{n}
+\sum_{i=1}^n
+\left(\frac{e_i}{1-h_{ii}}\right)^2.
+$$
+
+This formula shows that high-leverage points can strongly affect cross-validation error.
+
+## Interactive example 2: how $K$-fold cross-validation rotates validation sets
+
+Use the slider to choose the active fold. The highlighted fold is the validation set; all other folds form the training set.
+
+::: {.ml-interactive}
+<div id="kfold-plot" style="width:100%;height:420px;"></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;align-items:center;">
+  <label>Number of folds K: <span id="kfold-k-value">5</span>
+    <input id="kfold-k-slider" type="range" min="2" max="10" step="1" value="5">
+  </label>
+  <label>Validation fold: <span id="kfold-active-value">1</span>
+    <input id="kfold-active-slider" type="range" min="1" max="5" step="1" value="1">
+  </label>
+</div>
+<div id="kfold-summary" style="font-weight:600;margin-top:0.5rem;"></div>
+<script>
+(function(){
+  const n = 60;
+  const xs = Array.from({length:n}, (_,i)=>i+1);
+  function update(){
+    if(typeof Plotly === 'undefined') return;
+    const K = Number(document.getElementById('kfold-k-slider').value);
+    const activeSlider = document.getElementById('kfold-active-slider');
+    activeSlider.max = K;
+    let active = Math.min(Number(activeSlider.value), K);
+    activeSlider.value = active;
+    document.getElementById('kfold-k-value').textContent = K;
+    document.getElementById('kfold-active-value').textContent = active;
+    const folds = xs.map((_,i)=> i % K + 1);
+    const trainX=[], trainY=[], valX=[], valY=[];
+    for(let i=0;i<n;i++){
+      if(folds[i]===active){ valX.push(xs[i]); valY.push(1); }
+      else { trainX.push(xs[i]); trainY.push(0); }
+    }
+    const data = [
+      {x:trainX,y:trainY,mode:'markers',name:'training observations',marker:{size:11}},
+      {x:valX,y:valY,mode:'markers',name:'validation fold',marker:{size:13,symbol:'diamond'}}
+    ];
+    const layout = {margin:{l:50,r:20,t:45,b:45},title:'K-fold cross-validation split',xaxis:{title:'observation index'},yaxis:{title:'role',tickvals:[0,1],ticktext:['train','validate'],range:[-0.6,1.6]},legend:{orientation:'h'}};
+    Plotly.react('kfold-plot',data,layout,{responsive:true});
+    document.getElementById('kfold-summary').textContent = `Fold ${active} is used for validation; approximately ${Math.round(n*(K-1)/K)} observations are used for training and ${Math.round(n/K)} for validation.`;
+  }
+  document.getElementById('kfold-k-slider').addEventListener('input',update);
+  document.getElementById('kfold-active-slider').addEventListener('input',update);
+  update();
+})();
+</script>
+:::
+
+## Stratified and grouped cross-validation
+
+The random split must respect the data structure.
+
+### Stratified cross-validation
+
+For classification, especially imbalanced classification, folds should preserve class proportions. This is called **stratified** cross-validation.
+
+For example, if only $5\%$ of samples are positive, a random fold might contain too few positive examples. Stratified folds reduce this problem.
+
+### Grouped cross-validation
+
+If observations are not independent, ordinary random folds may leak information. Examples:
+
+- multiple images from the same patient;
+- repeated measurements from the same person;
+- many rows from the same user;
+- time windows from the same experiment;
+- slices from the same 3D scan.
+
+In grouped cross-validation, all samples from the same group must stay in the same fold.
+
+::: {.callout-warning}
+If images from the same patient appear in both training and validation sets, validation accuracy may be misleadingly high. The model may learn patient-specific artifacts instead of general medical patterns.
+:::
+
+### Time-series splitting
+
+For time series, future observations must not be used to predict the past. Random folds are often invalid.
+
+A typical time-series split uses earlier data for training and later data for validation:
+
+$$
+\{1,\dots,t\}\quad\text{train},
+\qquad
+\{t+1,\dots,t+m\}\quad\text{validate}.
+$$
+
+## Tuning parameters and model selection
+
+Many machine learning models contain tuning parameters, also called hyperparameters. These are not learned directly by minimizing the training loss; they are chosen using validation or cross-validation.
+
+Examples:
+
+| Model | Tuning parameters |
+|---|---|
+| polynomial regression | degree |
+| ridge regression | $\lambda$ or $\alpha$ |
+| LASSO | $\lambda$ or $\alpha$ |
+| logistic regression | regularization strength $C$ |
+| kNN | number of neighbors $k$, metric |
+| decision tree | maximum depth, minimum leaf size |
+| random forest | number of trees, maximum depth, features per split |
+| neural network | learning rate, architecture, batch size, epochs, dropout |
+| CNN | architecture, augmentation, optimizer, learning rate schedule |
+
+For a set of candidate values $\Lambda$, cross-validation chooses
+
+$$
+\widehat{\lambda}
+=
+\arg\min_{\lambda\in\Lambda}\widehat{R}_{\mathrm{CV}}(\lambda).
+$$
+
+After selecting $\widehat{\lambda}$, one usually refits the model on the full training dataset using $\widehat{\lambda}$, then evaluates once on the held-out test set.
+
+## The one-standard-error rule
+
+Sometimes several models have similar cross-validation performance. The most complex model with the lowest CV error is not always the best choice. A simpler model may be preferable if it performs almost as well.
+
+Suppose $\widehat{R}_{\mathrm{CV}}(\lambda)$ is the mean validation error across folds, and $\mathrm{SE}(\lambda)$ is the standard error across folds:
+
+$$
+\mathrm{SE}(\lambda)
+=
+\frac{s(\lambda)}{\sqrt{K}},
+$$
+
+where $s(\lambda)$ is the sample standard deviation of fold errors. Let $\lambda_{\min}$ be the tuning value with the smallest mean CV error.
+
+The **one-standard-error rule** chooses the simplest model whose CV error is within one standard error of the minimum:
+
+$$
+\widehat{R}_{\mathrm{CV}}(\lambda)
+\le
+\widehat{R}_{\mathrm{CV}}(\lambda_{\min})+
+\mathrm{SE}(\lambda_{\min}).
+$$
+
+This rule favors stability and interpretability.
+
+## Data leakage
+
+Data leakage occurs when information from validation or test data influences training.
+
+Common examples:
+
+1. scaling features before train/test split;
+2. imputing missing values using the full dataset before splitting;
+3. selecting features using the full dataset before cross-validation;
+4. augmenting data before splitting, so transformed versions of the same image appear in both train and validation sets;
+5. tuning hyperparameters using the test set;
+6. splitting medical images by image rather than by patient;
+7. using future information in time-series prediction.
+
+The correct solution is to use a pipeline. Every preprocessing step that learns from data must be fitted only on the training fold, then applied to the validation fold.
+
+::: {.callout-important}
+In cross-validation, preprocessing must be repeated inside each training fold. This includes scaling, imputation, feature selection, PCA, and learned embeddings.
+:::
+
+## Python example 1: validation curve for polynomial regression
+
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import PolynomialFeatures
+from sklearn.linear_model import LinearRegression
+from sklearn.pipeline import Pipeline
+from sklearn.metrics import mean_squared_error
+
+rng = np.random.default_rng(7243)
+
+n = 120
+X = rng.uniform(-3, 3, size=(n, 1))
+y_true = np.sin(2 * X[:, 0]) + 0.4 * X[:, 0]
+y = y_true + rng.normal(0, 0.35, size=n)
+
+X_train, X_val, y_train, y_val = train_test_split(
+    X, y, test_size=0.30, random_state=1
+)
+
+degrees = range(0, 16)
+train_mse = []
+val_mse = []
+
+for degree in degrees:
+    model = Pipeline([
+        ("poly", PolynomialFeatures(degree=degree, include_bias=True)),
+        ("linear", LinearRegression())
+    ])
+    model.fit(X_train, y_train)
+    train_mse.append(mean_squared_error(y_train, model.predict(X_train)))
+    val_mse.append(mean_squared_error(y_val, model.predict(X_val)))
+
+best_degree = degrees[int(np.argmin(val_mse))]
+print("Best validation degree:", best_degree)
+
+plt.figure(figsize=(7, 4))
+plt.plot(list(degrees), train_mse, marker="o", label="training MSE")
+plt.plot(list(degrees), val_mse, marker="o", label="validation MSE")
+plt.xlabel("polynomial degree")
+plt.ylabel("MSE")
+plt.title("Training error versus validation error")
+plt.legend()
+plt.show()
+```
+
+The expected pattern is that training error decreases as degree increases, while validation error usually has a minimum at an intermediate degree.
+
+## Python example 2: $K$-fold cross-validation
+
+```{python}
+from sklearn.model_selection import KFold, cross_val_score
+from sklearn.metrics import make_scorer, mean_squared_error
+
+cv = KFold(n_splits=5, shuffle=True, random_state=2)
+
+cv_means = []
+cv_stds = []
+
+for degree in degrees:
+    model = Pipeline([
+        ("poly", PolynomialFeatures(degree=degree, include_bias=True)),
+        ("linear", LinearRegression())
+    ])
+    scores = cross_val_score(
+        model,
+        X,
+        y,
+        cv=cv,
+        scoring="neg_mean_squared_error"
+    )
+    mse_scores = -scores
+    cv_means.append(mse_scores.mean())
+    cv_stds.append(mse_scores.std(ddof=1))
+
+best_degree_cv = degrees[int(np.argmin(cv_means))]
+print("Best CV degree:", best_degree_cv)
+
+plt.figure(figsize=(7, 4))
+plt.errorbar(list(degrees), cv_means, yerr=cv_stds, marker="o", capsize=3)
+plt.xlabel("polynomial degree")
+plt.ylabel("5-fold CV MSE")
+plt.title("Cross-validation curve")
+plt.show()
+```
+
+## Python example 3: leakage-safe scaling and ridge regression
+
+The following example is correct because scaling is inside the pipeline. During cross-validation, the scaler is fitted separately on each training fold.
+
+```{python}
+from sklearn.datasets import make_regression
+from sklearn.preprocessing import StandardScaler
+from sklearn.linear_model import Ridge
+from sklearn.model_selection import GridSearchCV
+
+X_reg, y_reg = make_regression(
+    n_samples=250,
+    n_features=25,
+    n_informative=8,
+    noise=15,
+    random_state=7243
+)
+
+pipe = Pipeline([
+    ("scaler", StandardScaler()),
+    ("ridge", Ridge())
+])
+
+param_grid = {
+    "ridge__alpha": np.logspace(-3, 3, 13)
+}
+
+search = GridSearchCV(
+    estimator=pipe,
+    param_grid=param_grid,
+    scoring="neg_mean_squared_error",
+    cv=5
+)
+search.fit(X_reg, y_reg)
+
+print("Best alpha:", search.best_params_["ridge__alpha"])
+print("Best CV MSE:", -search.best_score_)
+```
+
+::: {.callout-tip}
+In scikit-learn, use `Pipeline` whenever preprocessing is part of the model-selection process.
+:::
+
+## Bootstrap resampling
+
+Cross-validation estimates prediction performance. Bootstrap resampling is often used to estimate uncertainty.
+
+Given a dataset
+
+$$
+\mathcal{D}=\{z_1,z_2,\dots,z_n\},
+$$
+
+where $z_i=(x_i,y_i)$ or another observation, a bootstrap sample is constructed by sampling $n$ observations **with replacement** from $\mathcal{D}$:
+
+$$
+\mathcal{D}^{*b}=\{z_1^{*b},z_2^{*b},\dots,z_n^{*b}\}.
+$$
+
+Here $b=1,\dots,B$ indexes bootstrap repetitions.
+
+For a statistic $T(\mathcal{D})$, compute
+
+$$
+T^{*b}=T(\mathcal{D}^{*b}),
+\qquad b=1,\dots,B.
+$$
+
+The bootstrap distribution
+
+$$
+\{T^{*1},T^{*2},\dots,T^{*B}\}
+$$
+
+approximates the sampling distribution of $T$.
+
+### Bootstrap standard error
+
+The bootstrap standard error is
+
+$$
+\widehat{\mathrm{SE}}_{\mathrm{boot}}(T)
+=
+\sqrt{
+\frac{1}{B-1}
+\sum_{b=1}^B
+\left(T^{*b}-\bar{T}^*\right)^2
+},
+$$
+
+where
+
+$$
+\bar{T}^*=
+\frac{1}{B}\sum_{b=1}^B T^{*b}.
+$$
+
+### Percentile bootstrap confidence interval
+
+A simple bootstrap confidence interval uses percentiles:
+
+$$
+\left[
+q_{\alpha/2}(T^*),
+q_{1-\alpha/2}(T^*)
+\right],
+$$
+
+where $q_p(T^*)$ is the $p$-th quantile of the bootstrap statistics.
+
+For a $95\%$ interval, use the $2.5\%$ and $97.5\%$ percentiles.
+
+## Interactive example 3: bootstrap distribution of the sample mean
+
+The next visualization repeatedly samples with replacement from a small dataset and plots the bootstrap distribution of the sample mean.
+
+::: {.ml-interactive}
+<div id="bootstrap-plot" style="width:100%;height:500px;"></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;align-items:center;">
+  <label>Bootstrap repetitions B: <span id="boot-b-value">300</span>
+    <input id="boot-b-slider" type="range" min="50" max="1000" step="50" value="300">
+  </label>
+  <label>Sample size n: <span id="boot-n-value">30</span>
+    <input id="boot-n-slider" type="range" min="10" max="100" step="5" value="30">
+  </label>
+</div>
+<div id="bootstrap-summary" style="font-weight:600;margin-top:0.5rem;"></div>
+<script>
+(function(){
+  function rng(seed){ let s = seed; return function(){ s = (1664525*s + 1013904223) % 4294967296; return s/4294967296; }; }
+  function normal(rand){ const u=Math.max(rand(),1e-12), v=Math.max(rand(),1e-12); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+  function quantile(arr,q){ const a=arr.slice().sort((x,y)=>x-y); const pos=(a.length-1)*q; const lo=Math.floor(pos), hi=Math.ceil(pos); if(lo===hi) return a[lo]; return a[lo]*(hi-pos)+a[hi]*(pos-lo); }
+  function update(){
+    if(typeof Plotly === 'undefined') return;
+    const B = Number(document.getElementById('boot-b-slider').value);
+    const n = Number(document.getElementById('boot-n-slider').value);
+    document.getElementById('boot-b-value').textContent = B;
+    document.getElementById('boot-n-value').textContent = n;
+    const rand = rng(1000+n+B);
+    const data0 = Array.from({length:n}, () => 2 + normal(rand));
+    const means = [];
+    for(let b=0;b<B;b++){
+      let s=0;
+      for(let i=0;i<n;i++){
+        const idx = Math.floor(rand()*n);
+        s += data0[idx];
+      }
+      means.push(s/n);
+    }
+    const sampleMean = data0.reduce((s,v)=>s+v,0)/n;
+    const lo = quantile(means,0.025), hi = quantile(means,0.975);
+    const trace = {x:means,type:'histogram',nbinsx:35,name:'bootstrap means'};
+    const layout = {margin:{l:50,r:20,t:45,b:45},title:'Bootstrap distribution of sample mean',xaxis:{title:'bootstrap sample mean'},yaxis:{title:'count'},shapes:[
+      {type:'line',x0:sampleMean,x1:sampleMean,y0:0,y1:1,yref:'paper',line:{width:3,dash:'dash'}},
+      {type:'line',x0:lo,x1:lo,y0:0,y1:1,yref:'paper',line:{width:2,dash:'dot'}},
+      {type:'line',x0:hi,x1:hi,y0:0,y1:1,yref:'paper',line:{width:2,dash:'dot'}}
+    ]};
+    Plotly.react('bootstrap-plot',[trace],layout,{responsive:true});
+    document.getElementById('bootstrap-summary').textContent = `Sample mean ≈ ${sampleMean.toFixed(3)}; bootstrap 95% percentile interval ≈ [${lo.toFixed(3)}, ${hi.toFixed(3)}].`;
+  }
+  document.getElementById('boot-b-slider').addEventListener('input',update);
+  document.getElementById('boot-n-slider').addEventListener('input',update);
+  update();
+})();
+</script>
+:::
+
+## Python example 4: bootstrap confidence interval for a mean
+
+```{python}
+rng = np.random.default_rng(7243)
+
+sample = rng.gamma(shape=2.0, scale=1.5, size=80)
+observed_mean = sample.mean()
+
+B = 5000
+boot_means = np.empty(B)
+
+for b in range(B):
+    boot_sample = rng.choice(sample, size=len(sample), replace=True)
+    boot_means[b] = boot_sample.mean()
+
+ci_low, ci_high = np.percentile(boot_means, [2.5, 97.5])
+
+print("Observed mean:", observed_mean)
+print("Bootstrap standard error:", boot_means.std(ddof=1))
+print("95% percentile interval:", (ci_low, ci_high))
+
+plt.figure(figsize=(7, 4))
+plt.hist(boot_means, bins=40, edgecolor="black")
+plt.axvline(observed_mean, linestyle="--", label="observed mean")
+plt.axvline(ci_low, linestyle=":", label="2.5%")
+plt.axvline(ci_high, linestyle=":", label="97.5%")
+plt.xlabel("bootstrap mean")
+plt.ylabel("count")
+plt.title("Bootstrap distribution")
+plt.legend()
+plt.show()
+```
+
+## Python example 5: bootstrap uncertainty for a regression coefficient
+
+```{python}
+from sklearn.linear_model import LinearRegression
+
+rng = np.random.default_rng(7243)
+
+n = 120
+X = rng.normal(size=(n, 2))
+y = 1.5 + 2.0 * X[:, 0] - 0.5 * X[:, 1] + rng.normal(0, 1.0, size=n)
+
+base_model = LinearRegression().fit(X, y)
+print("Original coefficients:", base_model.coef_)
+
+B = 2000
+coef_boot = np.empty((B, 2))
+
+for b in range(B):
+    idx = rng.choice(n, size=n, replace=True)
+    model_b = LinearRegression().fit(X[idx], y[idx])
+    coef_boot[b] = model_b.coef_
+
+for j in range(2):
+    lo, hi = np.percentile(coef_boot[:, j], [2.5, 97.5])
+    print(f"Coefficient {j}: 95% bootstrap interval = ({lo:.3f}, {hi:.3f})")
+```
+
+## Cross-validation versus bootstrap
+
+Cross-validation and bootstrap both reuse data, but they answer different questions.
+
+| Method | Sampling idea | Common purpose |
+|---|---|---|
+| validation split | split once into train/validation | quick model selection |
+| $K$-fold CV | rotate validation folds | estimate prediction performance and tune hyperparameters |
+| LOOCV | validate on one point at a time | small datasets, analytic shortcuts |
+| bootstrap | sample with replacement | estimate uncertainty of statistics or models |
+
+A practical workflow often uses both:
+
+1. use cross-validation to choose a model or tuning parameter;
+2. use bootstrap to quantify uncertainty in a statistic, coefficient, performance metric, or prediction.
+
+## Nested cross-validation
+
+When both model selection and performance estimation are needed, ordinary cross-validation can be optimistic because the same folds are used to choose hyperparameters and estimate performance.
+
+Nested cross-validation uses two loops:
+
+- **inner loop:** tune hyperparameters;
+- **outer loop:** estimate performance of the whole model-selection procedure.
+
+Mathematically, for each outer fold $j$, the training portion is used to choose
+
+$$
+\widehat{\lambda}^{(-j)}
+=
+\arg\min_{\lambda\in\Lambda}
+\widehat{R}_{\mathrm{inner\ CV}}^{(-j)}(\lambda).
+$$
+
+Then the model with $\widehat{\lambda}^{(-j)}$ is evaluated on the outer validation fold. The outer errors estimate the performance of the full procedure.
+
+Nested CV is especially useful when datasets are small and many hyperparameters are tried.
+
+## Learning curves
+
+A learning curve shows how training and validation performance change as the training-set size increases.
+
+Let $m$ be the number of training observations used. For each $m$, train a model on $m$ observations and compute training and validation errors.
+
+Typical interpretations:
+
+- high training error and high validation error: underfitting;
+- low training error but high validation error: overfitting;
+- training and validation errors close and low: good fit;
+- validation error still decreasing as $m$ increases: more data may help.
+
+## Python example 6: learning curve
+
+```{python}
+from sklearn.model_selection import learning_curve
+from sklearn.linear_model import Ridge
+
+model = Pipeline([
+    ("poly", PolynomialFeatures(degree=8, include_bias=True)),
+    ("scaler", StandardScaler()),
+    ("ridge", Ridge(alpha=1.0))
+])
+
+train_sizes, train_scores, val_scores = learning_curve(
+    model,
+    X,
+    y,
+    train_sizes=np.linspace(0.15, 1.0, 8),
+    cv=5,
+    scoring="neg_mean_squared_error",
+    random_state=7243
+)
+
+train_mse = -train_scores.mean(axis=1)
+val_mse = -val_scores.mean(axis=1)
+
+plt.figure(figsize=(7, 4))
+plt.plot(train_sizes, train_mse, marker="o", label="training MSE")
+plt.plot(train_sizes, val_mse, marker="o", label="validation MSE")
+plt.xlabel("number of training samples")
+plt.ylabel("MSE")
+plt.title("Learning curve")
+plt.legend()
+plt.show()
+```
+
+## Resampling in neural-network and CNN projects
+
+For CNN projects, resampling needs extra care.
+
+### Image classification
+
+Use three sets:
+
+$$
+\text{train}\quad /\quad \text{validation}\quad /\quad \text{test}.
+$$
+
+The training set is used for fitting weights. The validation set is used for:
+
+- choosing architecture;
+- choosing learning rate;
+- early stopping;
+- choosing augmentation strategy;
+- choosing regularization;
+- choosing threshold or operating point.
+
+The test set is used once at the end.
+
+### Data augmentation
+
+Data augmentation should be applied after splitting. Otherwise, augmented versions of the same image may appear in both training and validation sets.
+
+Correct workflow:
+
+1. split raw images into train/validation/test;
+2. apply random augmentation only to training images;
+3. apply deterministic preprocessing to validation/test images;
+4. evaluate final model once on the test set.
+
+### Patient-level or subject-level splitting
+
+For medical imaging, repeated measurements, or student-level educational data, split by group. For example, all images from one patient should be entirely in train, validation, or test.
+
+::: {.ai-box}
+**AI verification prompt for CNN splitting:**
+
+"I have an image-classification dataset with multiple images per subject. Design a train/validation/test split that avoids leakage. Explain why splitting by image can be wrong and give Python pseudocode for group-based splitting."
+
+**What to verify manually:**
+
+Check that no subject ID appears in more than one split.
+:::
+
+## AI-assisted learning: useful prompts and verification rules
+
+### Prompt 1: explain the workflow
+
+::: {.ai-box}
+**Good AI prompt:**
+
+"Explain the difference between training error, validation error, cross-validation error, and test error in a machine learning project. Use the notation $\mathcal{D}_{\mathrm{train}}$, $\mathcal{D}_{\mathrm{val}}$, and $\mathcal{D}_{\mathrm{test}}$. Then give one example of data leakage."
+:::
+
+### Prompt 2: check for leakage
+
+::: {.ai-box}
+**Good AI prompt:**
+
+"Here is my machine learning workflow: [paste workflow]. Identify every possible source of data leakage. For each issue, explain how to fix it using train/validation/test splitting or a scikit-learn Pipeline."
+:::
+
+### Prompt 3: derive bias--variance decomposition
+
+::: {.ai-box}
+**Good AI prompt:**
+
+"Derive the bias--variance decomposition for squared-error prediction at a fixed test point $x_0$. Make every expectation explicit and explain why the cross terms vanish."
+
+**Verification rule:**
+
+Check that the final formula contains exactly three terms: bias squared, variance, and irreducible noise.
+:::
+
+### Prompt 4: choose a resampling method
+
+::: {.ai-box}
+**Good AI prompt:**
+
+"I have $n=180$ observations, a binary label with 15% positives, and three hyperparameters to tune. Should I use a validation split, stratified K-fold cross-validation, LOOCV, or nested cross-validation? Explain the tradeoffs."
+:::
+
+## Common mistakes
+
+1. **Using the test set repeatedly.**  
+   The test set becomes part of model selection.
+
+2. **Scaling before splitting.**  
+   The validation/test mean and variance leak into training.
+
+3. **Feature selection before cross-validation.**  
+   The selected features already used validation-fold information.
+
+4. **Ignoring class imbalance.**  
+   Random folds may not represent rare classes well.
+
+5. **Ignoring grouped data.**  
+   Observations from the same subject may appear in both train and validation.
+
+6. **Comparing models using only one lucky split.**  
+   A single validation split can be noisy.
+
+7. **Reporting the best cross-validation score as final test performance.**  
+   CV is useful for model selection, but a held-out test set is still valuable for final reporting.
+
+8. **Using data augmentation before splitting.**  
+   Augmented versions of the same image can leak across splits.
+
+## Exercises
+
+### Conceptual exercises
+
+1. Explain the difference between training error and test error.
+2. Why does training error usually decrease as model complexity increases?
+3. What does it mean for a model to have high bias?
+4. What does it mean for a model to have high variance?
+5. Why is irreducible noise not removable by better modeling?
+6. Compare validation-set splitting, $K$-fold CV, and LOOCV.
+7. Explain why stratified CV is useful for imbalanced classification.
+8. Give two examples of data leakage in a CNN project.
+
+### Mathematical exercises
+
+1. Derive the bias--variance decomposition at a fixed point $x_0$.
+2. Prove that if $\mathcal{H}_1\subseteq\mathcal{H}_2$, then the minimum training error over $\mathcal{H}_2$ is no larger than the minimum training error over $\mathcal{H}_1$.
+3. Derive the LOOCV residual formula for ordinary least squares:
+   $$
+   e_i^{(-i)}=\frac{e_i}{1-h_{ii}}.
+   $$
+4. Suppose $K=5$ and $n=200$. How many observations are used for training and validation in each fold if the folds are equal size?
+5. Let fold errors be $0.21,0.25,0.20,0.24,0.22$. Compute the mean CV error and its standard error.
+
+### Python exercises
+
+1. Simulate data from
+   $$
+   y=\sin(2x)+\varepsilon
+   $$
+   and compare polynomial degrees $0$ through $15$ using validation error.
+2. Repeat the previous exercise using $5$-fold cross-validation.
+3. Use `Pipeline` and `GridSearchCV` to tune ridge regression on a synthetic high-dimensional dataset.
+4. Use bootstrap resampling to estimate a confidence interval for the median of a skewed sample.
+5. Use bootstrap resampling to estimate uncertainty for logistic-regression accuracy.
+6. Create a grouped split for a synthetic dataset with subject IDs and verify that no subject appears in both train and validation sets.
+
+## Project connection
+
+Every final project must include a resampling and evaluation plan. Before training advanced models, students should answer:
+
+1. What is the final test set?
+2. What is the validation strategy?
+3. Are observations independent, or is group-based splitting needed?
+4. Is the classification problem imbalanced?
+5. Which hyperparameters will be tuned?
+6. Which metric will be used for model selection?
+7. How will uncertainty be reported?
+8. How will data leakage be prevented?
+
+For CNN projects, include a table like this in the project report:
+
+| Split | Purpose | Used for |
+|---|---|---|
+| training | fit model weights | optimization and data augmentation |
+| validation | choose model/hyperparameters | early stopping, architecture, learning rate |
+| test | final evaluation | one final performance estimate |
+
+::: {.callout-important}
+A strong ML project is not just a model with high accuracy. It is a reproducible workflow showing that the accuracy is credible.
+:::
+
+## Chapter summary
+
+This chapter introduced the main tools for estimating and understanding future prediction performance.
+
+- Training error measures fit on data used for training.
+- Validation error estimates performance during model selection.
+- Test error estimates final performance after model selection.
+- Bias--variance decomposition explains underfitting and overfitting.
+- Cross-validation estimates prediction performance more reliably than one split.
+- LOOCV is a special case of $K$-fold CV with $K=n$.
+- Bootstrap resampling estimates uncertainty by sampling with replacement.
+- Pipelines prevent preprocessing leakage during cross-validation.
+- Grouped, stratified, and time-based splitting must match the data structure.
+- Neural-network and CNN projects require careful validation and test-set discipline.
+
+The next chapter begins the neural-network part of the course, starting with perceptrons and artificial neural networks. The resampling tools from this chapter will be used throughout that part of the book to compare architectures, tune hyperparameters, and report final project results responsibly.

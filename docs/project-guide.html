@@ -1,0 +1,3165 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.38">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>31&nbsp; Final Project Guide – MATH 7243 Machine Learning and Statistical Learning Theory I</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./references.html" rel="next">
+<link href="./interactive-htmls-summary.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-15634bcf2e68342d4ad2dfa704d543f6.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-dark-0a6b7249c26820e032cb0bd839ff02b1.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-15634bcf2e68342d4ad2dfa704d543f6.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-9ae2410d147b5f9ec5705535c1b210d3.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-dark-20d8437b42bf1851e2cfd126aec4779f.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="site_libs/bootstrap/bootstrap-9ae2410d147b5f9ec5705535c1b210d3.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+<!-- Plotly.js is loaded once globally for the whole Quarto book. -->
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script>
+(function(){
+  function linspace(a,b,n){ const out=[]; for(let i=0;i<n;i++) out.push(a+(b-a)*i/(n-1)); return out; }
+  function randn(seed){ let x = Math.sin(seed) * 10000; return x - Math.floor(x); }
+  function normal(seed){ let u=randn(seed)+1e-9, v=randn(seed+100)+1e-9; return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+  const layoutBase = {margin:{l:45,r:20,t:35,b:45}, font:{family:'system-ui, -apple-system, Segoe UI, sans-serif'}};
+  function setup(el, title){
+    el.innerHTML = '<div class="ml-controls"></div><div class="ml-plot" style="height:360px;"></div>';
+    const controls = el.querySelector('.ml-controls');
+    const plot = el.querySelector('.ml-plot');
+    controls.innerHTML = '<strong>'+title+'</strong>';
+    return {controls, plot};
+  }
+  function demoPipeline(el){
+    const {controls, plot} = setup(el, 'ML workflow: data → model → loss → optimization → prediction');
+    const nodes = ['Data','Features','Model','Loss','Optimizer','Prediction','Evaluation'];
+    const x = [0,1,2,3,4,5,6], y = [0,0,0,0,0,0,0];
+    const shapes=[];
+    for(let i=0;i<nodes.length;i++) shapes.push({type:'rect', x0:x[i]-0.36, x1:x[i]+0.36, y0:-0.18, y1:0.18, line:{width:1}, fillcolor:'rgba(36,99,235,.10)'});
+    for(let i=0;i<nodes.length-1;i++) shapes.push({type:'line', x0:x[i]+0.36, x1:x[i+1]-0.36, y0:0, y1:0, line:{width:2}});
+    Plotly.newPlot(plot, [{x, y, mode:'text', text:nodes, textfont:{size:14}, hoverinfo:'skip'}], {...layoutBase, title:'A common structure behind every chapter', xaxis:{visible:false}, yaxis:{visible:false, range:[-.5,.5]}, shapes}, {responsive:true});
+  }
+  function demoLinear(el){
+    const {controls, plot} = setup(el, 'Interactive least-squares line');
+    controls.innerHTML += '<label>slope <input type="range" min="0" max="4" step="0.05" value="1.8" class="slope"></label><label>intercept <input type="range" min="-2" max="4" step="0.05" value="1.0" class="intercept"></label><span class="readout"></span>';
+    const xs = linspace(0,10,35); const ys = xs.map((x,i)=>1.0+1.8*x+normal(i+3)*1.6);
+    function draw(){
+      const m = +controls.querySelector('.slope').value, b=+controls.querySelector('.intercept').value;
+      const lineX=[0,10], lineY=lineX.map(x=>b+m*x);
+      const rss = ys.reduce((s,y,i)=>s + Math.pow(y-(b+m*xs[i]),2),0);
+      controls.querySelector('.readout').textContent = 'RSS = '+rss.toFixed(2);
+      Plotly.react(plot, [
+        {x:xs,y:ys,mode:'markers',name:'training data'},
+        {x:lineX,y:lineY,mode:'lines',name:'model'}
+      ], {...layoutBase, title:'Change parameters and watch the loss', xaxis:{title:'x'}, yaxis:{title:'y'}}, {responsive:true});
+    }
+    controls.querySelectorAll('input').forEach(inp=>inp.addEventListener('input', draw)); draw();
+  }
+  function demoLogistic(el){
+    const {controls, plot} = setup(el, 'Linear classification boundary');
+    controls.innerHTML += '<label>threshold <input type="range" min="0.1" max="0.9" step="0.01" value="0.5" class="thr"></label><span class="readout"></span>';
+    const x1=[], x2=[], cls=[]; for(let i=0;i<120;i++){ let a=normal(i)*1.1, b=normal(i+200)*1.1; let z=1.3*a-0.9*b+normal(i+300)*.7; x1.push(a); x2.push(b); cls.push(z>0?1:0); }
+    function draw(){
+      const t = +controls.querySelector('.thr').value; const logit = Math.log(t/(1-t));
+      const xline=[-3,3], yline=xline.map(x=>(1.3*x-logit)/0.9);
+      controls.querySelector('.readout').textContent = 'decision: P(y=1|x) ≥ '+t.toFixed(2);
+      Plotly.react(plot, [
+        {x:x1.filter((_,i)=>cls[i]===0), y:x2.filter((_,i)=>cls[i]===0), mode:'markers', name:'class 0'},
+        {x:x1.filter((_,i)=>cls[i]===1), y:x2.filter((_,i)=>cls[i]===1), mode:'markers', name:'class 1'},
+        {x:xline, y:yline, mode:'lines', name:'boundary'}
+      ], {...layoutBase, title:'Logistic/softmax geometry begins with a linear score', xaxis:{title:'x1'}, yaxis:{title:'x2'}}, {responsive:true});
+    }
+    controls.querySelector('.thr').addEventListener('input', draw); draw();
+  }
+  function demoLoss(el){
+    const {controls, plot} = setup(el, 'Loss surface and descent path');
+    const xs=linspace(-3,3,60), ys=linspace(-3,3,60);
+    const z=ys.map(y=>xs.map(x=>(x-1)*(x-1)+0.7*(y+1)*(y+1)+0.4*Math.sin(2*x+y)));
+    let px=[], py=[], pz=[], x=-2.5, y=2.4;
+    for(let k=0;k<22;k++){ let gx=2*(x-1)+0.8*Math.cos(2*x+y), gy=1.4*(y+1)+0.4*Math.cos(2*x+y); x-=0.18*gx; y-=0.18*gy; px.push(x); py.push(y); pz.push((x-1)*(x-1)+0.7*(y+1)*(y+1)+0.4*Math.sin(2*x+y)); }
+    Plotly.newPlot(plot, [
+      {x:xs,y:ys,z:z,type:'surface',opacity:.78,showscale:false,name:'loss'},
+      {x:px,y:py,z:pz,mode:'lines+markers',type:'scatter3d',name:'descent path'}
+    ], {...layoutBase, title:'Gradient descent follows the local slope', scene:{xaxis:{title:'θ1'}, yaxis:{title:'θ2'}, zaxis:{title:'J(θ)'}}}, {responsive:true});
+  }
+  function demoCNN(el){
+    const {controls, plot} = setup(el, 'Convolution filter intuition');
+    controls.innerHTML += '<select class="filter"><option value="edge">edge detector</option><option value="blur">blur-like kernel</option><option value="sharpen">sharpen</option></select>';
+    const img = [[0,0,0,0,0,0,0],[0,1,1,1,0,0,0],[0,1,0,1,0,1,0],[0,1,1,1,0,1,0],[0,0,0,0,0,1,0],[0,1,1,1,1,1,0],[0,0,0,0,0,0,0]];
+    const kernels={edge:[[0,-1,0],[-1,4,-1],[0,-1,0]], blur:[[1/9,1/9,1/9],[1/9,1/9,1/9],[1/9,1/9,1/9]], sharpen:[[0,-1,0],[-1,5,-1],[0,-1,0]]};
+    function conv(k){ let out=[]; for(let i=1;i<img.length-1;i++){ let row=[]; for(let j=1;j<img[0].length-1;j++){ let s=0; for(let a=-1;a<=1;a++) for(let b=-1;b<=1;b++) s+=img[i+a][j+b]*k[a+1][b+1]; row.push(s);} out.push(row);} return out;}
+    function draw(){ const k=kernels[controls.querySelector('.filter').value]; Plotly.react(plot, [
+      {z:img,type:'heatmap',showscale:false,xaxis:'x',yaxis:'y',name:'input'},
+      {z:k,type:'heatmap',showscale:false,xaxis:'x2',yaxis:'y2',name:'kernel'},
+      {z:conv(k),type:'heatmap',showscale:false,xaxis:'x3',yaxis:'y3',name:'feature map'}
+    ], {...layoutBase, title:'Input image, kernel, and output feature map', grid:{rows:1,columns:3,pattern:'independent'}, xaxis:{title:'input'}, xaxis2:{title:'kernel'}, xaxis3:{title:'feature map'}}, {responsive:true});}
+    controls.querySelector('select').addEventListener('change', draw); draw();
+  }
+  function demoRNN(el){
+    const {controls, plot} = setup(el, 'Unrolled recurrent computation');
+    controls.innerHTML += '<label>time step <input type="range" min="1" max="6" step="1" value="3" class="step"></label><span class="readout"></span>';
+    function draw(){ const T=+controls.querySelector('.step').value; controls.querySelector('.readout').textContent='showing t = 1,…,'+T; let x=[], y=[], text=[]; for(let t=1;t<=6;t++){ x.push(t); y.push(0); text.push(t<=T?'h_'+t:''); }
+      const colors=x.map(t=>t<=T?1:0);
+      Plotly.react(plot, [{x,y,mode:'markers+text+lines',text:text,textposition:'top center',marker:{size:38,color:colors,colorscale:[[0,'#d1d5db'],[1,'#2563eb']],showscale:false}, line:{width:2}, hovertemplate:'hidden state at time %{x}<extra></extra>'}], {...layoutBase, title:'RNNs reuse the same update across time', xaxis:{title:'time',dtick:1,range:[0.5,6.5]}, yaxis:{visible:false, range:[-.5,.5]}}, {responsive:true}); }
+    controls.querySelector('input').addEventListener('input', draw); draw();
+  }
+  function demoPCA(el){
+    const {controls, plot} = setup(el, 'PCA as projection onto a best direction');
+    const x=[], y=[]; for(let i=0;i<120;i++){ let a=normal(i), b=.25*normal(i+200); x.push(2*a+b); y.push(a-b); }
+    Plotly.newPlot(plot, [{x,y,mode:'markers',name:'data'}, {x:[-5,5], y:[-2.5,2.5], mode:'lines', name:'first PC direction'}], {...layoutBase, title:'A low-dimensional axis captures most variation', xaxis:{title:'feature 1'}, yaxis:{title:'feature 2'}}, {responsive:true});
+  }
+  function demoClustering(el){
+    const {controls, plot} = setup(el, 'Cluster structure depends on geometry');
+    const xs=[], ys=[], c=[]; for(let k=0;k<3;k++){ for(let i=0;i<45;i++){ xs.push((k-1)*2.3+normal(k*100+i)*.45); ys.push((k%2)*1.4+normal(k*100+i+20)*.45); c.push(k); }}
+    Plotly.newPlot(plot, [{x:xs,y:ys,mode:'markers',marker:{color:c,colorscale:'Viridis',showscale:false},name:'points'}], {...layoutBase, title:'Unsupervised learning seeks hidden structure', xaxis:{title:'x1'}, yaxis:{title:'x2'}}, {responsive:true});
+  }
+  function demoAttention(el){
+    const {controls, plot} = setup(el, 'Attention weights as learned similarities');
+    const words=['machine','learning','uses','data','to','predict'];
+    const z=words.map((w,i)=>words.map((v,j)=>Math.exp(-Math.abs(i-j)) + (i===5 && j===3 ? .8 : 0)));
+    Plotly.newPlot(plot, [{z, x:words, y:words, type:'heatmap'}], {...layoutBase, title:'A toy attention matrix', xaxis:{title:'keys'}, yaxis:{title:'queries'}}, {responsive:true});
+  }
+  function render(el){
+    if(!window.Plotly){ el.innerHTML = '<p>Plotly.js did not load. Check internet access or replace the CDN link with a local Plotly file.</p>'; return; }
+    const demo = el.dataset.demo || 'pipeline';
+    if(['linear-regression','residuals','regularization','scatter','geometry'].includes(demo)) return demoLinear(el);
+    if(['logistic-boundary','gda','metrics','naive-bayes','svm-margin'].includes(demo)) return demoLogistic(el);
+    if(['loss-surface','bias-variance','computational-graph','neural-network'].includes(demo)) return demoLoss(el);
+    if(['cnn-filter'].includes(demo)) return demoCNN(el);
+    if(['rnn-unroll'].includes(demo)) return demoRNN(el);
+    if(['pca','spectral','gmm'].includes(demo)) return demoPCA(el);
+    if(['clustering','knn','tree-split'].includes(demo)) return demoClustering(el);
+    if(['attention'].includes(demo)) return demoAttention(el);
+    return demoPipeline(el);
+  }
+  document.addEventListener('DOMContentLoaded', function(){
+    // Only render global placeholder demos. Chapter-specific modules use their own scripts.
+    document.querySelectorAll('.ml-interactive[data-demo]').forEach(render);
+  });
+})();
+</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="assets/css/mlbook.css">
+</head>
+
+<body class="nav-sidebar floating quarto-light"><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+      // Hack to workaround the fact that safari doesn't
+      // properly recolor the scrollbar when toggling (#1455)
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        window.scrollTo(0, 1);
+        setTimeout(() => {
+          window.scrollTo(0, 0);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const darkModeDefault = authorPrefersDark;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./project-guide.html"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Final Project Guide</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">
+      MATH 7243 Machine Learning and Statistical Learning Theory I
+      </a> 
+        <div class="sidebar-tools-main">
+    <a href="https://github.com/wanghemath/MATH7243-Interactive-ML-Book" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+  <a href="" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode"><i class="bi"></i></a>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">MATH 7243 Machine Learning and Statistical Learning Theory I</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./introduction.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Introduction</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part I. Foundations and the Machine Learning Workflow</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-01-what-is-machine-learning.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">What Is Machine Learning?</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-02-data-features-labels-prediction-problems.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Data, Features, Labels, and Prediction Problems</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-03-mathematical-toolkit-for-ml.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Mathematical Toolkit for Machine Learning</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part II. Linear Methods for Regression and Classification</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-04-linear-regression-first-supervised-model.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Linear Regression: The First Supervised Model</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-05-least-squares-matrix-calculus-geometry.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Least Squares, Matrix Calculus, and Geometry</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-06-linear-regression-assumptions-diagnostics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Linear Regression Assumptions and Diagnostics</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-07-regularized-linear-regression.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Regularized Linear Regression</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-08-logistic-regression-linear-classification.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Logistic Regression: Linear Classification</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-09-softmax-regression-multiclass-linear-classifiers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Softmax Regression and Multiclass Linear Classifiers</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-10-generative-linear-classifiers-gda-lda-qda.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Generative Linear Classifiers: GDA, LDA, and QDA</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part III. Evaluation, Optimization, and Generalization</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-11-classification-metrics-model-evaluation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Classification Metrics and Model Evaluation</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-12-gradient-descent-sgd-newton.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Gradient Descent, SGD, and Newton's Method</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-13-resampling-cross-validation-bias-variance.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Resampling, Cross-Validation, and Bias--Variance</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part IV. Neural Networks, CNNs, Sequence Models, and Modern AI</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-14-perceptron-artificial-neural-networks.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Perceptron and Artificial Neural Networks</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-15-backpropagation-automatic-differentiation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Backpropagation and Automatic Differentiation</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-16-convolutional-neural-networks.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Convolutional Neural Networks</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-17-cnn-project-starter-transfer-learning.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">CNN Project Starter and Transfer Learning</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-18-recurrent-neural-networks-lstm-gru-sequence-models.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Recurrent Neural Networks, LSTM, GRU, and Sequence Models</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-19-transformers-attention-foundation-models-ai-assisted-ml.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Transformers, Attention, Foundation Models, and AI-Assisted ML</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part V. Classical Nonlinear Supervised Methods</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-20-naive-bayes-text-classification.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Naive Bayes and Text Classification</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-21-k-nearest-neighbors.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">k-Nearest Neighbors</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-22-tree-methods-random-forests-boosting.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Tree Methods, Random Forests, and Boosting</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-23-support-vector-machines-kernel-methods.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Support Vector Machines and Kernel Methods</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part VI. Unsupervised Learning and Latent Structure</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-6" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-24-pca-dimension-reduction.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">PCA and Dimension Reduction</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-25-clustering.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Clustering</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-26-gaussian-mixture-models-em.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Gaussian Mixture Models and EM</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-27-spectral-clustering-graph-based-learning.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Spectral Clustering and Graph-Based Learning</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part VII. Learning Theory and Final Project Communication</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-7" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-28-pac-vc-no-free-lunch-final-project-communication.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">PAC Learning, VC Dimension, No Free Lunch, and Final Project Communication</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./labs-summary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Python Labs</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./interactive-htmls-summary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Interactive HTML Examples</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./project-guide.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Final Project Guide</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">References</span></span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#sec-project-guide" id="toc-sec-project-guide" class="nav-link active" data-scroll-target="#sec-project-guide"><span class="header-section-number">32</span> Final Project Guide</a>
+  <ul class="collapse">
+  <li><a href="#what-counts-as-a-good-project" id="toc-what-counts-as-a-good-project" class="nav-link" data-scroll-target="#what-counts-as-a-good-project"><span class="header-section-number">32.1</span> 1. What counts as a good project?</a></li>
+  <li><a href="#required-components" id="toc-required-components" class="nav-link" data-scroll-target="#required-components"><span class="header-section-number">32.2</span> 2. Required components</a>
+  <ul class="collapse">
+  <li><a href="#problem-statement" id="toc-problem-statement" class="nav-link" data-scroll-target="#problem-statement"><span class="header-section-number">32.2.1</span> 2.1 Problem statement</a></li>
+  <li><a href="#dataset-description" id="toc-dataset-description" class="nav-link" data-scroll-target="#dataset-description"><span class="header-section-number">32.2.2</span> 2.2 Dataset description</a></li>
+  <li><a href="#baseline-model" id="toc-baseline-model" class="nav-link" data-scroll-target="#baseline-model"><span class="header-section-number">32.2.3</span> 2.3 Baseline model</a></li>
+  <li><a href="#main-model" id="toc-main-model" class="nav-link" data-scroll-target="#main-model"><span class="header-section-number">32.2.4</span> 2.4 Main model</a></li>
+  <li><a href="#loss-function-and-optimization" id="toc-loss-function-and-optimization" class="nav-link" data-scroll-target="#loss-function-and-optimization"><span class="header-section-number">32.2.5</span> 2.5 Loss function and optimization</a></li>
+  <li><a href="#evaluation" id="toc-evaluation" class="nav-link" data-scroll-target="#evaluation"><span class="header-section-number">32.2.6</span> 2.6 Evaluation</a></li>
+  <li><a href="#communication" id="toc-communication" class="nav-link" data-scroll-target="#communication"><span class="header-section-number">32.2.7</span> 2.7 Communication</a></li>
+  </ul></li>
+  <li><a href="#project-tracks" id="toc-project-tracks" class="nav-link" data-scroll-target="#project-tracks"><span class="header-section-number">32.3</span> 3. Project tracks</a>
+  <ul class="collapse">
+  <li><a href="#track-a.-tabular-prediction" id="toc-track-a.-tabular-prediction" class="nav-link" data-scroll-target="#track-a.-tabular-prediction"><span class="header-section-number">32.3.1</span> Track A. Tabular prediction</a></li>
+  <li><a href="#track-b.-image-classification-and-cnns" id="toc-track-b.-image-classification-and-cnns" class="nav-link" data-scroll-target="#track-b.-image-classification-and-cnns"><span class="header-section-number">32.3.2</span> Track B. Image classification and CNNs</a></li>
+  <li><a href="#track-c.-text-classification-and-embeddings" id="toc-track-c.-text-classification-and-embeddings" class="nav-link" data-scroll-target="#track-c.-text-classification-and-embeddings"><span class="header-section-number">32.3.3</span> Track C. Text classification and embeddings</a></li>
+  <li><a href="#track-d.-sequence-modeling" id="toc-track-d.-sequence-modeling" class="nav-link" data-scroll-target="#track-d.-sequence-modeling"><span class="header-section-number">32.3.4</span> Track D. Sequence modeling</a></li>
+  <li><a href="#track-e.-unsupervised-learning" id="toc-track-e.-unsupervised-learning" class="nav-link" data-scroll-target="#track-e.-unsupervised-learning"><span class="header-section-number">32.3.5</span> Track E. Unsupervised learning</a></li>
+  </ul></li>
+  <li><a href="#interactive-project-readiness-scorecard" id="toc-interactive-project-readiness-scorecard" class="nav-link" data-scroll-target="#interactive-project-readiness-scorecard"><span class="header-section-number">32.4</span> 4. Interactive project readiness scorecard</a></li>
+  <li><a href="#project-timeline" id="toc-project-timeline" class="nav-link" data-scroll-target="#project-timeline"><span class="header-section-number">32.5</span> 5. Project timeline</a></li>
+  <li><a href="#proposal-template" id="toc-proposal-template" class="nav-link" data-scroll-target="#proposal-template"><span class="header-section-number">32.6</span> 6. Proposal template</a></li>
+  <li><a href="#recommended-github-repository-structure" id="toc-recommended-github-repository-structure" class="nav-link" data-scroll-target="#recommended-github-repository-structure"><span class="header-section-number">32.7</span> 7. Recommended GitHub repository structure</a></li>
+  <li><a href="#report-structure" id="toc-report-structure" class="nav-link" data-scroll-target="#report-structure"><span class="header-section-number">32.8</span> 8. Report structure</a>
+  <ul class="collapse">
+  <li><a href="#abstract" id="toc-abstract" class="nav-link" data-scroll-target="#abstract"><span class="header-section-number">32.8.1</span> 8.1 Abstract</a></li>
+  <li><a href="#introduction" id="toc-introduction" class="nav-link" data-scroll-target="#introduction"><span class="header-section-number">32.8.2</span> 8.2 Introduction</a></li>
+  <li><a href="#data" id="toc-data" class="nav-link" data-scroll-target="#data"><span class="header-section-number">32.8.3</span> 8.3 Data</a></li>
+  <li><a href="#methods" id="toc-methods" class="nav-link" data-scroll-target="#methods"><span class="header-section-number">32.8.4</span> 8.4 Methods</a></li>
+  <li><a href="#experiments" id="toc-experiments" class="nav-link" data-scroll-target="#experiments"><span class="header-section-number">32.8.5</span> 8.5 Experiments</a></li>
+  <li><a href="#results" id="toc-results" class="nav-link" data-scroll-target="#results"><span class="header-section-number">32.8.6</span> 8.6 Results</a></li>
+  <li><a href="#error-analysis" id="toc-error-analysis" class="nav-link" data-scroll-target="#error-analysis"><span class="header-section-number">32.8.7</span> 8.7 Error analysis</a></li>
+  <li><a href="#limitations-and-ethics" id="toc-limitations-and-ethics" class="nav-link" data-scroll-target="#limitations-and-ethics"><span class="header-section-number">32.8.8</span> 8.8 Limitations and ethics</a></li>
+  <li><a href="#conclusion" id="toc-conclusion" class="nav-link" data-scroll-target="#conclusion"><span class="header-section-number">32.8.9</span> 8.9 Conclusion</a></li>
+  <li><a href="#ai-use-disclosure" id="toc-ai-use-disclosure" class="nav-link" data-scroll-target="#ai-use-disclosure"><span class="header-section-number">32.8.10</span> 8.10 AI-use disclosure</a></li>
+  </ul></li>
+  <li><a href="#presentation-structure" id="toc-presentation-structure" class="nav-link" data-scroll-target="#presentation-structure"><span class="header-section-number">32.9</span> 9. Presentation structure</a></li>
+  <li><a href="#evaluation-rubric" id="toc-evaluation-rubric" class="nav-link" data-scroll-target="#evaluation-rubric"><span class="header-section-number">32.10</span> 10. Evaluation rubric</a></li>
+  <li><a href="#interactive-model-selection-guide" id="toc-interactive-model-selection-guide" class="nav-link" data-scroll-target="#interactive-model-selection-guide"><span class="header-section-number">32.11</span> 11. Interactive model-selection guide</a></li>
+  <li><a href="#ai-assisted-project-workflow" id="toc-ai-assisted-project-workflow" class="nav-link" data-scroll-target="#ai-assisted-project-workflow"><span class="header-section-number">32.12</span> 12. AI-assisted project workflow</a>
+  <ul class="collapse">
+  <li><a href="#ai-project-prompt-template" id="toc-ai-project-prompt-template" class="nav-link" data-scroll-target="#ai-project-prompt-template"><span class="header-section-number">32.12.1</span> AI project prompt template</a></li>
+  <li><a href="#ai-use-disclosure-template" id="toc-ai-use-disclosure-template" class="nav-link" data-scroll-target="#ai-use-disclosure-template"><span class="header-section-number">32.12.2</span> AI-use disclosure template</a></li>
+  </ul></li>
+  <li><a href="#common-project-mistakes" id="toc-common-project-mistakes" class="nav-link" data-scroll-target="#common-project-mistakes"><span class="header-section-number">32.13</span> 13. Common project mistakes</a></li>
+  <li><a href="#final-submission-checklist" id="toc-final-submission-checklist" class="nav-link" data-scroll-target="#final-submission-checklist"><span class="header-section-number">32.14</span> 14. Final submission checklist</a></li>
+  <li><a href="#minimal-final-readme-template" id="toc-minimal-final-readme-template" class="nav-link" data-scroll-target="#minimal-final-readme-template"><span class="header-section-number">32.15</span> 15. Minimal final README template</a></li>
+  <li><a href="#repository-structure" id="toc-repository-structure" class="nav-link" data-scroll-target="#repository-structure"><span class="header-section-number">32.16</span> Repository structure</a></li>
+  <li><a href="#ai-use-disclosure-1" id="toc-ai-use-disclosure-1" class="nav-link" data-scroll-target="#ai-use-disclosure-1"><span class="header-section-number">32.17</span> AI-use disclosure</a></li>
+  <li><a href="#recommended-github-repository-structure-1" id="toc-recommended-github-repository-structure-1" class="nav-link" data-scroll-target="#recommended-github-repository-structure-1"><span class="header-section-number">32.18</span> 7. Recommended GitHub repository structure</a></li>
+  <li><a href="#report-structure-1" id="toc-report-structure-1" class="nav-link" data-scroll-target="#report-structure-1"><span class="header-section-number">32.19</span> 8. Report structure</a>
+  <ul class="collapse">
+  <li><a href="#abstract-1" id="toc-abstract-1" class="nav-link" data-scroll-target="#abstract-1"><span class="header-section-number">32.19.1</span> 8.1 Abstract</a></li>
+  <li><a href="#introduction-1" id="toc-introduction-1" class="nav-link" data-scroll-target="#introduction-1"><span class="header-section-number">32.19.2</span> 8.2 Introduction</a></li>
+  <li><a href="#data-1" id="toc-data-1" class="nav-link" data-scroll-target="#data-1"><span class="header-section-number">32.19.3</span> 8.3 Data</a></li>
+  <li><a href="#methods-1" id="toc-methods-1" class="nav-link" data-scroll-target="#methods-1"><span class="header-section-number">32.19.4</span> 8.4 Methods</a></li>
+  <li><a href="#experiments-1" id="toc-experiments-1" class="nav-link" data-scroll-target="#experiments-1"><span class="header-section-number">32.19.5</span> 8.5 Experiments</a></li>
+  <li><a href="#results-1" id="toc-results-1" class="nav-link" data-scroll-target="#results-1"><span class="header-section-number">32.19.6</span> 8.6 Results</a></li>
+  <li><a href="#error-analysis-1" id="toc-error-analysis-1" class="nav-link" data-scroll-target="#error-analysis-1"><span class="header-section-number">32.19.7</span> 8.7 Error analysis</a></li>
+  <li><a href="#limitations-and-ethics-1" id="toc-limitations-and-ethics-1" class="nav-link" data-scroll-target="#limitations-and-ethics-1"><span class="header-section-number">32.19.8</span> 8.8 Limitations and ethics</a></li>
+  <li><a href="#conclusion-1" id="toc-conclusion-1" class="nav-link" data-scroll-target="#conclusion-1"><span class="header-section-number">32.19.9</span> 8.9 Conclusion</a></li>
+  <li><a href="#ai-use-disclosure-2" id="toc-ai-use-disclosure-2" class="nav-link" data-scroll-target="#ai-use-disclosure-2"><span class="header-section-number">32.19.10</span> 8.10 AI-use disclosure</a></li>
+  </ul></li>
+  <li><a href="#presentation-structure-1" id="toc-presentation-structure-1" class="nav-link" data-scroll-target="#presentation-structure-1"><span class="header-section-number">32.20</span> 9. Presentation structure</a></li>
+  <li><a href="#evaluation-rubric-1" id="toc-evaluation-rubric-1" class="nav-link" data-scroll-target="#evaluation-rubric-1"><span class="header-section-number">32.21</span> 10. Evaluation rubric</a></li>
+  <li><a href="#interactive-model-selection-guide-1" id="toc-interactive-model-selection-guide-1" class="nav-link" data-scroll-target="#interactive-model-selection-guide-1"><span class="header-section-number">32.22</span> 11. Interactive model-selection guide</a></li>
+  <li><a href="#ai-assisted-project-workflow-1" id="toc-ai-assisted-project-workflow-1" class="nav-link" data-scroll-target="#ai-assisted-project-workflow-1"><span class="header-section-number">32.23</span> 12. AI-assisted project workflow</a>
+  <ul class="collapse">
+  <li><a href="#ai-project-prompt-template-1" id="toc-ai-project-prompt-template-1" class="nav-link" data-scroll-target="#ai-project-prompt-template-1"><span class="header-section-number">32.23.1</span> AI project prompt template</a></li>
+  <li><a href="#ai-use-disclosure-template-1" id="toc-ai-use-disclosure-template-1" class="nav-link" data-scroll-target="#ai-use-disclosure-template-1"><span class="header-section-number">32.23.2</span> AI-use disclosure template</a></li>
+  </ul></li>
+  <li><a href="#common-project-mistakes-1" id="toc-common-project-mistakes-1" class="nav-link" data-scroll-target="#common-project-mistakes-1"><span class="header-section-number">32.24</span> 13. Common project mistakes</a></li>
+  <li><a href="#final-submission-checklist-1" id="toc-final-submission-checklist-1" class="nav-link" data-scroll-target="#final-submission-checklist-1"><span class="header-section-number">32.25</span> 14. Final submission checklist</a></li>
+  <li><a href="#minimal-final-readme-template-1" id="toc-minimal-final-readme-template-1" class="nav-link" data-scroll-target="#minimal-final-readme-template-1"><span class="header-section-number">32.26</span> 15. Minimal final README template</a></li>
+  <li><a href="#repository-structure-1" id="toc-repository-structure-1" class="nav-link" data-scroll-target="#repository-structure-1"><span class="header-section-number">32.27</span> Repository structure</a></li>
+  <li><a href="#ai-use-disclosure-3" id="toc-ai-use-disclosure-3" class="nav-link" data-scroll-target="#ai-use-disclosure-3"><span class="header-section-number">32.28</span> AI-use disclosure</a></li>
+  </ul></li>
+  </ul>
+<div class="toc-actions"><ul><li><a href="https://github.com/wanghemath/MATH7243-Interactive-ML-Book/edit/main/project-guide.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/wanghemath/MATH7243-Interactive-ML-Book/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<div class="quarto-title-block"><div><h1 class="title"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Final Project Guide</span></h1><button type="button" class="btn code-tools-button" id="quarto-code-tools-source"><i class="bi"></i> Code</button></div></div>
+<p class="subtitle lead">MATH 7243 Machine Learning and Statistical Learning Theory I</p>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="sec-project-guide" class="level1" data-number="32">
+<h1 data-number="32"><span class="header-section-number">32</span> Final Project Guide</h1>
+<p>The final project is the place where the course becomes a complete machine-learning workflow. The goal is not only to train a model, but to show that you can formulate a real problem, choose defensible mathematical assumptions, build reproducible Python code, evaluate results honestly, and communicate what the model does and does not show.</p>
+<p>A successful project should become something you can place on a resume, GitHub page, portfolio, or presentation. It should demonstrate both <strong>applied mathematical thinking</strong> and <strong>modern machine-learning practice</strong>.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="Main expectation">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Main expectation
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Your project must include a clear question, a dataset, a baseline model, a stronger model, a principled evaluation method, and a written explanation of the mathematics and decisions behind the workflow.</p>
+</div>
+</div>
+<section id="what-counts-as-a-good-project" class="level2" data-number="32.1">
+<h2 data-number="32.1" class="anchored" data-anchor-id="what-counts-as-a-good-project"><span class="header-section-number">32.1</span> 1. What counts as a good project?</h2>
+<p>A good project starts with a question that is narrow enough to be answered but rich enough to require modeling. Instead of saying “I want to use CNNs,” begin with a scientific, business, mathematical, or social question.</p>
+<p>Examples:</p>
+<ul>
+<li>Can a CNN classify medical images, plant leaves, satellite images, or handwritten symbols?</li>
+<li>Can a model predict housing prices, insurance costs, energy usage, or financial risk?</li>
+<li>Can text data be classified into topics, sentiment, urgency, or spam/not-spam?</li>
+<li>Can embeddings reveal clusters in documents, images, songs, or scientific abstracts?</li>
+<li>Can sequence models forecast traffic, demand, stock-related signals, or physiological measurements?</li>
+</ul>
+<p>The model should be chosen because it fits the data structure:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Data type</th>
+<th>Natural baseline</th>
+<th>Stronger model candidates</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Tabular regression</td>
+<td>Linear/ridge regression</td>
+<td>Random forest, boosting, neural network</td>
+</tr>
+<tr class="even">
+<td>Binary classification</td>
+<td>Logistic regression, LDA/QDA</td>
+<td>SVM, random forest, neural network</td>
+</tr>
+<tr class="odd">
+<td>Multiclass classification</td>
+<td>Softmax regression</td>
+<td>CNN, transfer learning, transformer embeddings</td>
+</tr>
+<tr class="even">
+<td>Image data</td>
+<td>Logistic regression on features</td>
+<td>CNN, transfer learning</td>
+</tr>
+<tr class="odd">
+<td>Text data</td>
+<td>Naive Bayes, logistic regression</td>
+<td>TF-IDF + SVM, embeddings, transformers</td>
+</tr>
+<tr class="even">
+<td>Sequence/time-series data</td>
+<td>Linear model, AR-style features</td>
+<td>RNN, LSTM, GRU, temporal CNN</td>
+</tr>
+<tr class="odd">
+<td>Unlabeled data</td>
+<td>PCA visualization</td>
+<td><span class="math inline">\(K\)</span>-means, GMM, spectral clustering</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="required-components" class="level2" data-number="32.2">
+<h2 data-number="32.2" class="anchored" data-anchor-id="required-components"><span class="header-section-number">32.2</span> 2. Required components</h2>
+<p>Every project should include the following components.</p>
+<section id="problem-statement" class="level3" data-number="32.2.1">
+<h3 data-number="32.2.1" class="anchored" data-anchor-id="problem-statement"><span class="header-section-number">32.2.1</span> 2.1 Problem statement</h3>
+<p>State the problem in one paragraph.</p>
+<p>A strong problem statement has this structure:</p>
+<blockquote class="blockquote">
+<p>Given data <span class="math inline">\(X\)</span> and target/structure <span class="math inline">\(Y\)</span>, the goal is to learn a model <span class="math inline">\(h\)</span> that can predict, classify, cluster, or represent new observations in a way that is useful for a specific purpose.</p>
+</blockquote>
+<p>For supervised learning, define</p>
+<p><span class="math display">\[
+\mathcal{D}=\{(x_i,y_i)\}_{i=1}^n,
+\]</span></p>
+<p>where <span class="math inline">\(x_i\in \mathbb{R}^d\)</span> is an input and <span class="math inline">\(y_i\)</span> is a response or label. For unsupervised learning, define</p>
+<p><span class="math display">\[
+\mathcal{D}=\{x_i\}_{i=1}^n.
+\]</span></p>
+<p>Then explain the practical meaning of <span class="math inline">\(x_i\)</span>, <span class="math inline">\(y_i\)</span>, and the prediction task.</p>
+</section>
+<section id="dataset-description" class="level3" data-number="32.2.2">
+<h3 data-number="32.2.2" class="anchored" data-anchor-id="dataset-description"><span class="header-section-number">32.2.2</span> 2.2 Dataset description</h3>
+<p>Describe the dataset carefully:</p>
+<ul>
+<li>source of the data;</li>
+<li>number of observations;</li>
+<li>number and type of features;</li>
+<li>meaning of the target label or response;</li>
+<li>missing values and preprocessing decisions;</li>
+<li>possible bias or limitations;</li>
+<li>whether the data contain images, text, sequences, tabular variables, or graph structure.</li>
+</ul>
+<div class="callout callout-style-default callout-warning callout-titled" title="Data leakage warning">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Warning</span>Data leakage warning
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Preprocessing must be fit only on the training data and then applied to validation/test data. This includes scaling, imputation, PCA, feature selection, vocabulary construction, and data augmentation policies.</p>
+</div>
+</div>
+</section>
+<section id="baseline-model" class="level3" data-number="32.2.3">
+<h3 data-number="32.2.3" class="anchored" data-anchor-id="baseline-model"><span class="header-section-number">32.2.3</span> 2.3 Baseline model</h3>
+<p>Every project needs a baseline. A baseline is a simple model that gives a reference point. Without a baseline, it is impossible to know whether a complex model is actually useful.</p>
+<p>Examples of good baselines:</p>
+<ul>
+<li>mean prediction for regression;</li>
+<li>majority-class prediction for classification;</li>
+<li>linear regression or ridge regression;</li>
+<li>logistic regression or softmax regression;</li>
+<li>Naive Bayes for text;</li>
+<li><span class="math inline">\(K\)</span>-means for clustering;</li>
+<li>a small CNN before using a pretrained CNN.</li>
+</ul>
+<p>A baseline is not a weak part of the project. It is a mathematical control experiment.</p>
+</section>
+<section id="main-model" class="level3" data-number="32.2.4">
+<h3 data-number="32.2.4" class="anchored" data-anchor-id="main-model"><span class="header-section-number">32.2.4</span> 2.4 Main model</h3>
+<p>The main model should be chosen based on the data and question.</p>
+<p>Examples:</p>
+<ul>
+<li>CNN or transfer learning for images;</li>
+<li>RNN/LSTM/GRU for sequence data;</li>
+<li>transformer embeddings for text or image-text data;</li>
+<li>random forest or boosting for tabular data;</li>
+<li>SVM or kernel methods for medium-sized classification;</li>
+<li>PCA plus clustering for unsupervised exploration;</li>
+<li>GMM or spectral clustering for non-spherical cluster structure.</li>
+</ul>
+<p>The project must explain why this model is appropriate. For example, a CNN is appropriate for images because convolutional filters exploit local spatial structure and parameter sharing.</p>
+</section>
+<section id="loss-function-and-optimization" class="level3" data-number="32.2.5">
+<h3 data-number="32.2.5" class="anchored" data-anchor-id="loss-function-and-optimization"><span class="header-section-number">32.2.5</span> 2.5 Loss function and optimization</h3>
+<p>Identify the loss or objective used to train the model.</p>
+<p>For regression, common choices include</p>
+<p><span class="math display">\[
+J(\theta)=\frac{1}{n}\sum_{i=1}^n (h_\theta(x_i)-y_i)^2.
+\]</span></p>
+<p>For classification, common choices include binary or multiclass cross-entropy:</p>
+<p><span class="math display">\[
+J(\theta)=-\frac{1}{n}\sum_{i=1}^n\sum_{k=1}^K \mathbb{I}(y_i=k)\log p_\theta(y=k\mid x_i).
+\]</span></p>
+<p>For clustering, common objectives include the <span class="math inline">\(K\)</span>-means distortion</p>
+<p><span class="math display">\[
+\sum_{k=1}^K\sum_{x_i\in C_k}\lVert x_i-\mu_k\rVert^2
+\]</span></p>
+<p>or a likelihood objective for Gaussian mixture models.</p>
+</section>
+<section id="evaluation" class="level3" data-number="32.2.6">
+<h3 data-number="32.2.6" class="anchored" data-anchor-id="evaluation"><span class="header-section-number">32.2.6</span> 2.6 Evaluation</h3>
+<p>Choose metrics that match the task.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Task</th>
+<th>Useful metrics</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Regression</td>
+<td>MSE, RMSE, MAE, <span class="math inline">\(R^2\)</span>, residual plots</td>
+</tr>
+<tr class="even">
+<td>Balanced classification</td>
+<td>Accuracy, confusion matrix, precision, recall, F1</td>
+</tr>
+<tr class="odd">
+<td>Imbalanced classification</td>
+<td>Precision-recall curve, F1, balanced accuracy, ROC-AUC, PR-AUC</td>
+</tr>
+<tr class="even">
+<td>Multiclass classification</td>
+<td>Macro/micro/weighted F1, confusion matrix</td>
+</tr>
+<tr class="odd">
+<td>Clustering</td>
+<td>Silhouette score, adjusted Rand index if labels exist, stability</td>
+</tr>
+<tr class="even">
+<td>Image classification</td>
+<td>Accuracy, top-<span class="math inline">\(k\)</span> accuracy, confusion matrix, error examples</td>
+</tr>
+<tr class="odd">
+<td>Forecasting</td>
+<td>MAE, RMSE, rolling-window validation, residual autocorrelation</td>
+</tr>
+</tbody>
+</table>
+<p>Your evaluation must include a train/validation/test split or cross-validation. The test set should be used only at the end.</p>
+</section>
+<section id="communication" class="level3" data-number="32.2.7">
+<h3 data-number="32.2.7" class="anchored" data-anchor-id="communication"><span class="header-section-number">32.2.7</span> 2.7 Communication</h3>
+<p>The final submission should explain the work to someone who understands mathematics but may not know every machine-learning detail. Explain the model, the assumptions, the results, and the limitations.</p>
+<p>A strong project does not say only “the accuracy is 92%.” It explains what the number means, how it was measured, whether the comparison is fair, and where the model fails.</p>
+</section>
+</section>
+<section id="project-tracks" class="level2" data-number="32.3">
+<h2 data-number="32.3" class="anchored" data-anchor-id="project-tracks"><span class="header-section-number">32.3</span> 3. Project tracks</h2>
+<p>Students may choose one of several tracks. The track helps determine the expected methods and evaluation.</p>
+<section id="track-a.-tabular-prediction" class="level3" data-number="32.3.1">
+<h3 data-number="32.3.1" class="anchored" data-anchor-id="track-a.-tabular-prediction"><span class="header-section-number">32.3.1</span> Track A. Tabular prediction</h3>
+<p>Typical methods:</p>
+<ul>
+<li>linear regression or logistic regression baseline;</li>
+<li>ridge/LASSO regularization;</li>
+<li>random forest or boosting;</li>
+<li>careful feature engineering and diagnostics.</li>
+</ul>
+<p>Expected mathematical discussion:</p>
+<ul>
+<li>design matrix;</li>
+<li>loss function;</li>
+<li>regularization;</li>
+<li>train/test error;</li>
+<li>feature importance or coefficient interpretation.</li>
+</ul>
+</section>
+<section id="track-b.-image-classification-and-cnns" class="level3" data-number="32.3.2">
+<h3 data-number="32.3.2" class="anchored" data-anchor-id="track-b.-image-classification-and-cnns"><span class="header-section-number">32.3.2</span> Track B. Image classification and CNNs</h3>
+<p>Typical methods:</p>
+<ul>
+<li>logistic/softmax baseline on flattened pixels or simple features;</li>
+<li>small CNN;</li>
+<li>transfer learning with a pretrained CNN;</li>
+<li>data augmentation.</li>
+</ul>
+<p>Expected mathematical discussion:</p>
+<ul>
+<li>image tensor shape;</li>
+<li>convolution/filter operation;</li>
+<li>pooling;</li>
+<li>cross-entropy;</li>
+<li>overfitting and validation curves.</li>
+</ul>
+</section>
+<section id="track-c.-text-classification-and-embeddings" class="level3" data-number="32.3.3">
+<h3 data-number="32.3.3" class="anchored" data-anchor-id="track-c.-text-classification-and-embeddings"><span class="header-section-number">32.3.3</span> Track C. Text classification and embeddings</h3>
+<p>Typical methods:</p>
+<ul>
+<li>bag-of-words or TF-IDF;</li>
+<li>Naive Bayes or logistic regression;</li>
+<li>SVM;</li>
+<li>transformer embeddings plus classifier.</li>
+</ul>
+<p>Expected mathematical discussion:</p>
+<ul>
+<li>vectorization;</li>
+<li>conditional probability or linear classification;</li>
+<li>vocabulary leakage;</li>
+<li>embedding geometry;</li>
+<li>class imbalance if present.</li>
+</ul>
+</section>
+<section id="track-d.-sequence-modeling" class="level3" data-number="32.3.4">
+<h3 data-number="32.3.4" class="anchored" data-anchor-id="track-d.-sequence-modeling"><span class="header-section-number">32.3.4</span> Track D. Sequence modeling</h3>
+<p>Typical methods:</p>
+<ul>
+<li>windowed linear baseline;</li>
+<li>RNN, LSTM, or GRU;</li>
+<li>train/validation split respecting time order;</li>
+<li>rolling-window evaluation.</li>
+</ul>
+<p>Expected mathematical discussion:</p>
+<ul>
+<li>sequence notation <span class="math inline">\((x_1,\dots,x_T)\)</span>;</li>
+<li>hidden states;</li>
+<li>backpropagation through time;</li>
+<li>vanishing/exploding gradients;</li>
+<li>forecast metrics.</li>
+</ul>
+</section>
+<section id="track-e.-unsupervised-learning" class="level3" data-number="32.3.5">
+<h3 data-number="32.3.5" class="anchored" data-anchor-id="track-e.-unsupervised-learning"><span class="header-section-number">32.3.5</span> Track E. Unsupervised learning</h3>
+<p>Typical methods:</p>
+<ul>
+<li>PCA visualization;</li>
+<li><span class="math inline">\(K\)</span>-means;</li>
+<li>GMM and EM;</li>
+<li>spectral clustering;</li>
+<li>cluster interpretation.</li>
+</ul>
+<p>Expected mathematical discussion:</p>
+<ul>
+<li>similarity/distance;</li>
+<li>objective function;</li>
+<li>latent variables if using GMM;</li>
+<li>graph Laplacian if using spectral clustering;</li>
+<li>cluster validation.</li>
+</ul>
+</section>
+</section>
+<section id="interactive-project-readiness-scorecard" class="level2" data-number="32.4">
+<h2 data-number="32.4" class="anchored" data-anchor-id="interactive-project-readiness-scorecard"><span class="header-section-number">32.4</span> 4. Interactive project readiness scorecard</h2>
+<p>Use this scorecard to estimate whether a project idea is ready. A strong proposal should score well in all five categories.</p>
+<div id="project-readiness-module" class="ml-interactive">
+<div class="ml-interactive-header">
+<pre><code>&lt;h3&gt;Project readiness scorecard&lt;/h3&gt;
+&lt;p&gt;Move the sliders to check whether a project idea is narrow, data-supported, mathematically clear, evaluable, and feasible.&lt;/p&gt;</code></pre>
+</div>
+<div class="ml-controls">
+<pre><code>&lt;label&gt;Problem clarity &lt;input id="readiness-problem" type="range" min="1" max="5" value="3" step="1"&gt;&lt;/label&gt;
+&lt;label&gt;Data availability &lt;input id="readiness-data" type="range" min="1" max="5" value="3" step="1"&gt;&lt;/label&gt;
+&lt;label&gt;Baseline model &lt;input id="readiness-baseline" type="range" min="1" max="5" value="3" step="1"&gt;&lt;/label&gt;
+&lt;label&gt;Evaluation plan &lt;input id="readiness-eval" type="range" min="1" max="5" value="3" step="1"&gt;&lt;/label&gt;
+&lt;label&gt;Feasibility &lt;input id="readiness-feasible" type="range" min="1" max="5" value="3" step="1"&gt;&lt;/label&gt;</code></pre>
+</div>
+<div id="readiness-plot" style="width:100%;height:360px;">
+
+</div>
+<p id="readiness-message" class="ml-caption">
+</p>
+</div>
+<script>
+(function(){
+  function ready(fn){
+    if(document.readyState !== 'loading') fn();
+    else document.addEventListener('DOMContentLoaded', fn);
+  }
+  ready(function(){
+    function waitForPlotly(){
+      if(typeof Plotly === 'undefined'){
+        setTimeout(waitForPlotly, 100);
+        return;
+      }
+      const ids = [
+        'readiness-problem',
+        'readiness-data',
+        'readiness-baseline',
+        'readiness-eval',
+        'readiness-feasible'
+      ];
+      const labels = ['Problem', 'Data', 'Baseline', 'Evaluation', 'Feasibility'];
+      const sliders = ids.map(id => document.getElementById(id));
+      const message = document.getElementById('readiness-message');
+      const plot = document.getElementById('readiness-plot');
+      if(!plot || sliders.some(s => !s)) return;
+      function update(){
+        const values = sliders.map(s => Number(s.value));
+        const total = values.reduce((a,b) => a+b, 0);
+        const trace = {
+          type: 'bar',
+          x: labels,
+          y: values,
+          text: values.map(v => v + '/5'),
+          textposition: 'auto'
+        };
+        const layout = {
+          margin: {l: 45, r: 20, t: 30, b: 45},
+          yaxis: {range: [0, 5.5], title: 'Score'},
+          title: 'Readiness total: ' + total + ' / 25'
+        };
+        Plotly.react(plot, [trace], layout, {displayModeBar: false, responsive: true});
+        let msg = '';
+        if(total >= 21) msg = 'Strong project idea. Prepare the proposal and baseline experiment.';
+        else if(total >= 16) msg = 'Promising project idea. Improve the lowest-scoring category before starting.';
+        else msg = 'Needs revision. Narrow the question, secure data, and define a baseline plus evaluation metric.';
+        message.textContent = msg;
+      }
+      sliders.forEach(s => s.addEventListener('input', update));
+      update();
+    }
+    waitForPlotly();
+  });
+})();
+</script>
+</section>
+<section id="project-timeline" class="level2" data-number="32.5">
+<h2 data-number="32.5" class="anchored" data-anchor-id="project-timeline"><span class="header-section-number">32.5</span> 5. Project timeline</h2>
+<p>The project should start early. Do not wait until the last two weeks.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 40%">
+<col style="width: 30%">
+<col style="width: 30%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: right;">Course stage</th>
+<th>Milestone</th>
+<th>Deliverable</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">Week 3</td>
+<td>Topic exploration</td>
+<td>2–3 candidate project ideas and possible datasets</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">Week 5</td>
+<td>Proposal</td>
+<td>Problem, dataset, baseline, metric, expected main model</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">Week 7</td>
+<td>Baseline model</td>
+<td>Reproducible notebook with baseline result</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">Week 9</td>
+<td>Main model prototype</td>
+<td>First version of CNN/RNN/SVM/tree/clustering/etc.</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">Week 11</td>
+<td>Model comparison</td>
+<td>Baseline vs main model, validation results, error analysis</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">Week 13</td>
+<td>Draft report</td>
+<td>Figures, tables, limitations, and AI-use disclosure</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">Week 14</td>
+<td>Final submission</td>
+<td>GitHub repo, report, notebook, and presentation</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="proposal-template" class="level2" data-number="32.6">
+<h2 data-number="32.6" class="anchored" data-anchor-id="proposal-template"><span class="header-section-number">32.6</span> 6. Proposal template</h2>
+<p>Use the following structure for the proposal.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu"># Project Proposal</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="fu">## Title</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>A short descriptive title.</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="fu">## Team members</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>Names and roles.</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="fu">## Problem statement</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>What is the question? Why is it useful?</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="fu">## Dataset</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>Source, size, features, labels, access method, limitations.</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="fu">## Task type</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>Regression / binary classification / multiclass classification / clustering / sequence prediction / other.</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a><span class="fu">## Baseline model</span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>What simple model will be used first? Why?</span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a><span class="fu">## Main model</span></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>What stronger model will be used? Why is it appropriate?</span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a><span class="fu">## Evaluation plan</span></span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a>Train/validation/test split or cross-validation. Metrics. Possible failure modes.</span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a><span class="fu">## Mathematical ideas</span></span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a>Loss function, model class, assumptions, optimization method, and generalization issue.</span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a><span class="fu">## Computing plan</span></span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a>Local machine, Google Colab, GPU needs, package dependencies.</span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a><span class="fu">## AI-use plan</span></span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a>How AI tools may be used and how outputs will be checked.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="recommended-github-repository-structure" class="level2" data-number="32.7">
+<h2 data-number="32.7" class="anchored" data-anchor-id="recommended-github-repository-structure"><span class="header-section-number">32.7</span> 7. Recommended GitHub repository structure</h2>
+<p>Use a clean structure so the project can be read and reproduced.</p>
+<pre class="text"><code>final-project/
+  README.md
+  data/
+    README.md              # explain where data come from
+  notebooks/
+    01_data_exploration.ipynb
+    02_baseline_model.ipynb
+    03_main_model.ipynb
+    04_error_analysis.ipynb
+  src/
+    data.py
+    models.py
+    train.py
+    evaluate.py
+    utils.py
+  figures/
+  reports/
+    final_report.pdf
+    slides.pdf
+  requirements.txt
+  environment.yml</code></pre>
+<p>Large datasets should usually not be committed directly to GitHub. Instead, include a data README explaining how to obtain the data.</p>
+</section>
+<section id="report-structure" class="level2" data-number="32.8">
+<h2 data-number="32.8" class="anchored" data-anchor-id="report-structure"><span class="header-section-number">32.8</span> 8. Report structure</h2>
+<p>The final report should be written as a short technical paper.</p>
+<section id="abstract" class="level3" data-number="32.8.1">
+<h3 data-number="32.8.1" class="anchored" data-anchor-id="abstract"><span class="header-section-number">32.8.1</span> 8.1 Abstract</h3>
+<p>One paragraph summarizing the problem, method, result, and conclusion.</p>
+</section>
+<section id="introduction" class="level3" data-number="32.8.2">
+<h3 data-number="32.8.2" class="anchored" data-anchor-id="introduction"><span class="header-section-number">32.8.2</span> 8.2 Introduction</h3>
+<p>Explain the motivation and the modeling question.</p>
+</section>
+<section id="data" class="level3" data-number="32.8.3">
+<h3 data-number="32.8.3" class="anchored" data-anchor-id="data"><span class="header-section-number">32.8.3</span> 8.3 Data</h3>
+<p>Describe the dataset, preprocessing, train/validation/test split, and limitations.</p>
+</section>
+<section id="methods" class="level3" data-number="32.8.4">
+<h3 data-number="32.8.4" class="anchored" data-anchor-id="methods"><span class="header-section-number">32.8.4</span> 8.4 Methods</h3>
+<p>Explain the baseline and main model. Include the mathematical formulation.</p>
+<p>For example, for classification you might write:</p>
+<p><span class="math display">\[
+\hat{y}(x)=\arg\max_{k} p_\theta(y=k\mid x),
+\]</span></p>
+<p>and train by minimizing cross-entropy.</p>
+<p>For regularized models, include the penalty:</p>
+<p><span class="math display">\[
+J_\lambda(\theta)=J(\theta)+\lambda\Omega(\theta).
+\]</span></p>
+</section>
+<section id="experiments" class="level3" data-number="32.8.5">
+<h3 data-number="32.8.5" class="anchored" data-anchor-id="experiments"><span class="header-section-number">32.8.5</span> 8.5 Experiments</h3>
+<p>Explain the experimental design and evaluation metrics.</p>
+</section>
+<section id="results" class="level3" data-number="32.8.6">
+<h3 data-number="32.8.6" class="anchored" data-anchor-id="results"><span class="header-section-number">32.8.6</span> 8.6 Results</h3>
+<p>Include tables and figures. Compare the baseline and main model.</p>
+</section>
+<section id="error-analysis" class="level3" data-number="32.8.7">
+<h3 data-number="32.8.7" class="anchored" data-anchor-id="error-analysis"><span class="header-section-number">32.8.7</span> 8.7 Error analysis</h3>
+<p>Show where the model fails. For image projects, include misclassified examples. For text projects, include representative false positives and false negatives. For regression projects, include residual plots.</p>
+</section>
+<section id="limitations-and-ethics" class="level3" data-number="32.8.8">
+<h3 data-number="32.8.8" class="anchored" data-anchor-id="limitations-and-ethics"><span class="header-section-number">32.8.8</span> 8.8 Limitations and ethics</h3>
+<p>Discuss dataset bias, measurement limitations, privacy issues, possible misuse, and uncertainty.</p>
+</section>
+<section id="conclusion" class="level3" data-number="32.8.9">
+<h3 data-number="32.8.9" class="anchored" data-anchor-id="conclusion"><span class="header-section-number">32.8.9</span> 8.9 Conclusion</h3>
+<p>State what was learned and what could be improved.</p>
+</section>
+<section id="ai-use-disclosure" class="level3" data-number="32.8.10">
+<h3 data-number="32.8.10" class="anchored" data-anchor-id="ai-use-disclosure"><span class="header-section-number">32.8.10</span> 8.10 AI-use disclosure</h3>
+<p>Include a short disclosure of how AI tools were used.</p>
+</section>
+</section>
+<section id="presentation-structure" class="level2" data-number="32.9">
+<h2 data-number="32.9" class="anchored" data-anchor-id="presentation-structure"><span class="header-section-number">32.9</span> 9. Presentation structure</h2>
+<p>A 7–10 minute presentation can follow this slide structure.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: right;">Slide</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td>Title, team, project question</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2</td>
+<td>Dataset and task</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">3</td>
+<td>Baseline model</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">4</td>
+<td>Main model and mathematical idea</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">5</td>
+<td>Evaluation design</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">6</td>
+<td>Results table</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">7</td>
+<td>Error analysis</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">8</td>
+<td>Limitations and next steps</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">9</td>
+<td>GitHub/demo link</td>
+</tr>
+</tbody>
+</table>
+<p>The best presentations are not just model-performance reports. They explain the modeling choices clearly.</p>
+</section>
+<section id="evaluation-rubric" class="level2" data-number="32.10">
+<h2 data-number="32.10" class="anchored" data-anchor-id="evaluation-rubric"><span class="header-section-number">32.10</span> 10. Evaluation rubric</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Category</th>
+<th>Excellent</th>
+<th>Needs improvement</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Problem formulation</td>
+<td>Clear, narrow, and meaningful</td>
+<td>Too broad or unclear</td>
+</tr>
+<tr class="even">
+<td>Data understanding</td>
+<td>Dataset is carefully described and limitations are addressed</td>
+<td>Dataset is used as a black box</td>
+</tr>
+<tr class="odd">
+<td>Baseline</td>
+<td>Simple baseline is implemented and interpreted</td>
+<td>No meaningful baseline</td>
+</tr>
+<tr class="even">
+<td>Main model</td>
+<td>Model choice is justified mathematically and practically</td>
+<td>Model is chosen only because it is popular</td>
+</tr>
+<tr class="odd">
+<td>Evaluation</td>
+<td>Metrics match the task; validation is fair; leakage is avoided</td>
+<td>Metrics are inappropriate or test set is reused</td>
+</tr>
+<tr class="even">
+<td>Mathematical explanation</td>
+<td>Loss, assumptions, optimization, and generalization are discussed</td>
+<td>Mostly code without theory</td>
+</tr>
+<tr class="odd">
+<td>Implementation</td>
+<td>Reproducible, organized, and readable</td>
+<td>Hard to run or missing dependencies</td>
+</tr>
+<tr class="even">
+<td>Error analysis</td>
+<td>Failure cases are examined</td>
+<td>Only final score is reported</td>
+</tr>
+<tr class="odd">
+<td>Communication</td>
+<td>Clear report and presentation</td>
+<td>Results are difficult to understand</td>
+</tr>
+<tr class="even">
+<td>AI-use disclosure</td>
+<td>Transparent and verified</td>
+<td>AI use is hidden or unchecked</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="interactive-model-selection-guide" class="level2" data-number="32.11">
+<h2 data-number="32.11" class="anchored" data-anchor-id="interactive-model-selection-guide"><span class="header-section-number">32.11</span> 11. Interactive model-selection guide</h2>
+<p>The following tool gives a rough starting point. It is not a substitute for reasoning, but it helps connect data type, baseline, and stronger model.</p>
+<div id="project-model-guide" class="ml-interactive">
+<div class="ml-interactive-header">
+<pre><code>&lt;h3&gt;Model-selection guide&lt;/h3&gt;
+&lt;p&gt;Select a project type to see recommended baselines, stronger models, and evaluation methods.&lt;/p&gt;</code></pre>
+</div>
+<div class="ml-controls">
+<pre><code>&lt;label&gt;Project type
+  &lt;select id="project-type-select"&gt;
+    &lt;option value="tabular-regression"&gt;Tabular regression&lt;/option&gt;
+    &lt;option value="binary-classification"&gt;Binary classification&lt;/option&gt;
+    &lt;option value="image-classification"&gt;Image classification&lt;/option&gt;
+    &lt;option value="text-classification"&gt;Text classification&lt;/option&gt;
+    &lt;option value="sequence"&gt;Sequence/time-series modeling&lt;/option&gt;
+    &lt;option value="unsupervised"&gt;Unsupervised learning&lt;/option&gt;
+  &lt;/select&gt;
+&lt;/label&gt;</code></pre>
+</div>
+<div id="project-model-output" class="ml-output">
+
+</div>
+</div>
+<script>
+(function(){
+  function ready(fn){
+    if(document.readyState !== 'loading') fn();
+    else document.addEventListener('DOMContentLoaded', fn);
+  }
+  ready(function(){
+    const select = document.getElementById('project-type-select');
+    const output = document.getElementById('project-model-output');
+    if(!select || !output) return;
+    const info = {
+      'tabular-regression': {
+        baseline: 'Mean predictor, linear regression, ridge regression',
+        main: 'Random forest, boosting, neural network, regularized feature model',
+        metrics: 'RMSE, MAE, R^2, residual plots',
+        warning: 'Watch for leakage in scaling, imputation, feature selection, and target-derived features.'
+      },
+      'binary-classification': {
+        baseline: 'Majority class, logistic regression, LDA/QDA',
+        main: 'SVM, random forest, boosting, neural network',
+        metrics: 'Confusion matrix, precision, recall, F1, ROC-AUC, PR-AUC',
+        warning: 'Accuracy can be misleading when classes are imbalanced.'
+      },
+      'image-classification': {
+        baseline: 'Softmax regression on flattened pixels or simple CNN',
+        main: 'CNN, pretrained CNN, transfer learning',
+        metrics: 'Accuracy, macro F1, confusion matrix, misclassified-image analysis',
+        warning: 'Split by subject/source when images from the same individual or object may appear multiple times.'
+      },
+      'text-classification': {
+        baseline: 'Bag-of-words or TF-IDF with Naive Bayes/logistic regression',
+        main: 'SVM, transformer embeddings plus classifier',
+        metrics: 'Accuracy, macro F1, precision/recall by class',
+        warning: 'Build vocabulary only on training data to avoid leakage.'
+      },
+      'sequence': {
+        baseline: 'Lag features plus linear/logistic model',
+        main: 'RNN, LSTM, GRU, temporal CNN',
+        metrics: 'MAE/RMSE for forecasting, F1 for sequence classification, rolling-window validation',
+        warning: 'Do not randomly shuffle time-dependent data before splitting.'
+      },
+      'unsupervised': {
+        baseline: 'PCA visualization, K-means',
+        main: 'GMM, hierarchical clustering, DBSCAN, spectral clustering',
+        metrics: 'Silhouette score, stability, external labels if available, interpretability',
+        warning: 'Clusters are not automatically meaningful; validate and interpret them carefully.'
+      }
+    };
+    function update(){
+      const x = info[select.value];
+      output.innerHTML = `
+        
+<table class="caption-top" data-quarto-postprocess="true">
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">Baseline</td>
+<td>${x.baseline}</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">Main model</td>
+<td>${x.main}</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">Evaluation</td>
+<td>${x.metrics}</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">Warning</td>
+<td>${x.warning}</td>
+</tr>
+</tbody>
+</table>
+`;
+    }
+    select.addEventListener('change', update);
+    update();
+  });
+})();
+</script>
+</section>
+<section id="ai-assisted-project-workflow" class="level2" data-number="32.12">
+<h2 data-number="32.12" class="anchored" data-anchor-id="ai-assisted-project-workflow"><span class="header-section-number">32.12</span> 12. AI-assisted project workflow</h2>
+<p>AI tools may be used as study and coding assistants, but they cannot replace mathematical reasoning, direct testing, or your own explanation.</p>
+<p>Appropriate uses:</p>
+<ul>
+<li>brainstorming possible baselines;</li>
+<li>explaining an error message;</li>
+<li>generating a first version of plotting code;</li>
+<li>checking whether an evaluation design has leakage;</li>
+<li>improving writing clarity;</li>
+<li>suggesting edge cases to test.</li>
+</ul>
+<p>Inappropriate uses:</p>
+<ul>
+<li>submitting generated code without understanding it;</li>
+<li>using AI-generated results without running them;</li>
+<li>accepting mathematical claims without verification;</li>
+<li>hiding AI use;</li>
+<li>using AI to fabricate data, citations, or results.</li>
+</ul>
+<section id="ai-project-prompt-template" class="level3" data-number="32.12.1">
+<h3 data-number="32.12.1" class="anchored" data-anchor-id="ai-project-prompt-template"><span class="header-section-number">32.12.1</span> AI project prompt template</h3>
+<pre class="text"><code>I am working on a machine-learning project for a graduate applied mathematics course.
+
+Problem:
+[Describe the problem.]
+
+Dataset:
+[Describe the dataset size, features, labels, and data type.]
+
+Baseline model:
+[Describe the baseline.]
+
+Main model:
+[Describe the stronger model.]
+
+Evaluation:
+[Describe train/validation/test split and metrics.]
+
+Please help me identify possible data leakage, inappropriate metrics, missing mathematical explanations, and experiments I should add. Do not write the final report for me. Focus on critique and verification.</code></pre>
+</section>
+<section id="ai-use-disclosure-template" class="level3" data-number="32.12.2">
+<h3 data-number="32.12.2" class="anchored" data-anchor-id="ai-use-disclosure-template"><span class="header-section-number">32.12.2</span> AI-use disclosure template</h3>
+<pre class="text"><code>AI tools were used for the following purposes: [debugging / explanation / code review / writing clarity / brainstorming].
+All code was executed and checked by the student. All mathematical claims and modeling decisions were verified through course notes, direct computation, or instructor-approved references. AI-generated text was revised by the student.</code></pre>
+</section>
+</section>
+<section id="common-project-mistakes" class="level2" data-number="32.13">
+<h2 data-number="32.13" class="anchored" data-anchor-id="common-project-mistakes"><span class="header-section-number">32.13</span> 13. Common project mistakes</h2>
+<div class="callout callout-style-default callout-important callout-titled" title="Avoid these mistakes">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Important</span>Avoid these mistakes
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li>Starting with a complex model before building a baseline.</li>
+<li>Using the test set repeatedly during model selection.</li>
+<li>Scaling, PCA, or feature selection before splitting the data.</li>
+<li>Reporting accuracy only for an imbalanced problem.</li>
+<li>Training a CNN without checking class imbalance or data leakage.</li>
+<li>Showing results without error analysis.</li>
+<li>Making causal claims from purely predictive models.</li>
+<li>Submitting a notebook that cannot be rerun.</li>
+<li>Using AI-generated code without understanding the math.</li>
+<li>Forgetting to explain why the model fits the data structure.</li>
+</ol>
+</div>
+</div>
+</section>
+<section id="final-submission-checklist" class="level2" data-number="32.14">
+<h2 data-number="32.14" class="anchored" data-anchor-id="final-submission-checklist"><span class="header-section-number">32.14</span> 14. Final submission checklist</h2>
+<p>Before submitting, check that your project includes:</p>
+<ul class="task-list">
+<li><label><input type="checkbox">clear project title and question;</label></li>
+<li><label><input type="checkbox">dataset source and description;</label></li>
+<li><label><input type="checkbox">reproducible train/validation/test split or cross-validation;</label></li>
+<li><label><input type="checkbox">baseline model;</label></li>
+<li><label><input type="checkbox">main model;</label></li>
+<li><label><input type="checkbox">mathematical formulation of loss/objective;</label></li>
+<li><label><input type="checkbox">appropriate evaluation metrics;</label></li>
+<li><label><input type="checkbox">comparison table;</label></li>
+<li><label><input type="checkbox">figures and error analysis;</label></li>
+<li><label><input type="checkbox">limitations and ethical considerations;</label></li>
+<li><label><input type="checkbox">AI-use disclosure;</label></li>
+<li><label><input type="checkbox">GitHub README;</label></li>
+<li><label><input type="checkbox">runnable notebook or scripts;</label></li>
+<li><label><input type="checkbox">requirements file or environment file.</label></li>
+</ul>
+</section>
+<section id="minimal-final-readme-template" class="level2" data-number="32.15">
+<h2 data-number="32.15" class="anchored" data-anchor-id="minimal-final-readme-template"><span class="header-section-number">32.15</span> 15. Minimal final README template</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="fu"># Project Title</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>One paragraph describing the problem, data, methods, and main result.</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="fu">## Data</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>Explain where the data come from and how to obtain them.</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="fu">## Methods</span></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>Baseline model and main model.</span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a><span class="fu">## Results</span></span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a>Main metrics and comparison table.</span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a><span class="fu">## How to run</span></span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a><span class="in">```bash</span></span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="at">-r</span> requirements.txt</span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a><span class="ex">jupyter</span> lab</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="repository-structure" class="level2" data-number="32.16">
+<h2 data-number="32.16" class="anchored" data-anchor-id="repository-structure"><span class="header-section-number">32.16</span> Repository structure</h2>
+<p>Explain notebooks, source files, figures, and reports.</p>
+</section>
+<section id="ai-use-disclosure-1" class="level2" data-number="32.17">
+<h2 data-number="32.17" class="anchored" data-anchor-id="ai-use-disclosure-1"><span class="header-section-number">32.17</span> AI-use disclosure</h2>
+<p>Describe how AI tools were used and how outputs were verified.</p>
+<pre><code>
+## 16. What the final project should show
+
+By the end, the project should show that you can connect the central ideas of the course:
+
+$$
+\text{data} \rightarrow \text{features} \rightarrow \text{model} \rightarrow \text{loss} \rightarrow \text{optimization} \rightarrow \text{evaluation} \rightarrow \text{communication}.
+$$
+
+The strongest projects are not necessarily the ones with the largest model.  They are the ones with the clearest question, cleanest workflow, most honest evaluation, and best explanation of the mathematical choices.
+
+
+
+
+:::{#quarto-navigation-envelope .hidden}
+[MATH 7243 Machine Learning and Statistical Learning Theory I]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyLXRpdGxl"}
+[MATH 7243 Machine Learning and Statistical Learning Theory I]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1uYXZiYXItdGl0bGU="}
+[&lt;span class='chapter-number'&gt;32&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;References&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1uZXh0"}
+[&lt;span class='chapter-number'&gt;30&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;Interactive HTML Examples&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1wcmV2"}
+[&lt;span class='chapter-number'&gt;1&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;MATH 7243 Machine Learning and Statistical Learning Theory I&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9pbmRleC5odG1sPHNwYW4tY2xhc3M9J2NoYXB0ZXItbnVtYmVyJz4xPC9zcGFuPi0tPHNwYW4tY2xhc3M9J2NoYXB0ZXItdGl0bGUnPk1BVEgtNzI0My1NYWNoaW5lLUxlYXJuaW5nLWFuZC1TdGF0aXN0aWNhbC1MZWFybmluZy1UaGVvcnktSTwvc3Bhbj4="}
+[Introduction]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9pbnRyb2R1Y3Rpb24uaHRtbEludHJvZHVjdGlvbg=="}
+[Part I. Foundations and the Machine Learning Workflow]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOnF1YXJ0by1zaWRlYmFyLXNlY3Rpb24tMQ=="}
+[&lt;span class='chapter-number'&gt;2&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;What Is Machine Learning?&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9jaGFwdGVycy9jaGFwdGVyLTAxLXdoYXQtaXMtbWFjaGluZS1sZWFybmluZy5odG1sPHNwYW4tY2xhc3M9J2NoYXB0ZXItbnVtYmVyJz4yPC9zcGFuPi0tPHNwYW4tY2xhc3M9J2NoYXB0ZXItdGl0bGUnPldoYXQtSXMtTWFjaGluZS1MZWFybmluZz88L3NwYW4+"}
+[&lt;span class='chapter-number'&gt;3&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;Data, Features, Labels, and Prediction Problems&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9jaGFwdGVycy9jaGFwdGVyLTAyLWRhdGEtZmVhdHVyZXMtbGFiZWxzLXByZWRpY3Rpb24tcHJvYmxlbXMuaHRtbDxzcGFuLWNsYXNzPSdjaGFwdGVyLW51bWJlcic+Mzwvc3Bhbj4tLTxzcGFuLWNsYXNzPSdjaGFwdGVyLXRpdGxlJz5EYXRhLC1GZWF0dXJlcywtTGFiZWxzLC1hbmQtUHJlZGljdGlvbi1Qcm9ibGVtczwvc3Bhbj4="}
+[&lt;span class='chapter-number'&gt;4&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;Mathematical Toolkit for Machine Learning&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9jaGFwdGVycy9jaGFwdGVyLTAzLW1hdGhlbWF0aWNhbC10b29sa2l0LWZvci1tbC5odG1sPHNwYW4tY2xhc3M9J2NoYXB0ZXItbnVtYmVyJz40PC9zcGFuPi0tPHNwYW4tY2xhc3M9J2NoYXB0ZXItdGl0bGUnPk1hdGhlbWF0aWNhbC1Ub29sa2l0LWZvci1NYWNoaW5lLUxlYXJuaW5nPC9zcGFuPg=="}
+[Part II. Linear Methods for Regression and Classification]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOnF1YXJ0by1zaWRlYmFyLXNlY3Rpb24tMg=="}
+[&lt;span class='chapter-number'&gt;5&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;Linear Regression: The First Supervised Model&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9jaGFwdGVycy9jaGFwdGVyLTA0LWxpbmVhci1yZWdyZXNzaW9uLWZpcnN0LXN1cGVydmlzZWQtbW9kZWwuaHRtbDxzcGFuLWNsYXNzPSdjaGFwdGVyLW51bWJlcic+NTwvc3Bhbj4tLTxzcGFuLWNsYXNzPSdjaGFwdGVyLXRpdGxlJz5MaW5lYXItUmVncmVzc2lvbjotVGhlLUZpcnN0LVN1cGVydmlzZWQtTW9kZWw8L3NwYW4+"}
+[&lt;span class='chapter-number'&gt;6&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;Least Squares, Matrix Calculus, and Geometry&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9jaGFwdGVycy9jaGFwdGVyLTA1LWxlYXN0LXNxdWFyZXMtbWF0cml4LWNhbGN1bHVzLWdlb21ldHJ5Lmh0bWw8c3Bhbi1jbGFzcz0nY2hhcHRlci1udW1iZXInPjY8L3NwYW4+LS08c3Bhbi1jbGFzcz0nY2hhcHRlci10aXRsZSc+TGVhc3QtU3F1YXJlcywtTWF0cml4LUNhbGN1bHVzLC1hbmQtR2VvbWV0cnk8L3NwYW4+"}
+[&lt;span class='chapter-number'&gt;7&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;Linear Regression Assumptions and Diagnostics&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9jaGFwdGVycy9jaGFwdGVyLTA2LWxpbmVhci1yZWdyZXNzaW9uLWFzc3VtcHRpb25zLWRpYWdub3N0aWNzLmh0bWw8c3Bhbi1jbGFzcz0nY2hhcHRlci1udW1iZXInPjc8L3NwYW4+LS08c3Bhbi1jbGFzcz0nY2hhcHRlci10aXRsZSc+TGluZWFyLVJlZ3Jlc3Npb24tQXNzdW1wdGlvbnMtYW5kLURpYWdub3N0aWNzPC9zcGFuPg=="}
+[&lt;span class='chapter-number'&gt;8&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;Regularized Linear Regression&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9jaGFwdGVycy9jaGFwdGVyLTA3LXJlZ3VsYXJpemVkLWxpbmVhci1yZWdyZXNzaW9uLmh0bWw8c3Bhbi1jbGFzcz0nY2hhcHRlci1udW1iZXInPjg8L3NwYW4+LS08c3Bhbi1jbGFzcz0nY2hhcHRlci10aXRsZSc+UmVndWxhcml6ZWQtTGluZWFyLVJlZ3Jlc3Npb248L3NwYW4+"}
+[&lt;span class='chapter-number'&gt;9&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;Logistic Regression: Linear Classification&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9jaGFwdGVycy9jaGFwdGVyLTA4LWxvZ2lzdGljLXJlZ3Jlc3Npb24tbGluZWFyLWNsYXNzaWZpY2F0aW9uLmh0bWw8c3Bhbi1jbGFzcz0nY2hhcHRlci1udW1iZXInPjk8L3NwYW4+LS08c3Bhbi1jbGFzcz0nY2hhcHRlci10aXRsZSc+TG9naXN0aWMtUmVncmVzc2lvbjotTGluZWFyLUNsYXNzaWZpY2F0aW9uPC9zcGFuPg=="}
+[&lt;span class='chapter-number'&gt;10&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;Softmax Regression and Multiclass Linear Classifiers&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9jaGFwdGVycy9jaGFwdGVyLTA5LXNvZnRtYXgtcmVncmVzc2lvbi1tdWx0aWNsYXNzLWxpbmVhci1jbGFzc2lmaWVycy5odG1sPHNwYW4tY2xhc3M9J2NoYXB0ZXItbnVtYmVyJz4xMDwvc3Bhbj4tLTxzcGFuLWNsYXNzPSdjaGFwdGVyLXRpdGxlJz5Tb2Z0bWF4LVJlZ3Jlc3Npb24tYW5kLU11bHRpY2xhc3MtTGluZWFyLUNsYXNzaWZpZXJzPC9zcGFuPg=="}
+[&lt;span class='chapter-number'&gt;11&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;Generative Linear Classifiers: GDA, LDA, and QDA&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9jaGFwdGVycy9jaGFwdGVyLTEwLWdlbmVyYXRpdmUtbGluZWFyLWNsYXNzaWZpZXJzLWdkYS1sZGEtcWRhLmh0bWw8c3Bhbi1jbGFzcz0nY2hhcHRlci1udW1iZXInPjExPC9zcGFuPi0tPHNwYW4tY2xhc3M9J2NoYXB0ZXItdGl0bGUnPkdlbmVyYXRpdmUtTGluZWFyLUNsYXNzaWZpZXJzOi1HREEsLUxEQSwtYW5kLVFEQTwvc3Bhbj4="}
+[Part III. Evaluation, Optimization, and Generalization]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOnF1YXJ0by1zaWRlYmFyLXNlY3Rpb24tMw=="}
+[&lt;span class='chapter-number'&gt;12&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;Classification Metrics and Model Evaluation&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9jaGFwdGVycy9jaGFwdGVyLTExLWNsYXNzaWZpY2F0aW9uLW1ldHJpY3MtbW9kZWwtZXZhbHVhdGlvbi5odG1sPHNwYW4tY2xhc3M9J2NoYXB0ZXItbnVtYmVyJz4xMjwvc3Bhbj4tLTxzcGFuLWNsYXNzPSdjaGFwdGVyLXRpdGxlJz5DbGFzc2lmaWNhdGlvbi1NZXRyaWNzLWFuZC1Nb2RlbC1FdmFsdWF0aW9uPC9zcGFuPg=="}
+[&lt;span class='chapter-number'&gt;13&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;Gradient Descent, SGD, and Newton's Method&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9jaGFwdGVycy9jaGFwdGVyLTEyLWdyYWRpZW50LWRlc2NlbnQtc2dkLW5ld3Rvbi5odG1sPHNwYW4tY2xhc3M9J2NoYXB0ZXItbnVtYmVyJz4xMzwvc3Bhbj4tLTxzcGFuLWNsYXNzPSdjaGFwdGVyLXRpdGxlJz5HcmFkaWVudC1EZXNjZW50LC1TR0QsLWFuZC1OZXd0b24ncy1NZXRob2Q8L3NwYW4+"}
+[&lt;span class='chapter-number'&gt;14&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;Resampling, Cross-Validation, and Bias--Variance&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9jaGFwdGVycy9jaGFwdGVyLTEzLXJlc2FtcGxpbmctY3Jvc3MtdmFsaWRhdGlvbi1iaWFzLXZhcmlhbmNlLmh0bWw8c3Bhbi1jbGFzcz0nY2hhcHRlci1udW1iZXInPjE0PC9zcGFuPi0tPHNwYW4tY2xhc3M9J2NoYXB0ZXItdGl0bGUnPlJlc2FtcGxpbmcsLUNyb3NzLVZhbGlkYXRpb24sLWFuZC1CaWFzLS1WYXJpYW5jZTwvc3Bhbj4="}
+[Part IV. Neural Networks, CNNs, Sequence Models, and Modern AI]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOnF1YXJ0by1zaWRlYmFyLXNlY3Rpb24tNA=="}
+[&lt;span class='chapter-number'&gt;15&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;Perceptron and Artificial Neural Networks&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9jaGFwdGVycy9jaGFwdGVyLTE0LXBlcmNlcHRyb24tYXJ0aWZpY2lhbC1uZXVyYWwtbmV0d29ya3MuaHRtbDxzcGFuLWNsYXNzPSdjaGFwdGVyLW51bWJlcic+MTU8L3NwYW4+LS08c3Bhbi1jbGFzcz0nY2hhcHRlci10aXRsZSc+UGVyY2VwdHJvbi1hbmQtQXJ0aWZpY2lhbC1OZXVyYWwtTmV0d29ya3M8L3NwYW4+"}
+[&lt;span class='chapter-number'&gt;16&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;Backpropagation and Automatic Differentiation&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9jaGFwdGVycy9jaGFwdGVyLTE1LWJhY2twcm9wYWdhdGlvbi1hdXRvbWF0aWMtZGlmZmVyZW50aWF0aW9uLmh0bWw8c3Bhbi1jbGFzcz0nY2hhcHRlci1udW1iZXInPjE2PC9zcGFuPi0tPHNwYW4tY2xhc3M9J2NoYXB0ZXItdGl0bGUnPkJhY2twcm9wYWdhdGlvbi1hbmQtQXV0b21hdGljLURpZmZlcmVudGlhdGlvbjwvc3Bhbj4="}
+[&lt;span class='chapter-number'&gt;17&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;Convolutional Neural Networks&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9jaGFwdGVycy9jaGFwdGVyLTE2LWNvbnZvbHV0aW9uYWwtbmV1cmFsLW5ldHdvcmtzLmh0bWw8c3Bhbi1jbGFzcz0nY2hhcHRlci1udW1iZXInPjE3PC9zcGFuPi0tPHNwYW4tY2xhc3M9J2NoYXB0ZXItdGl0bGUnPkNvbnZvbHV0aW9uYWwtTmV1cmFsLU5ldHdvcmtzPC9zcGFuPg=="}
+[&lt;span class='chapter-number'&gt;18&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;CNN Project Starter and Transfer Learning&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9jaGFwdGVycy9jaGFwdGVyLTE3LWNubi1wcm9qZWN0LXN0YXJ0ZXItdHJhbnNmZXItbGVhcm5pbmcuaHRtbDxzcGFuLWNsYXNzPSdjaGFwdGVyLW51bWJlcic+MTg8L3NwYW4+LS08c3Bhbi1jbGFzcz0nY2hhcHRlci10aXRsZSc+Q05OLVByb2plY3QtU3RhcnRlci1hbmQtVHJhbnNmZXItTGVhcm5pbmc8L3NwYW4+"}
+[&lt;span class='chapter-number'&gt;19&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;Recurrent Neural Networks, LSTM, GRU, and Sequence Models&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9jaGFwdGVycy9jaGFwdGVyLTE4LXJlY3VycmVudC1uZXVyYWwtbmV0d29ya3MtbHN0bS1ncnUtc2VxdWVuY2UtbW9kZWxzLmh0bWw8c3Bhbi1jbGFzcz0nY2hhcHRlci1udW1iZXInPjE5PC9zcGFuPi0tPHNwYW4tY2xhc3M9J2NoYXB0ZXItdGl0bGUnPlJlY3VycmVudC1OZXVyYWwtTmV0d29ya3MsLUxTVE0sLUdSVSwtYW5kLVNlcXVlbmNlLU1vZGVsczwvc3Bhbj4="}
+[&lt;span class='chapter-number'&gt;20&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;Transformers, Attention, Foundation Models, and AI-Assisted ML&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9jaGFwdGVycy9jaGFwdGVyLTE5LXRyYW5zZm9ybWVycy1hdHRlbnRpb24tZm91bmRhdGlvbi1tb2RlbHMtYWktYXNzaXN0ZWQtbWwuaHRtbDxzcGFuLWNsYXNzPSdjaGFwdGVyLW51bWJlcic+MjA8L3NwYW4+LS08c3Bhbi1jbGFzcz0nY2hhcHRlci10aXRsZSc+VHJhbnNmb3JtZXJzLC1BdHRlbnRpb24sLUZvdW5kYXRpb24tTW9kZWxzLC1hbmQtQUktQXNzaXN0ZWQtTUw8L3NwYW4+"}
+[Part V. Classical Nonlinear Supervised Methods]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOnF1YXJ0by1zaWRlYmFyLXNlY3Rpb24tNQ=="}
+[&lt;span class='chapter-number'&gt;21&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;Naive Bayes and Text Classification&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9jaGFwdGVycy9jaGFwdGVyLTIwLW5haXZlLWJheWVzLXRleHQtY2xhc3NpZmljYXRpb24uaHRtbDxzcGFuLWNsYXNzPSdjaGFwdGVyLW51bWJlcic+MjE8L3NwYW4+LS08c3Bhbi1jbGFzcz0nY2hhcHRlci10aXRsZSc+TmFpdmUtQmF5ZXMtYW5kLVRleHQtQ2xhc3NpZmljYXRpb248L3NwYW4+"}
+[&lt;span class='chapter-number'&gt;22&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;k-Nearest Neighbors&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9jaGFwdGVycy9jaGFwdGVyLTIxLWstbmVhcmVzdC1uZWlnaGJvcnMuaHRtbDxzcGFuLWNsYXNzPSdjaGFwdGVyLW51bWJlcic+MjI8L3NwYW4+LS08c3Bhbi1jbGFzcz0nY2hhcHRlci10aXRsZSc+ay1OZWFyZXN0LU5laWdoYm9yczwvc3Bhbj4="}
+[&lt;span class='chapter-number'&gt;23&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;Tree Methods, Random Forests, and Boosting&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9jaGFwdGVycy9jaGFwdGVyLTIyLXRyZWUtbWV0aG9kcy1yYW5kb20tZm9yZXN0cy1ib29zdGluZy5odG1sPHNwYW4tY2xhc3M9J2NoYXB0ZXItbnVtYmVyJz4yMzwvc3Bhbj4tLTxzcGFuLWNsYXNzPSdjaGFwdGVyLXRpdGxlJz5UcmVlLU1ldGhvZHMsLVJhbmRvbS1Gb3Jlc3RzLC1hbmQtQm9vc3Rpbmc8L3NwYW4+"}
+[&lt;span class='chapter-number'&gt;24&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;Support Vector Machines and Kernel Methods&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9jaGFwdGVycy9jaGFwdGVyLTIzLXN1cHBvcnQtdmVjdG9yLW1hY2hpbmVzLWtlcm5lbC1tZXRob2RzLmh0bWw8c3Bhbi1jbGFzcz0nY2hhcHRlci1udW1iZXInPjI0PC9zcGFuPi0tPHNwYW4tY2xhc3M9J2NoYXB0ZXItdGl0bGUnPlN1cHBvcnQtVmVjdG9yLU1hY2hpbmVzLWFuZC1LZXJuZWwtTWV0aG9kczwvc3Bhbj4="}
+[Part VI. Unsupervised Learning and Latent Structure]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOnF1YXJ0by1zaWRlYmFyLXNlY3Rpb24tNg=="}
+[&lt;span class='chapter-number'&gt;25&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;PCA and Dimension Reduction&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9jaGFwdGVycy9jaGFwdGVyLTI0LXBjYS1kaW1lbnNpb24tcmVkdWN0aW9uLmh0bWw8c3Bhbi1jbGFzcz0nY2hhcHRlci1udW1iZXInPjI1PC9zcGFuPi0tPHNwYW4tY2xhc3M9J2NoYXB0ZXItdGl0bGUnPlBDQS1hbmQtRGltZW5zaW9uLVJlZHVjdGlvbjwvc3Bhbj4="}
+[&lt;span class='chapter-number'&gt;26&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;Clustering&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9jaGFwdGVycy9jaGFwdGVyLTI1LWNsdXN0ZXJpbmcuaHRtbDxzcGFuLWNsYXNzPSdjaGFwdGVyLW51bWJlcic+MjY8L3NwYW4+LS08c3Bhbi1jbGFzcz0nY2hhcHRlci10aXRsZSc+Q2x1c3RlcmluZzwvc3Bhbj4="}
+[&lt;span class='chapter-number'&gt;27&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;Gaussian Mixture Models and EM&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9jaGFwdGVycy9jaGFwdGVyLTI2LWdhdXNzaWFuLW1peHR1cmUtbW9kZWxzLWVtLmh0bWw8c3Bhbi1jbGFzcz0nY2hhcHRlci1udW1iZXInPjI3PC9zcGFuPi0tPHNwYW4tY2xhc3M9J2NoYXB0ZXItdGl0bGUnPkdhdXNzaWFuLU1peHR1cmUtTW9kZWxzLWFuZC1FTTwvc3Bhbj4="}
+[&lt;span class='chapter-number'&gt;28&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;Spectral Clustering and Graph-Based Learning&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9jaGFwdGVycy9jaGFwdGVyLTI3LXNwZWN0cmFsLWNsdXN0ZXJpbmctZ3JhcGgtYmFzZWQtbGVhcm5pbmcuaHRtbDxzcGFuLWNsYXNzPSdjaGFwdGVyLW51bWJlcic+Mjg8L3NwYW4+LS08c3Bhbi1jbGFzcz0nY2hhcHRlci10aXRsZSc+U3BlY3RyYWwtQ2x1c3RlcmluZy1hbmQtR3JhcGgtQmFzZWQtTGVhcm5pbmc8L3NwYW4+"}
+[Part VII. Learning Theory and Final Project Communication]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOnF1YXJ0by1zaWRlYmFyLXNlY3Rpb24tNw=="}
+[&lt;span class='chapter-number'&gt;29&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;PAC Learning, VC Dimension, No Free Lunch, and Final Project Communication&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9jaGFwdGVycy9jaGFwdGVyLTI4LXBhYy12Yy1uby1mcmVlLWx1bmNoLWZpbmFsLXByb2plY3QtY29tbXVuaWNhdGlvbi5odG1sPHNwYW4tY2xhc3M9J2NoYXB0ZXItbnVtYmVyJz4yOTwvc3Bhbj4tLTxzcGFuLWNsYXNzPSdjaGFwdGVyLXRpdGxlJz5QQUMtTGVhcm5pbmcsLVZDLURpbWVuc2lvbiwtTm8tRnJlZS1MdW5jaCwtYW5kLUZpbmFsLVByb2plY3QtQ29tbXVuaWNhdGlvbjwvc3Bhbj4="}
+[Python Labs]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9sYWJzLXN1bW1hcnkuaHRtbFB5dGhvbi1MYWJz"}
+[&lt;span class='chapter-number'&gt;30&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;Interactive HTML Examples&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9pbnRlcmFjdGl2ZS1odG1scy1zdW1tYXJ5Lmh0bWw8c3Bhbi1jbGFzcz0nY2hhcHRlci1udW1iZXInPjMwPC9zcGFuPi0tPHNwYW4tY2xhc3M9J2NoYXB0ZXItdGl0bGUnPkludGVyYWN0aXZlLUhUTUwtRXhhbXBsZXM8L3NwYW4+"}
+[&lt;span class='chapter-number'&gt;31&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;Final Project Guide&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9wcm9qZWN0LWd1aWRlLmh0bWw8c3Bhbi1jbGFzcz0nY2hhcHRlci1udW1iZXInPjMxPC9zcGFuPi0tPHNwYW4tY2xhc3M9J2NoYXB0ZXItdGl0bGUnPkZpbmFsLVByb2plY3QtR3VpZGU8L3NwYW4+"}
+[&lt;span class='chapter-number'&gt;32&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;References&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWludC1zaWRlYmFyOi9yZWZlcmVuY2VzLmh0bWw8c3Bhbi1jbGFzcz0nY2hhcHRlci1udW1iZXInPjMyPC9zcGFuPi0tPHNwYW4tY2xhc3M9J2NoYXB0ZXItdGl0bGUnPlJlZmVyZW5jZXM8L3NwYW4+"}
+[&lt;span class='chapter-number'&gt;31&lt;/span&gt;&nbsp; &lt;span class='chapter-title'&gt;Final Project Guide&lt;/span&gt;]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLWJyZWFkY3J1bWJzLTxzcGFuLWNsYXNzPSdjaGFwdGVyLW51bWJlcic+MzE8L3NwYW4+LS08c3Bhbi1jbGFzcz0nY2hhcHRlci10aXRsZSc+RmluYWwtUHJvamVjdC1HdWlkZTwvc3Bhbj4="}
+:::
+
+
+
+:::{#quarto-meta-markdown .hidden}
+[[31]{.chapter-number}&nbsp; [Final Project Guide]{.chapter-title} – MATH 7243 Machine Learning and Statistical Learning Theory I]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLW1ldGF0aXRsZQ=="}
+[[31]{.chapter-number}&nbsp; [Final Project Guide]{.chapter-title} – MATH 7243 Machine Learning and Statistical Learning Theory I]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLXR3aXR0ZXJjYXJkdGl0bGU="}
+[[31]{.chapter-number}&nbsp; [Final Project Guide]{.chapter-title} – MATH 7243 Machine Learning and Statistical Learning Theory I]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLW9nY2FyZHRpdGxl"}
+[MATH 7243 Machine Learning and Statistical Learning Theory I]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLW1ldGFzaXRlbmFtZQ=="}
+[MATH 7243 Machine Learning and Statistical Learning Theory I]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLXR3aXR0ZXJjYXJkZGVzYw=="}
+[MATH 7243 Machine Learning and Statistical Learning Theory I]{.hidden .quarto-markdown-envelope-contents render-id="cXVhcnRvLW9nY2FyZGRkZXNj"}
+:::
+
+
+
+
+&lt;!-- --&gt;
+
+::: {.quarto-embedded-source-code}
+```````````````````{.markdown shortcodes="false"}
+---
+title: "Final Project Guide"
+subtitle: "MATH 7243 Machine Learning and Statistical Learning Theory I"
+---
+
+# Final Project Guide {#sec-project-guide}
+
+The final project is the place where the course becomes a complete machine-learning workflow.  The goal is not only to train a model, but to show that you can formulate a real problem, choose defensible mathematical assumptions, build reproducible Python code, evaluate results honestly, and communicate what the model does and does not show.
+
+A successful project should become something you can place on a resume, GitHub page, portfolio, or presentation.  It should demonstrate both **applied mathematical thinking** and **modern machine-learning practice**.
+
+::: {.callout-note title="Main expectation"}
+Your project must include a clear question, a dataset, a baseline model, a stronger model, a principled evaluation method, and a written explanation of the mathematics and decisions behind the workflow.
+:::
+
+## 1. What counts as a good project?
+
+A good project starts with a question that is narrow enough to be answered but rich enough to require modeling.  Instead of saying "I want to use CNNs," begin with a scientific, business, mathematical, or social question.
+
+Examples:
+
+- Can a CNN classify medical images, plant leaves, satellite images, or handwritten symbols?
+- Can a model predict housing prices, insurance costs, energy usage, or financial risk?
+- Can text data be classified into topics, sentiment, urgency, or spam/not-spam?
+- Can embeddings reveal clusters in documents, images, songs, or scientific abstracts?
+- Can sequence models forecast traffic, demand, stock-related signals, or physiological measurements?
+
+The model should be chosen because it fits the data structure:
+
+| Data type | Natural baseline | Stronger model candidates |
+|---|---|---|
+| Tabular regression | Linear/ridge regression | Random forest, boosting, neural network |
+| Binary classification | Logistic regression, LDA/QDA | SVM, random forest, neural network |
+| Multiclass classification | Softmax regression | CNN, transfer learning, transformer embeddings |
+| Image data | Logistic regression on features | CNN, transfer learning |
+| Text data | Naive Bayes, logistic regression | TF-IDF + SVM, embeddings, transformers |
+| Sequence/time-series data | Linear model, AR-style features | RNN, LSTM, GRU, temporal CNN |
+| Unlabeled data | PCA visualization | $K$-means, GMM, spectral clustering |
+
+## 2. Required components
+
+Every project should include the following components.
+
+### 2.1 Problem statement
+
+State the problem in one paragraph.
+
+A strong problem statement has this structure:
+
+&gt; Given data $X$ and target/structure $Y$, the goal is to learn a model $h$ that can predict, classify, cluster, or represent new observations in a way that is useful for a specific purpose.
+
+For supervised learning, define
+
+$$
+\mathcal{D}=\{(x_i,y_i)\}_{i=1}^n,
+$$
+
+where $x_i\in \mathbb{R}^d$ is an input and $y_i$ is a response or label.  For unsupervised learning, define
+
+$$
+\mathcal{D}=\{x_i\}_{i=1}^n.
+$$
+
+Then explain the practical meaning of $x_i$, $y_i$, and the prediction task.
+
+### 2.2 Dataset description
+
+Describe the dataset carefully:
+
+- source of the data;
+- number of observations;
+- number and type of features;
+- meaning of the target label or response;
+- missing values and preprocessing decisions;
+- possible bias or limitations;
+- whether the data contain images, text, sequences, tabular variables, or graph structure.
+
+::: {.callout-warning title="Data leakage warning"}
+Preprocessing must be fit only on the training data and then applied to validation/test data.  This includes scaling, imputation, PCA, feature selection, vocabulary construction, and data augmentation policies.
+:::
+
+### 2.3 Baseline model
+
+Every project needs a baseline.  A baseline is a simple model that gives a reference point.  Without a baseline, it is impossible to know whether a complex model is actually useful.
+
+Examples of good baselines:
+
+- mean prediction for regression;
+- majority-class prediction for classification;
+- linear regression or ridge regression;
+- logistic regression or softmax regression;
+- Naive Bayes for text;
+- $K$-means for clustering;
+- a small CNN before using a pretrained CNN.
+
+A baseline is not a weak part of the project.  It is a mathematical control experiment.
+
+### 2.4 Main model
+
+The main model should be chosen based on the data and question.
+
+Examples:
+
+- CNN or transfer learning for images;
+- RNN/LSTM/GRU for sequence data;
+- transformer embeddings for text or image-text data;
+- random forest or boosting for tabular data;
+- SVM or kernel methods for medium-sized classification;
+- PCA plus clustering for unsupervised exploration;
+- GMM or spectral clustering for non-spherical cluster structure.
+
+The project must explain why this model is appropriate.  For example, a CNN is appropriate for images because convolutional filters exploit local spatial structure and parameter sharing.
+
+### 2.5 Loss function and optimization
+
+Identify the loss or objective used to train the model.
+
+For regression, common choices include
+
+$$
+J(\theta)=\frac{1}{n}\sum_{i=1}^n (h_\theta(x_i)-y_i)^2.
+$$
+
+For classification, common choices include binary or multiclass cross-entropy:
+
+$$
+J(\theta)=-\frac{1}{n}\sum_{i=1}^n\sum_{k=1}^K \mathbb{I}(y_i=k)\log p_\theta(y=k\mid x_i).
+$$
+
+For clustering, common objectives include the $K$-means distortion
+
+$$
+\sum_{k=1}^K\sum_{x_i\in C_k}\lVert x_i-\mu_k\rVert^2
+$$
+
+or a likelihood objective for Gaussian mixture models.
+
+### 2.6 Evaluation
+
+Choose metrics that match the task.
+
+| Task | Useful metrics |
+|---|---|
+| Regression | MSE, RMSE, MAE, $R^2$, residual plots |
+| Balanced classification | Accuracy, confusion matrix, precision, recall, F1 |
+| Imbalanced classification | Precision-recall curve, F1, balanced accuracy, ROC-AUC, PR-AUC |
+| Multiclass classification | Macro/micro/weighted F1, confusion matrix |
+| Clustering | Silhouette score, adjusted Rand index if labels exist, stability |
+| Image classification | Accuracy, top-$k$ accuracy, confusion matrix, error examples |
+| Forecasting | MAE, RMSE, rolling-window validation, residual autocorrelation |
+
+Your evaluation must include a train/validation/test split or cross-validation.  The test set should be used only at the end.
+
+### 2.7 Communication
+
+The final submission should explain the work to someone who understands mathematics but may not know every machine-learning detail.  Explain the model, the assumptions, the results, and the limitations.
+
+A strong project does not say only "the accuracy is 92%."  It explains what the number means, how it was measured, whether the comparison is fair, and where the model fails.
+
+## 3. Project tracks
+
+Students may choose one of several tracks.  The track helps determine the expected methods and evaluation.
+
+### Track A. Tabular prediction
+
+Typical methods:
+
+- linear regression or logistic regression baseline;
+- ridge/LASSO regularization;
+- random forest or boosting;
+- careful feature engineering and diagnostics.
+
+Expected mathematical discussion:
+
+- design matrix;
+- loss function;
+- regularization;
+- train/test error;
+- feature importance or coefficient interpretation.
+
+### Track B. Image classification and CNNs
+
+Typical methods:
+
+- logistic/softmax baseline on flattened pixels or simple features;
+- small CNN;
+- transfer learning with a pretrained CNN;
+- data augmentation.
+
+Expected mathematical discussion:
+
+- image tensor shape;
+- convolution/filter operation;
+- pooling;
+- cross-entropy;
+- overfitting and validation curves.
+
+### Track C. Text classification and embeddings
+
+Typical methods:
+
+- bag-of-words or TF-IDF;
+- Naive Bayes or logistic regression;
+- SVM;
+- transformer embeddings plus classifier.
+
+Expected mathematical discussion:
+
+- vectorization;
+- conditional probability or linear classification;
+- vocabulary leakage;
+- embedding geometry;
+- class imbalance if present.
+
+### Track D. Sequence modeling
+
+Typical methods:
+
+- windowed linear baseline;
+- RNN, LSTM, or GRU;
+- train/validation split respecting time order;
+- rolling-window evaluation.
+
+Expected mathematical discussion:
+
+- sequence notation $(x_1,\dots,x_T)$;
+- hidden states;
+- backpropagation through time;
+- vanishing/exploding gradients;
+- forecast metrics.
+
+### Track E. Unsupervised learning
+
+Typical methods:
+
+- PCA visualization;
+- $K$-means;
+- GMM and EM;
+- spectral clustering;
+- cluster interpretation.
+
+Expected mathematical discussion:
+
+- similarity/distance;
+- objective function;
+- latent variables if using GMM;
+- graph Laplacian if using spectral clustering;
+- cluster validation.
+
+## 4. Interactive project readiness scorecard
+
+Use this scorecard to estimate whether a project idea is ready.  A strong proposal should score well in all five categories.
+
+&lt;div class="ml-interactive" id="project-readiness-module"&gt;
+  &lt;div class="ml-interactive-header"&gt;
+    &lt;h3&gt;Project readiness scorecard&lt;/h3&gt;
+    &lt;p&gt;Move the sliders to check whether a project idea is narrow, data-supported, mathematically clear, evaluable, and feasible.&lt;/p&gt;
+  &lt;/div&gt;
+  &lt;div class="ml-controls"&gt;
+    &lt;label&gt;Problem clarity &lt;input id="readiness-problem" type="range" min="1" max="5" value="3" step="1"&gt;&lt;/label&gt;
+    &lt;label&gt;Data availability &lt;input id="readiness-data" type="range" min="1" max="5" value="3" step="1"&gt;&lt;/label&gt;
+    &lt;label&gt;Baseline model &lt;input id="readiness-baseline" type="range" min="1" max="5" value="3" step="1"&gt;&lt;/label&gt;
+    &lt;label&gt;Evaluation plan &lt;input id="readiness-eval" type="range" min="1" max="5" value="3" step="1"&gt;&lt;/label&gt;
+    &lt;label&gt;Feasibility &lt;input id="readiness-feasible" type="range" min="1" max="5" value="3" step="1"&gt;&lt;/label&gt;
+  &lt;/div&gt;
+  &lt;div id="readiness-plot" style="width:100%;height:360px;"&gt;&lt;/div&gt;
+  &lt;p id="readiness-message" class="ml-caption"&gt;&lt;/p&gt;
+&lt;/div&gt;
+
+&lt;script&gt;
+(function(){
+  function ready(fn){
+    if(document.readyState !== 'loading') fn();
+    else document.addEventListener('DOMContentLoaded', fn);
+  }
+  ready(function(){
+    function waitForPlotly(){
+      if(typeof Plotly === 'undefined'){
+        setTimeout(waitForPlotly, 100);
+        return;
+      }
+      const ids = [
+        'readiness-problem',
+        'readiness-data',
+        'readiness-baseline',
+        'readiness-eval',
+        'readiness-feasible'
+      ];
+      const labels = ['Problem', 'Data', 'Baseline', 'Evaluation', 'Feasibility'];
+      const sliders = ids.map(id =&gt; document.getElementById(id));
+      const message = document.getElementById('readiness-message');
+      const plot = document.getElementById('readiness-plot');
+      if(!plot || sliders.some(s =&gt; !s)) return;
+      function update(){
+        const values = sliders.map(s =&gt; Number(s.value));
+        const total = values.reduce((a,b) =&gt; a+b, 0);
+        const trace = {
+          type: 'bar',
+          x: labels,
+          y: values,
+          text: values.map(v =&gt; v + '/5'),
+          textposition: 'auto'
+        };
+        const layout = {
+          margin: {l: 45, r: 20, t: 30, b: 45},
+          yaxis: {range: [0, 5.5], title: 'Score'},
+          title: 'Readiness total: ' + total + ' / 25'
+        };
+        Plotly.react(plot, [trace], layout, {displayModeBar: false, responsive: true});
+        let msg = '';
+        if(total &gt;= 21) msg = 'Strong project idea. Prepare the proposal and baseline experiment.';
+        else if(total &gt;= 16) msg = 'Promising project idea. Improve the lowest-scoring category before starting.';
+        else msg = 'Needs revision. Narrow the question, secure data, and define a baseline plus evaluation metric.';
+        message.textContent = msg;
+      }
+      sliders.forEach(s =&gt; s.addEventListener('input', update));
+      update();
+    }
+    waitForPlotly();
+  });
+})();
+&lt;/script&gt;
+
+## 5. Project timeline
+
+The project should start early.  Do not wait until the last two weeks.
+
+| Course stage | Milestone | Deliverable |
+|---:|---|---|
+| Week 3 | Topic exploration | 2--3 candidate project ideas and possible datasets |
+| Week 5 | Proposal | Problem, dataset, baseline, metric, expected main model |
+| Week 7 | Baseline model | Reproducible notebook with baseline result |
+| Week 9 | Main model prototype | First version of CNN/RNN/SVM/tree/clustering/etc. |
+| Week 11 | Model comparison | Baseline vs main model, validation results, error analysis |
+| Week 13 | Draft report | Figures, tables, limitations, and AI-use disclosure |
+| Week 14 | Final submission | GitHub repo, report, notebook, and presentation |
+
+## 6. Proposal template
+
+Use the following structure for the proposal.
+
+```markdown
+# Project Proposal
+
+## Title
+A short descriptive title.
+
+## Team members
+Names and roles.
+
+## Problem statement
+What is the question? Why is it useful?
+
+## Dataset
+Source, size, features, labels, access method, limitations.
+
+## Task type
+Regression / binary classification / multiclass classification / clustering / sequence prediction / other.
+
+## Baseline model
+What simple model will be used first? Why?
+
+## Main model
+What stronger model will be used? Why is it appropriate?
+
+## Evaluation plan
+Train/validation/test split or cross-validation. Metrics. Possible failure modes.
+
+## Mathematical ideas
+Loss function, model class, assumptions, optimization method, and generalization issue.
+
+## Computing plan
+Local machine, Google Colab, GPU needs, package dependencies.
+
+## AI-use plan
+How AI tools may be used and how outputs will be checked.</code></pre>
+</section>
+<section id="recommended-github-repository-structure-1" class="level2" data-number="32.18">
+<h2 data-number="32.18" class="anchored" data-anchor-id="recommended-github-repository-structure-1"><span class="header-section-number">32.18</span> 7. Recommended GitHub repository structure</h2>
+<p>Use a clean structure so the project can be read and reproduced.</p>
+<pre class="text"><code>final-project/
+  README.md
+  data/
+    README.md              # explain where data come from
+  notebooks/
+    01_data_exploration.ipynb
+    02_baseline_model.ipynb
+    03_main_model.ipynb
+    04_error_analysis.ipynb
+  src/
+    data.py
+    models.py
+    train.py
+    evaluate.py
+    utils.py
+  figures/
+  reports/
+    final_report.pdf
+    slides.pdf
+  requirements.txt
+  environment.yml</code></pre>
+<p>Large datasets should usually not be committed directly to GitHub. Instead, include a data README explaining how to obtain the data.</p>
+</section>
+<section id="report-structure-1" class="level2" data-number="32.19">
+<h2 data-number="32.19" class="anchored" data-anchor-id="report-structure-1"><span class="header-section-number">32.19</span> 8. Report structure</h2>
+<p>The final report should be written as a short technical paper.</p>
+<section id="abstract-1" class="level3" data-number="32.19.1">
+<h3 data-number="32.19.1" class="anchored" data-anchor-id="abstract-1"><span class="header-section-number">32.19.1</span> 8.1 Abstract</h3>
+<p>One paragraph summarizing the problem, method, result, and conclusion.</p>
+</section>
+<section id="introduction-1" class="level3" data-number="32.19.2">
+<h3 data-number="32.19.2" class="anchored" data-anchor-id="introduction-1"><span class="header-section-number">32.19.2</span> 8.2 Introduction</h3>
+<p>Explain the motivation and the modeling question.</p>
+</section>
+<section id="data-1" class="level3" data-number="32.19.3">
+<h3 data-number="32.19.3" class="anchored" data-anchor-id="data-1"><span class="header-section-number">32.19.3</span> 8.3 Data</h3>
+<p>Describe the dataset, preprocessing, train/validation/test split, and limitations.</p>
+</section>
+<section id="methods-1" class="level3" data-number="32.19.4">
+<h3 data-number="32.19.4" class="anchored" data-anchor-id="methods-1"><span class="header-section-number">32.19.4</span> 8.4 Methods</h3>
+<p>Explain the baseline and main model. Include the mathematical formulation.</p>
+<p>For example, for classification you might write:</p>
+<p><span class="math display">\[
+\hat{y}(x)=\arg\max_{k} p_\theta(y=k\mid x),
+\]</span></p>
+<p>and train by minimizing cross-entropy.</p>
+<p>For regularized models, include the penalty:</p>
+<p><span class="math display">\[
+J_\lambda(\theta)=J(\theta)+\lambda\Omega(\theta).
+\]</span></p>
+</section>
+<section id="experiments-1" class="level3" data-number="32.19.5">
+<h3 data-number="32.19.5" class="anchored" data-anchor-id="experiments-1"><span class="header-section-number">32.19.5</span> 8.5 Experiments</h3>
+<p>Explain the experimental design and evaluation metrics.</p>
+</section>
+<section id="results-1" class="level3" data-number="32.19.6">
+<h3 data-number="32.19.6" class="anchored" data-anchor-id="results-1"><span class="header-section-number">32.19.6</span> 8.6 Results</h3>
+<p>Include tables and figures. Compare the baseline and main model.</p>
+</section>
+<section id="error-analysis-1" class="level3" data-number="32.19.7">
+<h3 data-number="32.19.7" class="anchored" data-anchor-id="error-analysis-1"><span class="header-section-number">32.19.7</span> 8.7 Error analysis</h3>
+<p>Show where the model fails. For image projects, include misclassified examples. For text projects, include representative false positives and false negatives. For regression projects, include residual plots.</p>
+</section>
+<section id="limitations-and-ethics-1" class="level3" data-number="32.19.8">
+<h3 data-number="32.19.8" class="anchored" data-anchor-id="limitations-and-ethics-1"><span class="header-section-number">32.19.8</span> 8.8 Limitations and ethics</h3>
+<p>Discuss dataset bias, measurement limitations, privacy issues, possible misuse, and uncertainty.</p>
+</section>
+<section id="conclusion-1" class="level3" data-number="32.19.9">
+<h3 data-number="32.19.9" class="anchored" data-anchor-id="conclusion-1"><span class="header-section-number">32.19.9</span> 8.9 Conclusion</h3>
+<p>State what was learned and what could be improved.</p>
+</section>
+<section id="ai-use-disclosure-2" class="level3" data-number="32.19.10">
+<h3 data-number="32.19.10" class="anchored" data-anchor-id="ai-use-disclosure-2"><span class="header-section-number">32.19.10</span> 8.10 AI-use disclosure</h3>
+<p>Include a short disclosure of how AI tools were used.</p>
+</section>
+</section>
+<section id="presentation-structure-1" class="level2" data-number="32.20">
+<h2 data-number="32.20" class="anchored" data-anchor-id="presentation-structure-1"><span class="header-section-number">32.20</span> 9. Presentation structure</h2>
+<p>A 7–10 minute presentation can follow this slide structure.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: right;">Slide</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td>Title, team, project question</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2</td>
+<td>Dataset and task</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">3</td>
+<td>Baseline model</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">4</td>
+<td>Main model and mathematical idea</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">5</td>
+<td>Evaluation design</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">6</td>
+<td>Results table</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">7</td>
+<td>Error analysis</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">8</td>
+<td>Limitations and next steps</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">9</td>
+<td>GitHub/demo link</td>
+</tr>
+</tbody>
+</table>
+<p>The best presentations are not just model-performance reports. They explain the modeling choices clearly.</p>
+</section>
+<section id="evaluation-rubric-1" class="level2" data-number="32.21">
+<h2 data-number="32.21" class="anchored" data-anchor-id="evaluation-rubric-1"><span class="header-section-number">32.21</span> 10. Evaluation rubric</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Category</th>
+<th>Excellent</th>
+<th>Needs improvement</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Problem formulation</td>
+<td>Clear, narrow, and meaningful</td>
+<td>Too broad or unclear</td>
+</tr>
+<tr class="even">
+<td>Data understanding</td>
+<td>Dataset is carefully described and limitations are addressed</td>
+<td>Dataset is used as a black box</td>
+</tr>
+<tr class="odd">
+<td>Baseline</td>
+<td>Simple baseline is implemented and interpreted</td>
+<td>No meaningful baseline</td>
+</tr>
+<tr class="even">
+<td>Main model</td>
+<td>Model choice is justified mathematically and practically</td>
+<td>Model is chosen only because it is popular</td>
+</tr>
+<tr class="odd">
+<td>Evaluation</td>
+<td>Metrics match the task; validation is fair; leakage is avoided</td>
+<td>Metrics are inappropriate or test set is reused</td>
+</tr>
+<tr class="even">
+<td>Mathematical explanation</td>
+<td>Loss, assumptions, optimization, and generalization are discussed</td>
+<td>Mostly code without theory</td>
+</tr>
+<tr class="odd">
+<td>Implementation</td>
+<td>Reproducible, organized, and readable</td>
+<td>Hard to run or missing dependencies</td>
+</tr>
+<tr class="even">
+<td>Error analysis</td>
+<td>Failure cases are examined</td>
+<td>Only final score is reported</td>
+</tr>
+<tr class="odd">
+<td>Communication</td>
+<td>Clear report and presentation</td>
+<td>Results are difficult to understand</td>
+</tr>
+<tr class="even">
+<td>AI-use disclosure</td>
+<td>Transparent and verified</td>
+<td>AI use is hidden or unchecked</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="interactive-model-selection-guide-1" class="level2" data-number="32.22">
+<h2 data-number="32.22" class="anchored" data-anchor-id="interactive-model-selection-guide-1"><span class="header-section-number">32.22</span> 11. Interactive model-selection guide</h2>
+<p>The following tool gives a rough starting point. It is not a substitute for reasoning, but it helps connect data type, baseline, and stronger model.</p>
+<div id="project-model-guide" class="ml-interactive">
+<div class="ml-interactive-header">
+<pre><code>&lt;h3&gt;Model-selection guide&lt;/h3&gt;
+&lt;p&gt;Select a project type to see recommended baselines, stronger models, and evaluation methods.&lt;/p&gt;</code></pre>
+</div>
+<div class="ml-controls">
+<pre><code>&lt;label&gt;Project type
+  &lt;select id="project-type-select"&gt;
+    &lt;option value="tabular-regression"&gt;Tabular regression&lt;/option&gt;
+    &lt;option value="binary-classification"&gt;Binary classification&lt;/option&gt;
+    &lt;option value="image-classification"&gt;Image classification&lt;/option&gt;
+    &lt;option value="text-classification"&gt;Text classification&lt;/option&gt;
+    &lt;option value="sequence"&gt;Sequence/time-series modeling&lt;/option&gt;
+    &lt;option value="unsupervised"&gt;Unsupervised learning&lt;/option&gt;
+  &lt;/select&gt;
+&lt;/label&gt;</code></pre>
+</div>
+<div id="project-model-output" class="ml-output">
+
+</div>
+</div>
+<script>
+(function(){
+  function ready(fn){
+    if(document.readyState !== 'loading') fn();
+    else document.addEventListener('DOMContentLoaded', fn);
+  }
+  ready(function(){
+    const select = document.getElementById('project-type-select');
+    const output = document.getElementById('project-model-output');
+    if(!select || !output) return;
+    const info = {
+      'tabular-regression': {
+        baseline: 'Mean predictor, linear regression, ridge regression',
+        main: 'Random forest, boosting, neural network, regularized feature model',
+        metrics: 'RMSE, MAE, R^2, residual plots',
+        warning: 'Watch for leakage in scaling, imputation, feature selection, and target-derived features.'
+      },
+      'binary-classification': {
+        baseline: 'Majority class, logistic regression, LDA/QDA',
+        main: 'SVM, random forest, boosting, neural network',
+        metrics: 'Confusion matrix, precision, recall, F1, ROC-AUC, PR-AUC',
+        warning: 'Accuracy can be misleading when classes are imbalanced.'
+      },
+      'image-classification': {
+        baseline: 'Softmax regression on flattened pixels or simple CNN',
+        main: 'CNN, pretrained CNN, transfer learning',
+        metrics: 'Accuracy, macro F1, confusion matrix, misclassified-image analysis',
+        warning: 'Split by subject/source when images from the same individual or object may appear multiple times.'
+      },
+      'text-classification': {
+        baseline: 'Bag-of-words or TF-IDF with Naive Bayes/logistic regression',
+        main: 'SVM, transformer embeddings plus classifier',
+        metrics: 'Accuracy, macro F1, precision/recall by class',
+        warning: 'Build vocabulary only on training data to avoid leakage.'
+      },
+      'sequence': {
+        baseline: 'Lag features plus linear/logistic model',
+        main: 'RNN, LSTM, GRU, temporal CNN',
+        metrics: 'MAE/RMSE for forecasting, F1 for sequence classification, rolling-window validation',
+        warning: 'Do not randomly shuffle time-dependent data before splitting.'
+      },
+      'unsupervised': {
+        baseline: 'PCA visualization, K-means',
+        main: 'GMM, hierarchical clustering, DBSCAN, spectral clustering',
+        metrics: 'Silhouette score, stability, external labels if available, interpretability',
+        warning: 'Clusters are not automatically meaningful; validate and interpret them carefully.'
+      }
+    };
+    function update(){
+      const x = info[select.value];
+      output.innerHTML = `
+        
+<table class="caption-top" data-quarto-postprocess="true">
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">Baseline</td>
+<td>${x.baseline}</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">Main model</td>
+<td>${x.main}</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">Evaluation</td>
+<td>${x.metrics}</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">Warning</td>
+<td>${x.warning}</td>
+</tr>
+</tbody>
+</table>
+`;
+    }
+    select.addEventListener('change', update);
+    update();
+  });
+})();
+</script>
+</section>
+<section id="ai-assisted-project-workflow-1" class="level2" data-number="32.23">
+<h2 data-number="32.23" class="anchored" data-anchor-id="ai-assisted-project-workflow-1"><span class="header-section-number">32.23</span> 12. AI-assisted project workflow</h2>
+<p>AI tools may be used as study and coding assistants, but they cannot replace mathematical reasoning, direct testing, or your own explanation.</p>
+<p>Appropriate uses:</p>
+<ul>
+<li>brainstorming possible baselines;</li>
+<li>explaining an error message;</li>
+<li>generating a first version of plotting code;</li>
+<li>checking whether an evaluation design has leakage;</li>
+<li>improving writing clarity;</li>
+<li>suggesting edge cases to test.</li>
+</ul>
+<p>Inappropriate uses:</p>
+<ul>
+<li>submitting generated code without understanding it;</li>
+<li>using AI-generated results without running them;</li>
+<li>accepting mathematical claims without verification;</li>
+<li>hiding AI use;</li>
+<li>using AI to fabricate data, citations, or results.</li>
+</ul>
+<section id="ai-project-prompt-template-1" class="level3" data-number="32.23.1">
+<h3 data-number="32.23.1" class="anchored" data-anchor-id="ai-project-prompt-template-1"><span class="header-section-number">32.23.1</span> AI project prompt template</h3>
+<pre class="text"><code>I am working on a machine-learning project for a graduate applied mathematics course.
+
+Problem:
+[Describe the problem.]
+
+Dataset:
+[Describe the dataset size, features, labels, and data type.]
+
+Baseline model:
+[Describe the baseline.]
+
+Main model:
+[Describe the stronger model.]
+
+Evaluation:
+[Describe train/validation/test split and metrics.]
+
+Please help me identify possible data leakage, inappropriate metrics, missing mathematical explanations, and experiments I should add. Do not write the final report for me. Focus on critique and verification.</code></pre>
+</section>
+<section id="ai-use-disclosure-template-1" class="level3" data-number="32.23.2">
+<h3 data-number="32.23.2" class="anchored" data-anchor-id="ai-use-disclosure-template-1"><span class="header-section-number">32.23.2</span> AI-use disclosure template</h3>
+<pre class="text"><code>AI tools were used for the following purposes: [debugging / explanation / code review / writing clarity / brainstorming].
+All code was executed and checked by the student. All mathematical claims and modeling decisions were verified through course notes, direct computation, or instructor-approved references. AI-generated text was revised by the student.</code></pre>
+</section>
+</section>
+<section id="common-project-mistakes-1" class="level2" data-number="32.24">
+<h2 data-number="32.24" class="anchored" data-anchor-id="common-project-mistakes-1"><span class="header-section-number">32.24</span> 13. Common project mistakes</h2>
+<div class="callout callout-style-default callout-important callout-titled" title="Avoid these mistakes">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Important</span>Avoid these mistakes
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li>Starting with a complex model before building a baseline.</li>
+<li>Using the test set repeatedly during model selection.</li>
+<li>Scaling, PCA, or feature selection before splitting the data.</li>
+<li>Reporting accuracy only for an imbalanced problem.</li>
+<li>Training a CNN without checking class imbalance or data leakage.</li>
+<li>Showing results without error analysis.</li>
+<li>Making causal claims from purely predictive models.</li>
+<li>Submitting a notebook that cannot be rerun.</li>
+<li>Using AI-generated code without understanding the math.</li>
+<li>Forgetting to explain why the model fits the data structure.</li>
+</ol>
+</div>
+</div>
+</section>
+<section id="final-submission-checklist-1" class="level2" data-number="32.25">
+<h2 data-number="32.25" class="anchored" data-anchor-id="final-submission-checklist-1"><span class="header-section-number">32.25</span> 14. Final submission checklist</h2>
+<p>Before submitting, check that your project includes:</p>
+<ul class="task-list">
+<li><label><input type="checkbox">clear project title and question;</label></li>
+<li><label><input type="checkbox">dataset source and description;</label></li>
+<li><label><input type="checkbox">reproducible train/validation/test split or cross-validation;</label></li>
+<li><label><input type="checkbox">baseline model;</label></li>
+<li><label><input type="checkbox">main model;</label></li>
+<li><label><input type="checkbox">mathematical formulation of loss/objective;</label></li>
+<li><label><input type="checkbox">appropriate evaluation metrics;</label></li>
+<li><label><input type="checkbox">comparison table;</label></li>
+<li><label><input type="checkbox">figures and error analysis;</label></li>
+<li><label><input type="checkbox">limitations and ethical considerations;</label></li>
+<li><label><input type="checkbox">AI-use disclosure;</label></li>
+<li><label><input type="checkbox">GitHub README;</label></li>
+<li><label><input type="checkbox">runnable notebook or scripts;</label></li>
+<li><label><input type="checkbox">requirements file or environment file.</label></li>
+</ul>
+</section>
+<section id="minimal-final-readme-template-1" class="level2" data-number="32.26">
+<h2 data-number="32.26" class="anchored" data-anchor-id="minimal-final-readme-template-1"><span class="header-section-number">32.26</span> 15. Minimal final README template</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="fu"># Project Title</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>One paragraph describing the problem, data, methods, and main result.</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a><span class="fu">## Data</span></span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>Explain where the data come from and how to obtain them.</span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a><span class="fu">## Methods</span></span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>Baseline model and main model.</span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a><span class="fu">## Results</span></span>
+<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a>Main metrics and comparison table.</span>
+<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a><span class="fu">## How to run</span></span>
+<span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a><span class="in">```bash</span></span>
+<span id="cb16-17"><a href="#cb16-17" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="at">-r</span> requirements.txt</span>
+<span id="cb16-18"><a href="#cb16-18" aria-hidden="true" tabindex="-1"></a><span class="ex">jupyter</span> lab</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="repository-structure-1" class="level2" data-number="32.27">
+<h2 data-number="32.27" class="anchored" data-anchor-id="repository-structure-1"><span class="header-section-number">32.27</span> Repository structure</h2>
+<p>Explain notebooks, source files, figures, and reports.</p>
+</section>
+<section id="ai-use-disclosure-3" class="level2" data-number="32.28">
+<h2 data-number="32.28" class="anchored" data-anchor-id="ai-use-disclosure-3"><span class="header-section-number">32.28</span> AI-use disclosure</h2>
+<p>Describe how AI tools were used and how outputs were verified.</p>
+<pre><code>
+## 16. What the final project should show
+
+By the end, the project should show that you can connect the central ideas of the course:
+
+$$
+\text{data} \rightarrow \text{features} \rightarrow \text{model} \rightarrow \text{loss} \rightarrow \text{optimization} \rightarrow \text{evaluation} \rightarrow \text{communication}.
+$$
+
+The strongest projects are not necessarily the ones with the largest model.  They are the ones with the clearest question, cleanest workflow, most honest evaluation, and best explanation of the mathematical choices.</code></pre>
+<p>:::</p>
+</section>
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const a = window.document.createElement('a');
+      a.classList.add('top-right');
+      a.classList.add('quarto-color-scheme-toggle');
+      a.href = "";
+      a.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      a.appendChild(i);
+      window.document.body.appendChild(a);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+    const viewSource = window.document.getElementById('quarto-view-source') ||
+                       window.document.getElementById('quarto-code-tools-source');
+    if (viewSource) {
+      const sourceUrl = viewSource.getAttribute("data-quarto-source-url");
+      viewSource.addEventListener("click", function(e) {
+        if (sourceUrl) {
+          // rstudio viewer pane
+          if (/\bcapabilities=\b/.test(window.location)) {
+            window.open(sourceUrl);
+          } else {
+            window.location.href = sourceUrl;
+          }
+        } else {
+          const modal = new bootstrap.Modal(document.getElementById('quarto-embedded-source-code-modal'));
+          modal.show();
+        }
+        return false;
+      });
+    }
+    function toggleCodeHandler(show) {
+      return function(e) {
+        const detailsSrc = window.document.querySelectorAll(".cell > details > .sourceCode");
+        for (let i=0; i<detailsSrc.length; i++) {
+          const details = detailsSrc[i].parentElement;
+          if (show) {
+            details.open = true;
+          } else {
+            details.removeAttribute("open");
+          }
+        }
+        const cellCodeDivs = window.document.querySelectorAll(".cell > .sourceCode");
+        const fromCls = show ? "hidden" : "unhidden";
+        const toCls = show ? "unhidden" : "hidden";
+        for (let i=0; i<cellCodeDivs.length; i++) {
+          const codeDiv = cellCodeDivs[i];
+          if (codeDiv.classList.contains(fromCls)) {
+            codeDiv.classList.remove(fromCls);
+            codeDiv.classList.add(toCls);
+          } 
+        }
+        return false;
+      }
+    }
+    const hideAllCode = window.document.getElementById("quarto-hide-all-code");
+    if (hideAllCode) {
+      hideAllCode.addEventListener("click", toggleCodeHandler(false));
+    }
+    const showAllCode = window.document.getElementById("quarto-show-all-code");
+    if (showAllCode) {
+      showAllCode.addEventListener("click", toggleCodeHandler(true));
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./interactive-htmls-summary.html" class="pagination-link" aria-label="Interactive HTML Examples">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Interactive HTML Examples</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./references.html" class="pagination-link" aria-label="References">
+        <span class="nav-page-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">References</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+<footer class="footer"><div class="nav-footer"><div class="nav-footer-center"><div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/wanghemath/MATH7243-Interactive-ML-Book/edit/main/project-guide.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/wanghemath/MATH7243-Interactive-ML-Book/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div></div></footer></body></html>

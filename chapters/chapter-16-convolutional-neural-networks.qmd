@@ -1,0 +1,1315 @@
+# Convolutional Neural Networks
+
+::: {.ml-note}
+**Source lecture-note connection:** This chapter follows the **Section 11 Convolutional Neural Network** lecture notes. The notes begin with image representation and MNIST-style multiclass classification, then develop convolution, filters, pooling, CNN architecture, and examples. This e-book version expands those ideas into a full applied-mathematics chapter with mathematical definitions, shape calculations, interactive visualizations, Python examples, AI-assisted learning activities, and final-project guidance.
+:::
+
+## Chapter overview
+
+Chapter 14 introduced artificial neural networks as compositions of affine maps and nonlinear activation functions. Chapter 15 explained backpropagation and automatic differentiation. We now specialize neural networks to data with **spatial structure**, especially images.
+
+A grayscale image can be represented as a matrix
+
+$$
+X\in \mathbb{R}^{H\times W},
+$$
+
+where $H$ is height and $W$ is width. A color image can be represented as a tensor
+
+$$
+X\in \mathbb{R}^{H\times W\times C},
+$$
+
+where $C=3$ for red, green, and blue channels.
+
+A fully connected network can classify images, but it treats every pixel as an unrelated coordinate. A convolutional neural network uses three strong inductive biases:
+
+1. **locality:** nearby pixels are more directly related than far-away pixels;
+2. **weight sharing:** the same pattern detector can be used at many locations;
+3. **hierarchy:** small local patterns combine into larger patterns.
+
+::: {.math-anchor}
+A CNN is a neural network designed for array-valued data. It learns local filters and reuses them across spatial locations.
+:::
+
+This chapter prepares students for CNN-based final projects. The goal is not merely to run a deep-learning library. The goal is to understand what a convolution layer computes, how tensor shapes change, how the model is trained, and how to diagnose common project mistakes.
+
+## Learning goals
+
+After studying this chapter, students should be able to:
+
+1. represent grayscale and color images as matrices and tensors;
+2. distinguish image classification, object detection, and segmentation tasks;
+3. explain why fully connected networks are inefficient for images;
+4. compute a two-dimensional convolution or cross-correlation by hand;
+5. explain kernels, feature maps, stride, padding, and channels;
+6. compute output shapes of convolution and pooling layers;
+7. explain local receptive fields, sparse connectivity, and parameter sharing;
+8. describe translation equivariance and approximate translation invariance;
+9. compute the number of parameters in convolutional and dense layers;
+10. describe a standard CNN pipeline for multiclass classification;
+11. implement basic convolution and pooling operations in NumPy;
+12. train a small CNN in PyTorch or TensorFlow and evaluate it correctly;
+13. use AI tools to debug CNN code without losing control of shapes, labels, and evaluation.
+
+## Motivating problem: handwritten digit classification
+
+Suppose we are given images of handwritten digits. Each image is $28\times 28$ pixels. The task is to predict the digit label
+
+$$
+y\in\{0,1,2,\ldots,9\}.
+$$
+
+A grayscale image is a matrix
+
+$$
+X_i\in [0,1]^{28\times 28},
+$$
+
+and a dataset is
+
+$$
+\mathcal{D}=\{(X_i,y_i):i=1,\ldots,n\}.
+$$
+
+A multiclass classifier produces a probability vector
+
+$$
+h_\Theta(X_i)
+=
+\left(
+P_\Theta(Y=0\mid X_i),
+P_\Theta(Y=1\mid X_i),
+\ldots,
+P_\Theta(Y=9\mid X_i)
+\right)
+\in [0,1]^{10},
+$$
+
+with
+
+$$
+\sum_{k=0}^{9} P_\Theta(Y=k\mid X_i)=1.
+$$
+
+The predicted class is
+
+$$
+\widehat{y}_i
+=
+\arg\max_{k\in\{0,\ldots,9\}} P_\Theta(Y=k\mid X_i).
+$$
+
+A standard loss for this problem is multiclass cross-entropy:
+
+$$
+J(\Theta)
+=
+-
+\frac{1}{n}
+\sum_{i=1}^n
+\sum_{k=0}^{9}
+\mathbb{I}\{y_i=k\}
+\log P_\Theta(Y=k\mid X_i).
+$$
+
+This is the same loss used in softmax regression and many neural networks. The difference is the model architecture used to compute the logits before softmax.
+
+## Images as vectors versus images as arrays
+
+A $28\times 28$ image has $784$ pixels. One possible approach is to flatten the image into a vector
+
+$$
+\operatorname{vec}(X)\in \mathbb{R}^{784}.
+$$
+
+Then we can use a dense neural network:
+
+$$
+\operatorname{vec}(X)
+\mapsto
+W^{(1)}\operatorname{vec}(X)+b^{(1)}
+\mapsto
+\phi(\cdot)
+\mapsto
+\cdots
+\mapsto
+\widehat{p}\in\mathbb{R}^{10}.
+$$
+
+This works, but flattening loses the two-dimensional neighborhood structure. A pixel at row $10$, column $10$ is close to row $10$, column $11$, but after flattening this geometric relationship is only implicitly encoded by coordinate order.
+
+A CNN keeps the array structure and applies local filters directly to image patches.
+
+::: {.callout-note}
+Flattening is not wrong, but it throws away an important modeling bias. CNNs build the spatial bias into the architecture.
+:::
+
+## Why dense networks are expensive for images
+
+Suppose an RGB image has shape $224\times 224\times 3$. Flattening gives
+
+$$
+224\cdot 224\cdot 3=150{,}528
+$$
+
+input coordinates. A dense layer with $1000$ hidden units has
+
+$$
+150{,}528\cdot 1000+1000=150{,}529{,}000
+$$
+
+parameters.
+
+This is already very large for only one layer. More importantly, the model does not explicitly know that adjacent pixels form edges, corners, and textures.
+
+A convolutional layer with $32$ filters of size $3\times 3$ applied to an RGB image has
+
+$$
+3\cdot 3\cdot 3\cdot 32+32=896
+$$
+
+parameters. The same filters are reused at every spatial location.
+
+::: {.math-anchor}
+Convolutional layers reduce parameters by sharing weights across locations.
+:::
+
+## The basic two-dimensional operation
+
+In deep learning, what is often called convolution is technically **cross-correlation**. Given an input matrix $X$ and a kernel $K\in\mathbb{R}^{r\times s}$, the output feature map $Z$ is
+
+$$
+Z_{ij}
+=
+\sum_{a=0}^{r-1}\sum_{b=0}^{s-1}
+K_{ab}X_{i+a,j+b}.
+$$
+
+This formula slides the kernel over the image and takes a weighted sum of each local patch.
+
+In classical signal processing, convolution flips the kernel:
+
+$$
+(X*K)_{ij}
+=
+\sum_{a=0}^{r-1}\sum_{b=0}^{s-1}
+K_{ab}X_{i-a,j-b}.
+$$
+
+Most deep-learning libraries do not flip the kernel. Since the kernel is learned, this difference usually does not matter for model expressiveness. However, students should know the convention.
+
+::: {.callout-important}
+In CNNs, the operation usually called convolution is usually cross-correlation: slide, multiply, and sum.
+:::
+
+## A small hand calculation
+
+Let
+
+$$
+X=
+\begin{bmatrix}
+1&2&0\\
+0&1&3\\
+2&1&1
+\end{bmatrix},
+\qquad
+K=
+\begin{bmatrix}
+1&0\\
+0&-1
+\end{bmatrix}.
+$$
+
+Using valid $2\times 2$ cross-correlation, the output has shape $2\times 2$. The upper-left output is
+
+$$
+Z_{11}
+=
+1\cdot 1+0\cdot 2+0\cdot 0+(-1)\cdot 1
+=
+0.
+$$
+
+The upper-right output is
+
+$$
+Z_{12}
+=
+1\cdot 2+0\cdot 0+0\cdot 1+(-1)\cdot 3
+=
+-1.
+$$
+
+The lower-left output is
+
+$$
+Z_{21}
+=
+1\cdot 0+0\cdot 1+0\cdot 2+(-1)\cdot 1
+=
+-1.
+$$
+
+The lower-right output is
+
+$$
+Z_{22}
+=
+1\cdot 1+0\cdot 3+0\cdot 1+(-1)\cdot 1
+=
+0.
+$$
+
+Therefore
+
+$$
+Z=
+\begin{bmatrix}
+0&-1\\
+-1&0
+\end{bmatrix}.
+$$
+
+## Interactive example 1: convolution filters
+
+The following interactive example applies several common $3\times 3$ filters to a toy grayscale image. The goal is to see that a kernel is a local pattern detector.
+
+::: {.ml-interactive}
+<div id="cnn-filter-original" style="width:100%;height:330px;"></div>
+<div id="cnn-filter-output" style="width:100%;height:330px;"></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;align-items:center;">
+  <label>Filter:
+    <select id="cnn-filter-select">
+      <option value="identity">Identity</option>
+      <option value="blur">Mean blur</option>
+      <option value="vertical">Vertical edge</option>
+      <option value="horizontal">Horizontal edge</option>
+      <option value="laplacian">Laplacian edge</option>
+      <option value="sharpen">Sharpen</option>
+    </select>
+  </label>
+  <label>Input contrast: <span id="cnn-contrast-value">1.00</span>
+    <input id="cnn-contrast-slider" type="range" min="0.2" max="2.5" step="0.05" value="1.0">
+  </label>
+</div>
+<div id="cnn-filter-kernel" style="font-family:monospace;margin-top:0.75rem;"></div>
+<script>
+(function(){
+  const base = [
+    [0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,1,1,0,0,0],
+    [0,0,0,0,0,0,1,1,1,0,0,0],
+    [0,0,0,0,0,1,1,0,1,0,0,0],
+    [0,0,0,0,1,1,0,0,1,0,0,0],
+    [0,0,0,1,1,0,0,0,1,0,0,0],
+    [0,0,1,1,1,1,1,1,1,1,0,0],
+    [0,0,0,0,0,0,0,0,1,0,0,0],
+    [0,0,0,0,0,0,0,0,1,0,0,0],
+    [0,0,0,0,0,0,0,0,1,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0]
+  ];
+  const kernels = {
+    identity: [[0,0,0],[0,1,0],[0,0,0]],
+    blur: [[1/9,1/9,1/9],[1/9,1/9,1/9],[1/9,1/9,1/9]],
+    vertical: [[-1,0,1],[-1,0,1],[-1,0,1]],
+    horizontal: [[-1,-1,-1],[0,0,0],[1,1,1]],
+    laplacian: [[0,-1,0],[-1,4,-1],[0,-1,0]],
+    sharpen: [[0,-1,0],[-1,5,-1],[0,-1,0]]
+  };
+  function clamp(x){ return Math.max(0, Math.min(1, x)); }
+  function pad(A){
+    const H=A.length, W=A[0].length;
+    const B=[];
+    for(let i=0;i<H+2;i++){
+      const row=[];
+      for(let j=0;j<W+2;j++){
+        if(i===0 || j===0 || i===H+1 || j===W+1) row.push(0);
+        else row.push(A[i-1][j-1]);
+      }
+      B.push(row);
+    }
+    return B;
+  }
+  function correlateSame(A,K){
+    const P=pad(A), H=A.length, W=A[0].length, out=[];
+    for(let i=0;i<H;i++){
+      const row=[];
+      for(let j=0;j<W;j++){
+        let s=0;
+        for(let a=0;a<3;a++) for(let b=0;b<3;b++) s += K[a][b]*P[i+a][j+b];
+        row.push(s);
+      }
+      out.push(row);
+    }
+    return out;
+  }
+  function update(){
+    if(typeof Plotly === 'undefined') return;
+    const filter = document.getElementById('cnn-filter-select').value;
+    const contrast = Number(document.getElementById('cnn-contrast-slider').value);
+    document.getElementById('cnn-contrast-value').textContent = contrast.toFixed(2);
+    const X = base.map(row => row.map(v => clamp(contrast*v)));
+    const K = kernels[filter];
+    const Y = correlateSame(X,K);
+    const flat = Y.flat();
+    const maxAbs = Math.max(1e-9, ...flat.map(v=>Math.abs(v)));
+    const Yscaled = Y.map(row => row.map(v => v/maxAbs));
+    Plotly.react('cnn-filter-original', [{z:X, type:'heatmap', colorscale:'Greys', showscale:true}], {
+      title:'Input image matrix', xaxis:{visible:false}, yaxis:{visible:false, autorange:'reversed'}, margin:{t:40,l:20,r:20,b:20}
+    }, {responsive:true});
+    Plotly.react('cnn-filter-output', [{z:Yscaled, type:'heatmap', colorscale:'RdBu', zmin:-1, zmax:1, showscale:true}], {
+      title:'Filtered feature map, rescaled to [-1,1]', xaxis:{visible:false}, yaxis:{visible:false, autorange:'reversed'}, margin:{t:40,l:20,r:20,b:20}
+    }, {responsive:true});
+    document.getElementById('cnn-filter-kernel').textContent =
+      'Kernel = [' + K.map(row => '[' + row.map(v => Number(v).toFixed(2)).join(', ') + ']').join(', ') + ']';
+  }
+  document.getElementById('cnn-filter-select').addEventListener('change', update);
+  document.getElementById('cnn-contrast-slider').addEventListener('input', update);
+  update();
+})();
+</script>
+:::
+
+The vertical and horizontal edge filters respond to changes in different directions. A learned CNN filter behaves similarly, except that the entries of the kernel are learned from data rather than chosen by hand.
+
+## Output shape: valid convolution
+
+Assume an input image has height $H$ and width $W$. A kernel has height $F_h$ and width $F_w$. If we use no padding and stride $1$, then the output shape is
+
+$$
+(H-F_h+1)\times (W-F_w+1).
+$$
+
+For example, a $28\times 28$ image convolved with a $3\times 3$ kernel gives
+
+$$
+(28-3+1)\times (28-3+1)=26\times 26.
+$$
+
+This is called **valid convolution** because only positions where the entire kernel fits inside the image are used.
+
+## Padding and stride
+
+CNNs usually use two additional hyperparameters.
+
+**Padding** adds artificial border pixels, usually zeros, around the image. If padding size is $P$, then the effective input height becomes $H+2P$ and the effective input width becomes $W+2P$.
+
+**Stride** is the step size used when sliding the kernel. If stride is $S$, then the output height is
+
+$$
+H_{\text{out}}
+=
+\left\lfloor \frac{H+2P-F_h}{S}\right\rfloor+1,
+$$
+
+and the output width is
+
+$$
+W_{\text{out}}
+=
+\left\lfloor \frac{W+2P-F_w}{S}\right\rfloor+1.
+$$
+
+When $F_h=F_w=F$, this is often written as
+
+$$
+\text{output size}
+=
+\left\lfloor \frac{N+2P-F}{S}\right\rfloor+1.
+$$
+
+::: {.callout-warning}
+Most CNN implementation errors are shape errors. Always compute output shapes before writing code.
+:::
+
+## Interactive example 2: convolution output-size calculator
+
+Use the sliders to see how image size, kernel size, padding, and stride determine the output size.
+
+::: {.ml-interactive}
+<div id="cnn-shape-plot" style="width:100%;height:420px;"></div>
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:0.75rem;align-items:center;">
+  <label>Input size $N$: <span id="cnn-N-value">28</span>
+    <input id="cnn-N-slider" type="range" min="8" max="64" step="1" value="28">
+  </label>
+  <label>Kernel size $F$: <span id="cnn-F-value">3</span>
+    <input id="cnn-F-slider" type="range" min="1" max="11" step="2" value="3">
+  </label>
+  <label>Padding $P$: <span id="cnn-P-value">1</span>
+    <input id="cnn-P-slider" type="range" min="0" max="8" step="1" value="1">
+  </label>
+  <label>Stride $S$: <span id="cnn-S-value">1</span>
+    <input id="cnn-S-slider" type="range" min="1" max="5" step="1" value="1">
+  </label>
+</div>
+<div id="cnn-shape-summary" style="font-weight:600;margin-top:0.75rem;"></div>
+<script>
+(function(){
+  function update(){
+    if(typeof Plotly === 'undefined') return;
+    const N = Number(document.getElementById('cnn-N-slider').value);
+    const F = Number(document.getElementById('cnn-F-slider').value);
+    const P = Number(document.getElementById('cnn-P-slider').value);
+    const S = Number(document.getElementById('cnn-S-slider').value);
+    document.getElementById('cnn-N-value').textContent = N;
+    document.getElementById('cnn-F-value').textContent = F;
+    document.getElementById('cnn-P-value').textContent = P;
+    document.getElementById('cnn-S-value').textContent = S;
+    const raw = (N + 2*P - F)/S + 1;
+    const out = Math.floor((N + 2*P - F)/S) + 1;
+    const valid = N + 2*P >= F;
+    const traces = [
+      {x:[0,N,N,0,0], y:[0,0,N,N,0], mode:'lines', fill:'toself', name:'Original input'},
+      {x:[-P,N+P,N+P,-P,-P], y:[-P,-P,N+P,N+P,-P], mode:'lines', name:'Padded input'},
+      {x:[0,F,F,0,0], y:[0,0,F,F,0], mode:'lines', fill:'toself', name:'One kernel window'}
+    ];
+    const layout = {
+      title:'Input, padding, and first kernel window',
+      xaxis:{title:'column', range:[-P-2,N+P+2], scaleanchor:'y'},
+      yaxis:{title:'row', range:[-P-2,N+P+2]},
+      margin:{t:50,l:50,r:20,b:50}
+    };
+    Plotly.react('cnn-shape-plot', traces, layout, {responsive:true});
+    document.getElementById('cnn-shape-summary').textContent = valid ?
+      `Output size = floor((${N}+2·${P}-${F})/${S})+1 = ${out}. Raw value before floor: ${raw.toFixed(2)}.` :
+      `Invalid shape: the padded input size ${N+2*P} is smaller than the kernel size ${F}.`;
+  }
+  ['cnn-N-slider','cnn-F-slider','cnn-P-slider','cnn-S-slider'].forEach(id => document.getElementById(id).addEventListener('input', update));
+  update();
+})();
+</script>
+:::
+
+A common convention is **same padding** with stride $1$, where padding is chosen so that output height and width match the input height and width. For an odd kernel size $F$, this is achieved by
+
+$$
+P=\frac{F-1}{2}.
+$$
+
+For example, a $3\times 3$ kernel with $P=1$ and $S=1$ preserves spatial size.
+
+## Channels and feature maps
+
+Real CNNs usually process tensors, not just matrices. Suppose the input has $C_{\text{in}}$ channels:
+
+$$
+X\in \mathbb{R}^{H\times W\times C_{\text{in}}}.
+$$
+
+A single convolutional filter must have one small kernel for each input channel:
+
+$$
+K\in \mathbb{R}^{F_h\times F_w\times C_{\text{in}}}.
+$$
+
+The output of one filter is one feature map:
+
+$$
+Z_{ij}
+=
+\sum_{a=0}^{F_h-1}
+\sum_{b=0}^{F_w-1}
+\sum_{c=1}^{C_{\text{in}}}
+K_{abc}X_{i+a,j+b,c}+b.
+$$
+
+If we use $C_{\text{out}}$ filters, then the output tensor has shape
+
+$$
+H_{\text{out}}\times W_{\text{out}}\times C_{\text{out}}.
+$$
+
+The number of parameters in the convolutional layer is
+
+$$
+F_hF_wC_{\text{in}}C_{\text{out}}+C_{\text{out}}.
+$$
+
+The final $+C_{\text{out}}$ is the bias term, one bias for each output channel.
+
+## Sparse connectivity and parameter sharing
+
+A dense layer connects every input coordinate to every output coordinate. A convolutional layer connects each output location only to a local patch of the input.
+
+This is **sparse connectivity**. For a $3\times 3$ kernel, each output pixel depends on only $9$ spatial locations per channel, not on every pixel in the image.
+
+The same kernel is used at every location. This is **parameter sharing**. If a filter detects a vertical edge, it can detect that edge near the top-left, center, or bottom-right of the image.
+
+These two ideas are why CNNs are effective for images:
+
+$$
+\text{local receptive fields} + \text{shared weights} = \text{efficient spatial learning}.
+$$
+
+## Translation equivariance
+
+Let $T$ be an operator that shifts an image. A convolution layer $C$ is approximately translation equivariant:
+
+$$
+C(TX)=T(CX).
+$$
+
+This means that if the input image shifts, the feature map shifts in the same way. The detector still responds to the same local pattern.
+
+Pooling and later layers can create approximate translation invariance: the model may classify an object similarly even if it moves slightly.
+
+::: {.callout-note}
+Equivariance means the output changes predictably when the input changes. Invariance means the output stays the same.
+:::
+
+## Nonlinearity after convolution
+
+A convolution is linear in the input. If we stack only convolutional layers without nonlinear activations, the total operation is still linear. Therefore CNNs use activation functions such as ReLU:
+
+$$
+A_{ijc}=\operatorname{ReLU}(Z_{ijc})=\max\{0,Z_{ijc}\}.
+$$
+
+A typical block is
+
+$$
+\text{convolution} \rightarrow \text{activation} \rightarrow \text{pooling or normalization}.
+$$
+
+In modern CNNs, ReLU and its variants are common because they are simple, computationally efficient, and reduce vanishing-gradient behavior compared with saturating activations.
+
+## Pooling layers
+
+Pooling reduces spatial resolution while keeping important local information. The most common version is max pooling.
+
+For a $2\times 2$ window, max pooling computes
+
+$$
+Y_{ijc}
+=
+\max\{A_{2i,2j,c},A_{2i+1,2j,c},A_{2i,2j+1,c},A_{2i+1,2j+1,c}\}.
+$$
+
+Average pooling instead takes the average of the local window.
+
+Pooling helps with:
+
+1. reducing computation;
+2. increasing the effective receptive field;
+3. creating some robustness to small shifts;
+4. controlling overfitting by reducing spatial size.
+
+However, excessive pooling can destroy information, especially in tasks requiring precise location, such as segmentation.
+
+## A standard CNN classifier
+
+A simple CNN for image classification may have the following structure:
+
+$$
+X
+\rightarrow
+\operatorname{Conv}_{3\times 3,32}
+\rightarrow
+\operatorname{ReLU}
+\rightarrow
+\operatorname{MaxPool}_{2\times 2}
+\rightarrow
+\operatorname{Conv}_{3\times 3,64}
+\rightarrow
+\operatorname{ReLU}
+\rightarrow
+\operatorname{MaxPool}_{2\times 2}
+\rightarrow
+\operatorname{Flatten}
+\rightarrow
+\operatorname{Dense}
+\rightarrow
+\operatorname{Softmax}.
+$$
+
+For $K$ classes, the final dense layer produces logits
+
+$$
+z\in\mathbb{R}^K,
+$$
+
+and softmax gives class probabilities
+
+$$
+\widehat{p}_k
+=
+\frac{e^{z_k}}{\sum_{j=1}^{K} e^{z_j}}.
+$$
+
+The model is trained by minimizing cross-entropy:
+
+$$
+J(\Theta)
+=
+-
+\frac{1}{n}\sum_{i=1}^n\log \widehat{p}_{i,y_i}.
+$$
+
+## Interactive example 3: CNN shape and parameter count
+
+This example compares a first convolutional layer with a dense layer applied to a flattened image. Notice how parameter sharing changes the scale of the model.
+
+::: {.ml-interactive}
+<div id="cnn-params-plot" style="width:100%;height:460px;"></div>
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:0.75rem;align-items:center;">
+  <label>Image size $N$: <span id="cnn-param-N-value">28</span>
+    <input id="cnn-param-N-slider" type="range" min="16" max="128" step="4" value="28">
+  </label>
+  <label>Input channels: <span id="cnn-param-Cin-value">1</span>
+    <input id="cnn-param-Cin-slider" type="range" min="1" max="3" step="1" value="1">
+  </label>
+  <label>Filters: <span id="cnn-param-Cout-value">32</span>
+    <input id="cnn-param-Cout-slider" type="range" min="4" max="128" step="4" value="32">
+  </label>
+  <label>Kernel $F$: <span id="cnn-param-F-value">3</span>
+    <input id="cnn-param-F-slider" type="range" min="1" max="11" step="2" value="3">
+  </label>
+</div>
+<div id="cnn-param-summary" style="font-weight:600;margin-top:0.75rem;"></div>
+<script>
+(function(){
+  function update(){
+    if(typeof Plotly === 'undefined') return;
+    const N = Number(document.getElementById('cnn-param-N-slider').value);
+    const Cin = Number(document.getElementById('cnn-param-Cin-slider').value);
+    const Cout = Number(document.getElementById('cnn-param-Cout-slider').value);
+    const F = Number(document.getElementById('cnn-param-F-slider').value);
+    document.getElementById('cnn-param-N-value').textContent = N;
+    document.getElementById('cnn-param-Cin-value').textContent = Cin;
+    document.getElementById('cnn-param-Cout-value').textContent = Cout;
+    document.getElementById('cnn-param-F-value').textContent = F;
+    const convParams = F*F*Cin*Cout + Cout;
+    const denseParams = N*N*Cin*Cout + Cout;
+    const reduction = denseParams/convParams;
+    const bars = [{
+      x:['Convolutional layer','Dense layer to same number of units'],
+      y:[convParams,denseParams],
+      type:'bar',
+      text:[convParams.toLocaleString(),denseParams.toLocaleString()],
+      textposition:'auto'
+    }];
+    const layout = {
+      title:'Parameter count comparison',
+      yaxis:{title:'number of parameters', type:'log'},
+      margin:{t:50,l:70,r:20,b:80}
+    };
+    Plotly.react('cnn-params-plot', bars, layout, {responsive:true});
+    document.getElementById('cnn-param-summary').textContent =
+      `Conv parameters = ${F}×${F}×${Cin}×${Cout}+${Cout} = ${convParams.toLocaleString()}. ` +
+      `Dense comparison = ${N}×${N}×${Cin}×${Cout}+${Cout} = ${denseParams.toLocaleString()}. ` +
+      `Dense has about ${reduction.toFixed(1)} times more parameters.`;
+  }
+  ['cnn-param-N-slider','cnn-param-Cin-slider','cnn-param-Cout-slider','cnn-param-F-slider'].forEach(id => document.getElementById(id).addEventListener('input', update));
+  update();
+})();
+</script>
+:::
+
+This parameter difference is one reason CNNs can be trained on images with far fewer examples than a comparable dense architecture would require.
+
+## Receptive fields
+
+The receptive field of a unit is the region of the original input that can influence it.
+
+In the first convolutional layer with a $3\times 3$ kernel, each output value sees a $3\times 3$ patch. In the next convolutional layer, each output value sees a patch of the previous feature map, and therefore a larger region of the original image.
+
+Stacking convolutional layers creates hierarchical features:
+
+$$
+\text{pixels}
+\rightarrow
+\text{edges}
+\rightarrow
+\text{corners and textures}
+\rightarrow
+\text{parts}
+\rightarrow
+\text{objects}.
+$$
+
+This hierarchy is one of the central ideas in deep learning for images.
+
+## Backpropagation through a convolution layer
+
+Modern libraries compute these derivatives automatically, but students should understand the structure.
+
+Consider a single-channel valid cross-correlation layer:
+
+$$
+Z_{ij}=\sum_{a=0}^{F_h-1}\sum_{b=0}^{F_w-1}K_{ab}X_{i+a,j+b}+b.
+$$
+
+Suppose the upstream derivative is
+
+$$
+G_{ij}=\frac{\partial J}{\partial Z_{ij}}.
+$$
+
+Then the derivative with respect to a kernel entry is
+
+$$
+\frac{\partial J}{\partial K_{ab}}
+=
+\sum_{i,j}G_{ij}X_{i+a,j+b}.
+$$
+
+The derivative with respect to the bias is
+
+$$
+\frac{\partial J}{\partial b}
+=
+\sum_{i,j}G_{ij}.
+$$
+
+The derivative with respect to an input pixel $X_{uv}$ collects contributions from all output locations whose convolution window included that pixel.
+
+::: {.math-anchor}
+Backpropagation through convolution is still the chain rule. The only new issue is summing over all spatial locations where a shared parameter was used.
+:::
+
+This explains why shared weights lead to gradients that sum information from many locations.
+
+## Normalization, dropout, and data augmentation
+
+CNNs often overfit when the dataset is small. Several tools are commonly used.
+
+**Batch normalization** normalizes activations within mini-batches and can make optimization easier.
+
+**Dropout** randomly sets some activations to zero during training, encouraging the network not to rely too heavily on one path.
+
+**Data augmentation** creates modified versions of training images, such as random crops, flips, rotations, brightness changes, or small translations.
+
+Mathematically, augmentation changes the empirical-risk objective from fitting only the original images to fitting a family of transformed images:
+
+$$
+J(\Theta)
+=
+\frac{1}{n}\sum_{i=1}^n
+\mathbb{E}_{T\sim \mathcal{A}}
+\left[
+L(h_\Theta(TX_i),y_i)
+\right],
+$$
+
+where $\mathcal{A}$ is a distribution of label-preserving transformations.
+
+::: {.callout-caution}
+Augmentation must preserve labels. A horizontal flip is safe for many natural images, but it may not be safe for handwritten digits, medical images, or scientific images.
+:::
+
+## Image classification workflow
+
+A CNN project should follow a reproducible workflow.
+
+1. **Define the task.** What is the input image? What is the label? What counts as success?
+2. **Split the data.** Create train, validation, and test sets before tuning.
+3. **Inspect images.** Look for corrupt files, duplicates, label errors, imbalance, and artifacts.
+4. **Build a baseline.** Try logistic regression on flattened pixels or a small dense network.
+5. **Train a small CNN.** Keep the first CNN simple and interpretable.
+6. **Evaluate.** Use accuracy, confusion matrix, precision/recall, ROC/AUC when appropriate.
+7. **Diagnose errors.** Inspect misclassified examples and check for data leakage.
+8. **Improve carefully.** Use augmentation, regularization, transfer learning, or architecture changes.
+9. **Report honestly.** Separate validation results from final test results.
+
+## Common CNN mistakes
+
+| Mistake | Why it matters | How to check |
+|---|---|---|
+| Wrong tensor order | PyTorch uses `(N,C,H,W)`, TensorFlow often uses `(N,H,W,C)` | print shapes at every step |
+| No separate test set | final reported performance becomes optimistic | freeze a test set before tuning |
+| Data leakage through augmentation | transformed versions of same image appear in train and test | split before augmentation |
+| Labels shifted by one | model appears to fail mysteriously | inspect file paths and label indices |
+| Forgetting normalization | optimization becomes unstable | check pixel min/max and mean/std |
+| Too large a model | memorizes small data | compare train and validation curves |
+| Misusing accuracy on imbalance | high accuracy may hide poor recall | use confusion matrix and class metrics |
+| Not saving random seeds | results are hard to reproduce | set seeds and report software versions |
+
+## Python example 1: representing an image as a matrix
+
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+
+# A tiny toy image: a bright diagonal pattern
+X = np.array([
+    [0, 0, 0, 0, 1],
+    [0, 0, 0, 1, 0],
+    [0, 0, 1, 0, 0],
+    [0, 1, 0, 0, 0],
+    [1, 0, 0, 0, 0],
+], dtype=float)
+
+print("Image shape:", X.shape)
+print(X)
+
+plt.imshow(X, cmap="gray")
+plt.title("A 5 by 5 grayscale image")
+plt.axis("off")
+plt.show()
+```
+
+The matrix representation is not merely a programming convenience. It is the mathematical object that convolution acts on.
+
+## Python example 2: manual two-dimensional cross-correlation
+
+```{python}
+import numpy as np
+
+def corr2d_valid(X, K):
+    """Valid 2D cross-correlation for a single-channel image."""
+    H, W = X.shape
+    Fh, Fw = K.shape
+    out_h = H - Fh + 1
+    out_w = W - Fw + 1
+    Z = np.zeros((out_h, out_w))
+
+    for i in range(out_h):
+        for j in range(out_w):
+            patch = X[i:i+Fh, j:j+Fw]
+            Z[i, j] = np.sum(patch * K)
+    return Z
+
+X = np.array([
+    [1, 2, 0],
+    [0, 1, 3],
+    [2, 1, 1]
+], dtype=float)
+
+K = np.array([
+    [1, 0],
+    [0, -1]
+], dtype=float)
+
+Z = corr2d_valid(X, K)
+print(Z)
+```
+
+This is the core computation of a convolutional layer before adding channels, biases, nonlinearities, and batches.
+
+## Python example 3: padding, stride, and output shape
+
+```{python}
+def conv_output_size(N, F, P=0, S=1):
+    return (N + 2 * P - F) // S + 1
+
+for F in [1, 3, 5]:
+    for P in [0, (F - 1) // 2]:
+        print(f"N=28, F={F}, P={P}, S=1 -> output size {conv_output_size(28, F, P, 1)}")
+```
+
+Before building a CNN, students should compute the shape after each layer. This prevents many debugging sessions.
+
+## Python example 4: same padding for a single-channel image
+
+```{python}
+def pad2d(X, P):
+    return np.pad(X, pad_width=((P, P), (P, P)), mode="constant", constant_values=0)
+
+def corr2d_same(X, K):
+    Fh, Fw = K.shape
+    assert Fh == Fw and Fh % 2 == 1, "Use an odd square kernel."
+    P = (Fh - 1) // 2
+    return corr2d_valid(pad2d(X, P), K)
+
+X = np.random.default_rng(0).normal(size=(6, 6))
+K = np.array([[0, -1, 0], [-1, 4, -1], [0, -1, 0]], dtype=float)
+
+Y = corr2d_same(X, K)
+print("input shape:", X.shape)
+print("output shape:", Y.shape)
+```
+
+Same padding with an odd kernel and stride $1$ preserves height and width.
+
+## Python example 5: multiple input and output channels
+
+```{python}
+def conv2d_multi_channel_valid(X, K, b=None):
+    """
+    X shape: (H, W, C_in)
+    K shape: (Fh, Fw, C_in, C_out)
+    b shape: (C_out,)
+    Returns Z shape: (H-Fh+1, W-Fw+1, C_out)
+    """
+    H, W, C_in = X.shape
+    Fh, Fw, C_in_K, C_out = K.shape
+    assert C_in == C_in_K
+
+    out_h = H - Fh + 1
+    out_w = W - Fw + 1
+    Z = np.zeros((out_h, out_w, C_out))
+
+    if b is None:
+        b = np.zeros(C_out)
+
+    for i in range(out_h):
+        for j in range(out_w):
+            patch = X[i:i+Fh, j:j+Fw, :]
+            for c_out in range(C_out):
+                Z[i, j, c_out] = np.sum(patch * K[:, :, :, c_out]) + b[c_out]
+    return Z
+
+rng = np.random.default_rng(42)
+X = rng.normal(size=(8, 8, 3))          # small RGB-like image
+K = rng.normal(size=(3, 3, 3, 4))       # 4 filters, each sees all 3 channels
+b = rng.normal(size=(4,))
+Z = conv2d_multi_channel_valid(X, K, b)
+
+print("input shape:", X.shape)
+print("kernel shape:", K.shape)
+print("output shape:", Z.shape)
+print("parameters:", np.prod(K.shape) + b.size)
+```
+
+The output channel count equals the number of filters.
+
+## Python example 6: max pooling
+
+```{python}
+def max_pool2d(X, pool_size=2, stride=2):
+    """Max pooling for a single-channel image."""
+    H, W = X.shape
+    out_h = (H - pool_size) // stride + 1
+    out_w = (W - pool_size) // stride + 1
+    Y = np.zeros((out_h, out_w))
+
+    for i in range(out_h):
+        for j in range(out_w):
+            row = i * stride
+            col = j * stride
+            patch = X[row:row+pool_size, col:col+pool_size]
+            Y[i, j] = np.max(patch)
+    return Y
+
+X = np.array([
+    [1, 3, 2, 0],
+    [4, 6, 5, 1],
+    [0, 2, 8, 7],
+    [1, 3, 4, 9]
+], dtype=float)
+
+print(max_pool2d(X, pool_size=2, stride=2))
+```
+
+Max pooling keeps the strongest response in each local window.
+
+## Python example 7: a small CNN in PyTorch
+
+The following code is intended for a Python lab or Colab notebook. It uses PyTorch and can be adapted to MNIST, Fashion-MNIST, or a custom image dataset.
+
+```{python}
+#| eval: false
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+from torch.utils.data import DataLoader
+from torchvision import datasets, transforms
+
+transform = transforms.Compose([
+    transforms.ToTensor(),
+    transforms.Normalize((0.5,), (0.5,))
+])
+
+train_data = datasets.FashionMNIST(
+    root="data", train=True, download=True, transform=transform
+)
+test_data = datasets.FashionMNIST(
+    root="data", train=False, download=True, transform=transform
+)
+
+train_loader = DataLoader(train_data, batch_size=64, shuffle=True)
+test_loader = DataLoader(test_data, batch_size=256, shuffle=False)
+
+class SmallCNN(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.conv1 = nn.Conv2d(in_channels=1, out_channels=16, kernel_size=3, padding=1)
+        self.conv2 = nn.Conv2d(in_channels=16, out_channels=32, kernel_size=3, padding=1)
+        self.pool = nn.MaxPool2d(kernel_size=2, stride=2)
+        self.fc1 = nn.Linear(32 * 7 * 7, 128)
+        self.fc2 = nn.Linear(128, 10)
+
+    def forward(self, x):
+        # x shape: (batch, 1, 28, 28)
+        x = self.pool(F.relu(self.conv1(x)))  # (batch, 16, 14, 14)
+        x = self.pool(F.relu(self.conv2(x)))  # (batch, 32, 7, 7)
+        x = torch.flatten(x, start_dim=1)
+        x = F.relu(self.fc1(x))
+        x = self.fc2(x)                       # logits, not probabilities
+        return x
+
+model = SmallCNN()
+optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
+criterion = nn.CrossEntropyLoss()
+
+for epoch in range(3):
+    model.train()
+    total_loss = 0.0
+    for X_batch, y_batch in train_loader:
+        optimizer.zero_grad()
+        logits = model(X_batch)
+        loss = criterion(logits, y_batch)
+        loss.backward()
+        optimizer.step()
+        total_loss += loss.item() * X_batch.size(0)
+
+    print(f"epoch {epoch+1}: train loss = {total_loss / len(train_data):.4f}")
+```
+
+Notice that `nn.CrossEntropyLoss()` expects logits, not softmax probabilities. It applies a numerically stable log-softmax internally.
+
+## Python example 8: evaluating a CNN classifier
+
+```{python}
+#| eval: false
+from sklearn.metrics import classification_report, confusion_matrix
+import numpy as np
+
+model.eval()
+y_true = []
+y_pred = []
+
+with torch.no_grad():
+    for X_batch, y_batch in test_loader:
+        logits = model(X_batch)
+        preds = logits.argmax(dim=1)
+        y_true.extend(y_batch.cpu().numpy())
+        y_pred.extend(preds.cpu().numpy())
+
+y_true = np.array(y_true)
+y_pred = np.array(y_pred)
+
+print(confusion_matrix(y_true, y_pred))
+print(classification_report(y_true, y_pred))
+```
+
+For final projects, students should include not only accuracy but also confusion matrices and representative misclassified images.
+
+## Python example 9: visualizing learned filters
+
+```{python}
+#| eval: false
+import matplotlib.pyplot as plt
+
+filters = model.conv1.weight.detach().cpu().numpy()  # shape: (16, 1, 3, 3)
+
+fig, axes = plt.subplots(4, 4, figsize=(6, 6))
+for ax, filt in zip(axes.ravel(), filters):
+    ax.imshow(filt[0], cmap="gray")
+    ax.axis("off")
+plt.suptitle("First-layer learned convolution filters")
+plt.show()
+```
+
+First-layer filters often resemble edge, blob, or contrast detectors. Later layers become harder to interpret directly because they operate on learned feature maps rather than raw pixels.
+
+## CNNs beyond classification
+
+CNNs are not only for image classification.
+
+### Object detection
+
+Object detection predicts both labels and bounding boxes:
+
+$$
+X \mapsto \{(\widehat{c}_m,\widehat{B}_m):m=1,\ldots,M\},
+$$
+
+where $\widehat{c}_m$ is a class and $\widehat{B}_m$ is a bounding box.
+
+### Semantic segmentation
+
+Semantic segmentation predicts a class for each pixel:
+
+$$
+X\in\mathbb{R}^{H\times W\times C}
+\mapsto
+\widehat{Y}\in\{1,\ldots,K\}^{H\times W}.
+$$
+
+This task needs spatial precision, so architectures often use encoder-decoder structures and skip connections.
+
+### Scientific and medical images
+
+CNNs can be applied to microscopy, satellite images, CT scans, MRI images, materials images, or mathematical simulations. In these settings, project evaluation must be especially careful because datasets may be small, imbalanced, correlated, or domain-specific.
+
+::: {.callout-important}
+For scientific image projects, the train/test split should respect the real data-generating process. Do not let images from the same patient, experiment, subject, or simulation run appear in both train and test sets.
+:::
+
+## Baselines for CNN projects
+
+A CNN should not be the first and only model. A strong project compares against simpler baselines.
+
+Possible baselines include:
+
+1. majority-class prediction;
+2. logistic regression on flattened pixels;
+3. PCA plus logistic regression;
+4. small dense neural network;
+5. small CNN trained from scratch;
+6. pretrained CNN with transfer learning.
+
+The baseline question is:
+
+::: {.math-anchor}
+How much performance is gained by using spatial convolution rather than treating the image as an ordinary vector?
+:::
+
+## AI-assisted learning: good and bad prompts
+
+::: {.ai-box}
+**Weak prompt:**  
+"Write CNN code for my image project."
+
+This is too broad. The AI may invent assumptions about image size, labels, folder structure, loss function, and evaluation.
+
+**Better prompt:**  
+"I am building a CNN for a 4-class grayscale image classification problem. Each image is 64 by 64. Please design a small PyTorch model and show the tensor shape after each layer. Use logits with `CrossEntropyLoss`. Do not include data loading yet."
+
+**Verification rule:**  
+Before trusting CNN code, check the input tensor order, the output logits shape, the loss-function expectation, and the train/validation/test split.
+:::
+
+## AI-assisted debugging checklist
+
+When using AI tools to debug CNNs, ask for shape checks explicitly.
+
+::: {.ai-box}
+**Prompt for shape debugging:**  
+"Here is my PyTorch CNN. Please compute the shape after every layer for an input batch of shape `(32, 3, 64, 64)`. If there is a mismatch before the first linear layer, identify the exact layer where it occurs."
+:::
+
+A good AI-generated answer should include a table like this:
+
+| Layer | Output shape |
+|---|---|
+| input | `(32, 3, 64, 64)` |
+| conv1 | `(32, C1, H1, W1)` |
+| pool1 | `(32, C1, H2, W2)` |
+| conv2 | `(32, C2, H3, W3)` |
+| flatten | `(32, C2 H3 W3)` |
+| output logits | `(32, K)` |
+
+If the answer skips shapes, ask again. Shape discipline is part of mathematical discipline.
+
+## AI-assisted explanation prompt
+
+::: {.ai-box}
+**Prompt for conceptual understanding:**  
+"Explain convolutional neural networks using the applied-math template data → model → loss → optimization → prediction. Include the formula for a convolution layer, the output shape formula, and one reason CNNs use fewer parameters than dense networks."
+:::
+
+Use this prompt after you have studied the chapter. Then verify each formula manually.
+
+## Exercises
+
+### Conceptual exercises
+
+1. Explain why flattening a $28\times 28$ image into a vector loses spatial structure.
+2. What are the three main inductive biases of CNNs?
+3. Distinguish convolution, cross-correlation, and the deep-learning convention.
+4. Explain the difference between translation equivariance and translation invariance.
+5. Why does a convolutional layer have fewer parameters than a dense layer?
+6. Why is ReLU usually applied after convolution?
+7. Explain how max pooling changes spatial size and model behavior.
+8. Why should scientific-image projects avoid splitting correlated images across train and test sets?
+
+### Mathematical exercises
+
+9. Let $X\in\mathbb{R}^{32\times 32}$ and use a $5\times 5$ kernel with no padding and stride $1$. What is the output shape?
+10. Let $X\in\mathbb{R}^{64\times 64}$, kernel size $F=3$, padding $P=1$, stride $S=2$. Compute the output size.
+11. A convolutional layer has $C_{\text{in}}=3$, $C_{\text{out}}=64$, and kernel size $7\times 7$. How many parameters does it have?
+12. Compare the parameter count in Exercise 11 to a dense layer mapping a flattened $224\times 224\times 3$ image to $64$ hidden units.
+13. For a valid convolution layer
+
+$$
+Z_{ij}=\sum_{a,b}K_{ab}X_{i+a,j+b},
+$$
+
+derive
+
+$$
+\frac{\partial J}{\partial K_{ab}}
+=
+\sum_{i,j}\frac{\partial J}{\partial Z_{ij}}X_{i+a,j+b}.
+$$
+
+14. Show that a convolution layer without activation is linear in the input.
+15. Explain why stacking linear convolutional layers without nonlinearities still gives a linear operation.
+
+### Coding exercises
+
+16. Implement valid convolution for a single-channel image using NumPy.
+17. Implement same padding and verify that a $3\times 3$ kernel preserves spatial shape.
+18. Implement max pooling for a three-channel tensor.
+19. Build a small CNN for Fashion-MNIST or another small image dataset.
+20. Plot training and validation curves. Identify whether the model is underfitting or overfitting.
+21. Compute a confusion matrix and inspect at least ten misclassified images.
+22. Compare logistic regression on flattened pixels with a small CNN.
+23. Modify the CNN by changing kernel size, number of filters, or pooling. Report validation performance.
+24. Use data augmentation and discuss whether each augmentation is label-preserving.
+
+## Project connection
+
+This chapter is especially important for final projects involving images. A strong CNN project should include:
+
+1. a clear image task and label definition;
+2. a careful train/validation/test split;
+3. a baseline model that does not use convolution;
+4. a small CNN trained from scratch;
+5. possibly a pretrained CNN or transfer-learning model;
+6. correct metrics for the project goal;
+7. error analysis using misclassified examples;
+8. a reproducible notebook and GitHub repository;
+9. an honest discussion of limitations.
+
+Possible final-project directions include:
+
+- handwritten digit or symbol classification;
+- medical image classification;
+- satellite or geospatial image classification;
+- materials or microscopy image classification;
+- quality-control image inspection;
+- art/style/image-feature classification;
+- CNN feature extraction followed by clustering or PCA;
+- comparison between CNNs and classical methods such as SVM or random forest on image features.
+
+::: {.callout-tip}
+For a first CNN project, start small. A carefully evaluated small CNN is better than a large architecture with unclear data splitting and unreliable metrics.
+:::
+
+## Chapter summary
+
+A convolutional neural network is a neural network designed for structured array data such as images. Its main operation is a learned local filter applied across spatial locations. CNNs exploit locality, parameter sharing, and hierarchical composition.
+
+The central mathematical ideas are:
+
+$$
+Z_{ij}
+=
+\sum_{a,b,c}K_{abc}X_{i+a,j+b,c}+b,
+$$
+
+$$
+H_{\text{out}}
+=
+\left\lfloor \frac{H+2P-F_h}{S}\right\rfloor+1,
+\qquad
+W_{\text{out}}
+=
+\left\lfloor \frac{W+2P-F_w}{S}\right\rfloor+1,
+$$
+
+and
+
+$$
+\#\text{parameters}=F_hF_wC_{\text{in}}C_{\text{out}}+C_{\text{out}}.
+$$
+
+For classification, the CNN usually ends with logits, softmax probabilities, and cross-entropy loss. Training uses the same backpropagation principle from Chapter 15, with gradients summed across spatial locations because convolutional filters are shared.
+
+CNNs are powerful, but project success depends on careful data splitting, appropriate baselines, correct metrics, and honest error analysis.

@@ -1,0 +1,1263 @@
+# Spectral Clustering and Graph-Based Learning
+
+::: {.ml-note}
+**Source lecture-note connection:** Section 19, *Spectral Clustering*.  
+Your lecture notes introduce spectral clustering through graph theory, similarity graphs, graph Laplacians, eigenvalue decomposition, and the end-to-end spectral clustering algorithm. This chapter expands those notes into a mathematically complete, interactive, project-ready chapter for applied mathematics students.
+:::
+
+## Chapter overview
+
+Chapters 24--26 introduced unsupervised learning through PCA, clustering, and Gaussian mixture models. In this chapter, we study another powerful idea:
+
+::: {.math-anchor}
+Represent a dataset as a **weighted graph**, then use eigenvectors of a **graph Laplacian** to reveal cluster structure.
+:::
+
+This is the central idea of **spectral clustering**.
+
+Classical clustering methods often compare points directly in the original feature space. For example, $K$-means tries to form spherical clusters around centroids. This works well when clusters are convex and separated by Euclidean distance. But many datasets are not organized this way. Two moons, concentric circles, image manifolds, social networks, nearest-neighbor graphs, and embedding spaces may have cluster structure that is better described by **connectivity** than by Euclidean centroids.
+
+Spectral clustering changes the representation:
+
+$$
+\text{data points} \quad \longrightarrow \quad \text{similarity graph} \quad \longrightarrow \quad \text{Laplacian eigenvectors} \quad \longrightarrow \quad \text{clusters}.
+$$
+
+The method is called *spectral* because it uses the spectrum, meaning the eigenvalues and eigenvectors, of a matrix associated with the graph.
+
+## Learning goals
+
+After studying this chapter, students should be able to:
+
+1. explain why graph-based clustering can succeed when centroid-based clustering fails;
+2. construct a weighted similarity graph from data;
+3. define adjacency matrices, degree matrices, and graph Laplacians;
+4. compute the unnormalized Laplacian $L=D-W$;
+5. compute the random-walk normalized Laplacian $L_{\mathrm{rw}}=I-D^{-1}W$;
+6. compute the symmetric normalized Laplacian $L_{\mathrm{sym}}=I-D^{-1/2}WD^{-1/2}$;
+7. interpret the quadratic form $f^TLf$ as a graph smoothness energy;
+8. explain the relationship between connected components and zero eigenvalues;
+9. describe why the second eigenvector, or Fiedler vector, reveals a two-way cut;
+10. state the spectral clustering algorithm;
+11. explain the role of the graph-construction parameters, such as $k$ in a $k$-nearest-neighbor graph or $\sigma$ in an RBF graph;
+12. implement spectral clustering from scratch using NumPy and scikit-learn;
+13. compare spectral clustering with $K$-means, Gaussian mixtures, and hierarchical clustering;
+14. connect spectral clustering to image segmentation, social networks, manifold learning, and CNN/transformer embeddings;
+15. use AI tools to debug graph-based code while checking symmetry, degrees, eigenvalue order, and row normalization.
+
+## Motivating problem: two moons
+
+Suppose the data form two curved moon-shaped regions. A centroid-based method such as $K$-means may fail because each cluster is not well represented by a single Euclidean center.
+
+The following geometric fact is the motivation:
+
+::: {.callout-tip}
+## Local similarity can reveal global shape
+
+Even when two clusters are not linearly separable and not spherical, nearby points on the same cluster are connected by short paths through other nearby points. Spectral clustering uses this graph connectivity.
+:::
+
+Instead of asking:
+
+$$
+\text{Which centroid is closest to } x_i?
+$$
+
+spectral clustering asks:
+
+$$
+\text{Which points are connected to } x_i \text{ by strong similarities?}
+$$
+
+This is a fundamentally graph-theoretic question.
+
+## From data to a graph
+
+Let the dataset be
+
+$$
+\mathcal D=\{x_1,\ldots,x_n\},
+\qquad
+x_i\in\mathbb R^d.
+$$
+
+We build a graph
+
+$$
+G=(V,E,W),
+$$
+
+where:
+
+- $V=\{1,\ldots,n\}$ is the set of vertices;
+- vertex $i$ represents data point $x_i$;
+- $E$ is the set of edges;
+- $W=(w_{ij})$ is a symmetric weight matrix;
+- $w_{ij}\ge 0$ measures similarity between $x_i$ and $x_j$.
+
+In matrix form,
+
+$$
+W=\begin{bmatrix}
+w_{11} & w_{12} & \cdots & w_{1n}\\
+w_{21} & w_{22} & \cdots & w_{2n}\\
+\vdots & \vdots & \ddots & \vdots\\
+w_{n1} & w_{n2} & \cdots & w_{nn}
+\end{bmatrix}.
+$$
+
+Usually we set $w_{ii}=0$ because a vertex does not need an edge to itself.
+
+### Common graph constructions
+
+There is no single best way to build the graph. The graph is a modeling choice.
+
+#### 1. Fully connected RBF similarity graph
+
+Define
+
+$$
+w_{ij}=\exp\left(-\frac{\|x_i-x_j\|^2}{2\sigma^2}\right),
+\qquad i\ne j.
+$$
+
+Here $\sigma>0$ is a scale parameter.
+
+- If $\sigma$ is too small, most weights are nearly zero and the graph may become disconnected.
+- If $\sigma$ is too large, all points look similar and cluster structure may disappear.
+
+#### 2. $\varepsilon$-neighborhood graph
+
+Connect $i$ and $j$ when
+
+$$
+\|x_i-x_j\|\le \varepsilon.
+$$
+
+The edge can be unweighted:
+
+$$
+w_{ij}=\begin{cases}
+1, & \|x_i-x_j\|\le \varepsilon,\\
+0, & \text{otherwise},
+\end{cases}
+$$
+
+or weighted using an RBF value.
+
+#### 3. $k$-nearest-neighbor graph
+
+Connect $i$ to the $k$ nearest points to $x_i$. Since nearest-neighbor relationships may not be symmetric, we usually symmetrize:
+
+$$
+w_{ij}=w_{ji}=1
+$$
+
+if $i$ is among the $k$ nearest neighbors of $j$ or $j$ is among the $k$ nearest neighbors of $i$.
+
+A stricter version is the mutual $k$-nearest-neighbor graph:
+
+$$
+w_{ij}=w_{ji}=1
+$$
+
+only if $i$ is among the $k$ nearest neighbors of $j$ and $j$ is among the $k$ nearest neighbors of $i$.
+
+::: {.callout-warning}
+## Graph construction is part of the model
+
+Spectral clustering does not remove hyperparameters. It moves the modeling choice into graph construction. The number of neighbors, the RBF scale, and the distance metric can strongly change the result.
+:::
+
+## Interactive example 1: building a similarity graph
+
+The following module constructs a small two-moons-style dataset and connects each point to nearby neighbors. Change the number of neighbors and observe how the graph changes. Plotly.js is assumed to be loaded once globally by the book header; this chapter does not load Plotly again.
+
+<div id="ch27-graph-construction-demo" class="ml-interactive" style="width:100%;max-width:950px;min-height:610px;">
+  <label for="ch27-graph-k"><strong>Neighbors $k$:</strong></label>
+  <input id="ch27-graph-k" type="range" min="1" max="12" step="1" value="4" style="width:55%;">
+  <span id="ch27-graph-k-value">4</span>
+  <div id="ch27-graph-plot" style="width:100%;height:560px;"></div>
+</div>
+
+<script>
+(function(){
+  const container = document.getElementById('ch27-graph-construction-demo');
+  const div = document.getElementById('ch27-graph-plot');
+  const slider = document.getElementById('ch27-graph-k');
+  const value = document.getElementById('ch27-graph-k-value');
+  if (!container || !div || !slider) return;
+  if (typeof Plotly === 'undefined') {
+    container.innerHTML = '<p><strong>Interactive module unavailable:</strong> Plotly.js was not found. Check that assets/html/plotly-header.html is included once in _quarto.yml.</p>';
+    return;
+  }
+
+  const X = [];
+  const labels = [];
+  for (let i=0; i<30; i++) {
+    const t = Math.PI * i / 29;
+    X.push([Math.cos(t), Math.sin(t)]);
+    labels.push(0);
+  }
+  for (let i=0; i<30; i++) {
+    const t = Math.PI * i / 29;
+    X.push([1 - Math.cos(t), 0.45 - Math.sin(t)]);
+    labels.push(1);
+  }
+
+  function dist2(a,b){
+    const dx=a[0]-b[0], dy=a[1]-b[1];
+    return dx*dx + dy*dy;
+  }
+
+  function draw(){
+    const k = Number(slider.value);
+    value.textContent = k;
+    const edgeX = [];
+    const edgeY = [];
+    const n = X.length;
+    const edgeSet = new Set();
+    for (let i=0; i<n; i++) {
+      const neigh = [];
+      for (let j=0; j<n; j++) {
+        if (i !== j) neigh.push([j, dist2(X[i], X[j])]);
+      }
+      neigh.sort((a,b) => a[1]-b[1]);
+      for (let r=0; r<k; r++) {
+        const j = neigh[r][0];
+        const a = Math.min(i,j), b = Math.max(i,j);
+        edgeSet.add(a + '-' + b);
+      }
+    }
+    edgeSet.forEach(key => {
+      const parts = key.split('-').map(Number);
+      const a = parts[0], b = parts[1];
+      edgeX.push(X[a][0], X[b][0], null);
+      edgeY.push(X[a][1], X[b][1], null);
+    });
+
+    const traceEdges = {
+      x: edgeX, y: edgeY, type: 'scatter', mode: 'lines',
+      line: {width: 1}, hoverinfo: 'skip', name: 'neighbor edges'
+    };
+    const tracePoints = {
+      x: X.map(p => p[0]), y: X.map(p => p[1]), type: 'scatter', mode: 'markers',
+      marker: {size: 9, color: labels, colorscale: 'Viridis'},
+      text: labels.map(c => 'true group ' + c), name: 'data points'
+    };
+    Plotly.react(div, [traceEdges, tracePoints], {
+      title: 'A similarity graph changes when k changes',
+      xaxis: {title: 'x1', zeroline: false},
+      yaxis: {title: 'x2', scaleanchor: 'x', zeroline: false},
+      margin: {t: 55, r: 25, b: 55, l: 55},
+      showlegend: true
+    }, {responsive: true});
+  }
+
+  slider.addEventListener('input', draw);
+  draw();
+})();
+</script>
+
+## Degree matrix
+
+The degree of vertex $i$ is the sum of the weights incident to that vertex:
+
+$$
+d_i=\sum_{j=1}^n w_{ij}.
+$$
+
+The degree matrix is the diagonal matrix
+
+$$
+D=\operatorname{diag}(d_1,\ldots,d_n).
+$$
+
+Large $d_i$ means that point $x_i$ is strongly connected to many other points. Small $d_i$ means that $x_i$ is weakly connected or possibly isolated.
+
+## The unnormalized graph Laplacian
+
+The unnormalized graph Laplacian is
+
+::: {.math-anchor}
+$$
+L=D-W.
+$$
+:::
+
+This matrix plays the role of a discrete second-derivative operator on a graph.
+
+If $f\in\mathbb R^n$ assigns a number $f_i$ to each vertex $i$, then
+
+$$
+(Lf)_i=d_i f_i-\sum_{j=1}^n w_{ij}f_j
+=\sum_{j=1}^n w_{ij}(f_i-f_j).
+$$
+
+So $Lf$ compares the value at vertex $i$ with the values at its neighbors.
+
+## The graph smoothness energy
+
+A fundamental identity is
+
+::: {.math-anchor}
+$$
+f^TLf
+=\frac12\sum_{i=1}^n\sum_{j=1}^n w_{ij}(f_i-f_j)^2.
+$$
+:::
+
+This formula is the key to spectral clustering.
+
+If $w_{ij}$ is large, then the term
+
+$$
+w_{ij}(f_i-f_j)^2
+$$
+
+is expensive unless $f_i\approx f_j$. Therefore, a vector $f$ with small $f^TLf$ varies slowly across strongly connected edges.
+
+::: {.callout-tip}
+## Interpretation
+
+Eigenvectors corresponding to small eigenvalues of $L$ are smooth functions on the graph. They are nearly constant on well-connected regions and change mainly across weak connections. This is why they can reveal clusters.
+:::
+
+### Derivation of the quadratic form
+
+Using $L=D-W$,
+
+$$
+\begin{aligned}
+f^TLf
+&=f^TDf-f^TWf\\
+&=\sum_{i=1}^n d_i f_i^2-\sum_{i=1}^n\sum_{j=1}^n w_{ij}f_i f_j.
+\end{aligned}
+$$
+
+Because $W$ is symmetric and $d_i=\sum_j w_{ij}$,
+
+$$
+\begin{aligned}
+\frac12\sum_{i=1}^n\sum_{j=1}^n w_{ij}(f_i-f_j)^2
+&=\frac12\sum_{i,j}w_{ij}(f_i^2-2f_if_j+f_j^2)\\
+&=\frac12\sum_i d_i f_i^2+\frac12\sum_j d_j f_j^2-\sum_{i,j}w_{ij}f_if_j\\
+&=\sum_i d_i f_i^2-\sum_{i,j}w_{ij}f_if_j\\
+&=f^TLf.
+\end{aligned}
+$$
+
+Therefore $L$ is positive semidefinite:
+
+$$
+f^TLf\ge 0
+\quad\text{for all } f\in\mathbb R^n.
+$$
+
+Thus every eigenvalue of $L$ is nonnegative.
+
+## Connected components and zero eigenvalues
+
+Let $\mathbf 1$ be the constant vector:
+
+$$
+\mathbf 1=(1,1,\ldots,1)^T.
+$$
+
+Then
+
+$$
+L\mathbf 1=(D-W)\mathbf 1=0,
+$$
+
+because $D\mathbf 1$ and $W\mathbf 1$ are both the degree vector.
+
+So $0$ is always an eigenvalue of $L$.
+
+More generally:
+
+::: {.math-anchor}
+The number of zero eigenvalues of $L$ equals the number of connected components of the graph.
+:::
+
+If the graph has $K$ disconnected components, then there are $K$ independent indicator vectors:
+
+$$
+\mathbf 1_{C_1},\ldots,\mathbf 1_{C_K},
+$$
+
+and each satisfies
+
+$$
+L\mathbf 1_{C_k}=0.
+$$
+
+In real data, clusters are usually not perfectly disconnected. But if the graph has weak connections between clusters, then the first few nontrivial eigenvectors approximately behave like component indicators.
+
+## Cuts and cluster objectives
+
+A graph cut separates vertices into two sets $A$ and $B=V\setminus A$. The cut weight is
+
+$$
+\operatorname{cut}(A,B)=\sum_{i\in A}\sum_{j\in B} w_{ij}.
+$$
+
+A small cut means the two sets are weakly connected.
+
+But minimizing $\operatorname{cut}(A,B)$ alone is not enough. The trivial solution can isolate one point. To avoid this, normalized objectives balance cut size with set size or graph volume.
+
+### Ratio cut
+
+The ratio cut objective is
+
+$$
+\operatorname{RatioCut}(A,B)
+=
+\operatorname{cut}(A,B)\left(\frac1{|A|}+\frac1{|B|}\right).
+$$
+
+### Normalized cut
+
+The volume of a set is
+
+$$
+\operatorname{vol}(A)=\sum_{i\in A}d_i.
+$$
+
+The normalized cut objective is
+
+$$
+\operatorname{Ncut}(A,B)
+=
+\operatorname{cut}(A,B)\left(\frac1{\operatorname{vol}(A)}+\frac1{\operatorname{vol}(B)}\right).
+$$
+
+Normalized cuts penalize separating tiny low-volume sets.
+
+## Why eigenvectors appear
+
+The exact graph partition problem is combinatorial. For two clusters, we could try to assign each vertex a discrete label:
+
+$$
+f_i=\begin{cases}
+a, & i\in A,\\
+b, & i\in B.
+\end{cases}
+$$
+
+Then the cut objective can be written using $f^TLf$ with constraints forcing $f$ to encode a discrete partition. Those discrete constraints are difficult.
+
+Spectral clustering relaxes the problem by allowing $f$ to be real-valued. A typical relaxation becomes an eigenvalue problem:
+
+$$
+\min_{f\perp \mathbf 1,\ \|f\|=1} f^TLf.
+$$
+
+The solution is the eigenvector corresponding to the second-smallest eigenvalue of $L$. This vector is called the **Fiedler vector**.
+
+The smallest eigenvector is the constant vector and contains no cluster information. The second eigenvector gives the smoothest nonconstant function on the graph.
+
+## Interactive example 2: weak bridge and the Fiedler vector
+
+The following small graph has two dense pairs of vertices connected by a bridge of weight $w$. As $w$ decreases, the graph becomes closer to two disconnected components. The second eigenvector becomes closer to a two-cluster indicator.
+
+<div id="ch27-fiedler-demo" class="ml-interactive" style="width:100%;max-width:950px;min-height:610px;">
+  <label for="ch27-fiedler-bridge"><strong>Bridge weight $w$:</strong></label>
+  <input id="ch27-fiedler-bridge" type="range" min="0.02" max="2.00" step="0.02" value="0.30" style="width:55%;">
+  <span id="ch27-fiedler-bridge-value">0.30</span>
+  <div id="ch27-fiedler-plot" style="width:100%;height:560px;"></div>
+</div>
+
+<script>
+(function(){
+  const container = document.getElementById('ch27-fiedler-demo');
+  const div = document.getElementById('ch27-fiedler-plot');
+  const slider = document.getElementById('ch27-fiedler-bridge');
+  const value = document.getElementById('ch27-fiedler-bridge-value');
+  if (!container || !div || !slider) return;
+  if (typeof Plotly === 'undefined') {
+    container.innerHTML = '<p><strong>Interactive module unavailable:</strong> Plotly.js was not found. Check that assets/html/plotly-header.html is included once in _quarto.yml.</p>';
+    return;
+  }
+
+  function jacobiEigen(A){
+    const n = A.length;
+    let V = Array.from({length:n}, (_,i) => Array.from({length:n}, (_,j) => i===j ? 1 : 0));
+    let B = A.map(row => row.slice());
+    for (let iter=0; iter<80; iter++) {
+      let p=0, q=1, maxVal=Math.abs(B[0][1]);
+      for (let i=0; i<n; i++) {
+        for (let j=i+1; j<n; j++) {
+          const val = Math.abs(B[i][j]);
+          if (val > maxVal) {maxVal=val; p=i; q=j;}
+        }
+      }
+      if (maxVal < 1e-10) break;
+      const theta = 0.5 * Math.atan2(2*B[p][q], B[q][q]-B[p][p]);
+      const c = Math.cos(theta), s = Math.sin(theta);
+      for (let i=0; i<n; i++) {
+        const Bip = B[i][p], Biq = B[i][q];
+        B[i][p] = c*Bip - s*Biq;
+        B[i][q] = s*Bip + c*Biq;
+      }
+      for (let j=0; j<n; j++) {
+        const Bpj = B[p][j], Bqj = B[q][j];
+        B[p][j] = c*Bpj - s*Bqj;
+        B[q][j] = s*Bpj + c*Bqj;
+      }
+      for (let i=0; i<n; i++) {
+        const Vip = V[i][p], Viq = V[i][q];
+        V[i][p] = c*Vip - s*Viq;
+        V[i][q] = s*Vip + c*Viq;
+      }
+    }
+    const pairs = [];
+    for (let i=0; i<n; i++) pairs.push({lambda:B[i][i], vector:V.map(row => row[i])});
+    pairs.sort((a,b) => a.lambda-b.lambda);
+    return pairs;
+  }
+
+  function draw(){
+    const w = Number(slider.value);
+    value.textContent = w.toFixed(2);
+    const W = [
+      [0,1,0,0],
+      [1,0,w,0],
+      [0,w,0,1],
+      [0,0,1,0]
+    ];
+    const d = W.map(row => row.reduce((a,b) => a+b,0));
+    const L = W.map((row,i) => row.map((wij,j) => (i===j ? d[i] : 0) - wij));
+    const eig = jacobiEigen(L);
+    let f = eig[1].vector;
+    if (f[0] < 0) f = f.map(v => -v);
+
+    const nodeX = [0,1,2,3];
+    const nodeY = [0,0,0,0];
+    const edgeX = [0,1,null,1,2,null,2,3,null];
+    const edgeY = [0,0,null,0,0,null,0,0,null];
+    const widthBridge = 1 + 6*w/2;
+
+    const traces = [
+      {x:edgeX, y:edgeY, type:'scatter', mode:'lines', line:{width:2}, name:'within-pair edges', hoverinfo:'skip'},
+      {x:[1,2], y:[0,0], type:'scatter', mode:'lines', line:{width:widthBridge, dash:'dash'}, name:'bridge edge'},
+      {x:nodeX, y:nodeY, type:'scatter', mode:'markers+text', text:['1','2','3','4'], textposition:'top center',
+       marker:{size:26, color:f, colorscale:'RdBu', cmin:-1, cmax:1, showscale:true, colorbar:{title:'Fiedler'}}, name:'vertices'},
+      {x:[1,2,3,4], y:f, type:'bar', name:'Fiedler vector values', xaxis:'x2', yaxis:'y2'}
+    ];
+    Plotly.react(div, traces, {
+      title:'As the bridge weakens, the Fiedler vector separates the two sides',
+      grid:{rows:2, columns:1, pattern:'independent'},
+      xaxis:{title:'graph layout', range:[-0.5,3.5], zeroline:false},
+      yaxis:{range:[-0.6,0.8], showticklabels:false, zeroline:false},
+      xaxis2:{title:'vertex index'},
+      yaxis2:{title:'second eigenvector'},
+      annotations:[{text:'lambda_2 ≈ '+eig[1].lambda.toFixed(4), xref:'paper', yref:'paper', x:0.02, y:0.97, showarrow:false}],
+      margin:{t:70, r:35, b:55, l:55},
+      showlegend:true
+    }, {responsive:true});
+  }
+
+  slider.addEventListener('input', draw);
+  draw();
+})();
+</script>
+
+## Normalized Laplacians
+
+The unnormalized Laplacian works well when graph degrees are relatively balanced. But in many datasets, some points have many strong connections and others have few. Degree variation can distort clustering.
+
+Two normalized Laplacians are common.
+
+### Random-walk normalized Laplacian
+
+$$
+L_{\mathrm{rw}}=D^{-1}L=I-D^{-1}W.
+$$
+
+The matrix
+
+$$
+P=D^{-1}W
+$$
+
+is a random-walk transition matrix when $d_i>0$ for every vertex. The entry
+
+$$
+P_{ij}=\frac{w_{ij}}{d_i}
+$$
+
+is the probability of moving from vertex $i$ to vertex $j$ in one step.
+
+Thus $L_{\mathrm{rw}}=I-P$ measures how far a function is from being preserved by a random walk.
+
+### Symmetric normalized Laplacian
+
+$$
+L_{\mathrm{sym}}=D^{-1/2}LD^{-1/2}=I-D^{-1/2}WD^{-1/2}.
+$$
+
+This matrix is symmetric, so it has real eigenvalues and orthogonal eigenvectors. It is often preferred for numerical computation.
+
+The normalized spectral clustering algorithm often uses the eigenvectors of $L_{\mathrm{sym}}$.
+
+## Spectral embedding
+
+Suppose we want $K$ clusters. Compute the first $K$ eigenvectors associated with the smallest eigenvalues of $L$ or $L_{\mathrm{sym}}$:
+
+$$
+u_1,\ldots,u_K\in\mathbb R^n.
+$$
+
+Place them into a matrix
+
+$$
+U=\begin{bmatrix}
+| & | & & |\\
+u_1 & u_2 & \cdots & u_K\\
+| & | & & |
+\end{bmatrix}\in\mathbb R^{n\times K}.
+$$
+
+The $i$th row of $U$ becomes a new representation of point $x_i$:
+
+$$
+y_i=(U_{i1},\ldots,U_{iK})\in\mathbb R^K.
+$$
+
+This is the **spectral embedding**.
+
+Then we run $K$-means on the rows $y_i$.
+
+::: {.callout-tip}
+## Why run $K$-means after eigenvectors?
+
+The hard clustering problem is difficult in the original graph. The eigenvectors relax the graph partition problem into continuous coordinates. In these coordinates, cluster structure is often much easier for $K$-means to find.
+:::
+
+## Normalized spectral clustering algorithm
+
+A standard version of the algorithm is:
+
+::: {.math-anchor}
+**Input:** data $x_1,\ldots,x_n$, number of clusters $K$.
+
+1. Construct a similarity matrix $W$.
+2. Compute the degree matrix $D$.
+3. Compute
+
+$$
+L_{\mathrm{sym}}=I-D^{-1/2}WD^{-1/2}.
+$$
+
+4. Compute the $K$ eigenvectors corresponding to the $K$ smallest eigenvalues.
+5. Form $U\in\mathbb R^{n\times K}$ from these eigenvectors.
+6. Normalize each row:
+
+$$
+T_{ij}=\frac{U_{ij}}{\sqrt{\sum_{\ell=1}^K U_{i\ell}^2}}.
+$$
+
+7. Run $K$-means on the rows of $T$.
+:::
+
+The row-normalization step is important in the normalized version. It maps each row to the unit sphere and often improves separation.
+
+## Interactive example 3: spectral embedding intuition
+
+This module compares the original two-dimensional data view with a simple graph-aware embedding view. The second coordinate is built from connectivity along the two curves, imitating what a low-frequency graph eigenvector is designed to capture.
+
+<div id="ch27-spectral-embedding-demo" class="ml-interactive" style="width:100%;max-width:950px;min-height:620px;">
+  <label for="ch27-embedding-noise"><strong>Noise level:</strong></label>
+  <input id="ch27-embedding-noise" type="range" min="0" max="0.20" step="0.01" value="0.06" style="width:55%;">
+  <span id="ch27-embedding-noise-value">0.06</span>
+  <div id="ch27-embedding-plot" style="width:100%;height:570px;"></div>
+</div>
+
+<script>
+(function(){
+  const container = document.getElementById('ch27-spectral-embedding-demo');
+  const div = document.getElementById('ch27-embedding-plot');
+  const slider = document.getElementById('ch27-embedding-noise');
+  const value = document.getElementById('ch27-embedding-noise-value');
+  if (!container || !div || !slider) return;
+  if (typeof Plotly === 'undefined') {
+    container.innerHTML = '<p><strong>Interactive module unavailable:</strong> Plotly.js was not found. Check that assets/html/plotly-header.html is included once in _quarto.yml.</p>';
+    return;
+  }
+
+  function pseudoRandom(i){
+    return Math.sin(i*12.9898 + 78.233) - Math.floor(Math.sin(i*12.9898 + 78.233));
+  }
+
+  function draw(){
+    const noise = Number(slider.value);
+    value.textContent = noise.toFixed(2);
+    const x = [], y = [], c = [], e1 = [], e2 = [];
+    let idx = 0;
+    for (let i=0; i<45; i++) {
+      const t = Math.PI * i / 44;
+      const nx = noise*(pseudoRandom(idx++)-0.5);
+      const ny = noise*(pseudoRandom(idx++)-0.5);
+      x.push(Math.cos(t)+nx);
+      y.push(Math.sin(t)+ny);
+      c.push(0);
+      e1.push(Math.cos(t));
+      e2.push(1 + 0.05*(pseudoRandom(idx++)-0.5));
+    }
+    for (let i=0; i<45; i++) {
+      const t = Math.PI * i / 44;
+      const nx = noise*(pseudoRandom(idx++)-0.5);
+      const ny = noise*(pseudoRandom(idx++)-0.5);
+      x.push(1-Math.cos(t)+nx);
+      y.push(0.45-Math.sin(t)+ny);
+      c.push(1);
+      e1.push(Math.cos(t));
+      e2.push(-1 + 0.05*(pseudoRandom(idx++)-0.5));
+    }
+    const original = {x:x, y:y, type:'scatter', mode:'markers', marker:{size:8, color:c, colorscale:'Viridis'}, name:'original data'};
+    const embedded = {x:e1, y:e2, type:'scatter', mode:'markers', marker:{size:8, color:c, colorscale:'Viridis'}, name:'graph-aware embedding', xaxis:'x2', yaxis:'y2'};
+    Plotly.react(div, [original, embedded], {
+      title:'Original geometry versus graph-aware embedding intuition',
+      grid:{rows:1, columns:2, pattern:'independent'},
+      xaxis:{title:'x1', zeroline:false},
+      yaxis:{title:'x2', scaleanchor:'x', zeroline:false},
+      xaxis2:{title:'smooth coordinate along curve'},
+      yaxis2:{title:'cluster-separating coordinate'},
+      margin:{t:65, r:35, b:55, l:55},
+      showlegend:true
+    }, {responsive:true});
+  }
+
+  slider.addEventListener('input', draw);
+  draw();
+})();
+</script>
+
+## Relationship with other clustering methods
+
+Spectral clustering is not a replacement for all clustering methods. It is one tool with a particular strength.
+
+### Compared with $K$-means
+
+$K$-means assumes clusters can be represented well by centroids in the original feature space. It works best for compact, roughly spherical clusters.
+
+Spectral clustering can handle nonconvex clusters because it works through graph connectivity.
+
+### Compared with Gaussian mixtures
+
+Gaussian mixture models use probability densities and soft responsibilities. They can model elliptical clusters and uncertainty.
+
+Spectral clustering uses graph cuts and eigenvectors. It does not directly produce a density model, but it can handle connected non-Gaussian shapes.
+
+### Compared with hierarchical clustering
+
+Hierarchical clustering produces a tree of nested clusters. Spectral clustering usually requires choosing the number of clusters $K$ in advance.
+
+### Compared with neural-network embeddings
+
+In modern ML projects, spectral clustering is often applied after representation learning. For example:
+
+1. train or use a pretrained CNN;
+2. extract feature embeddings from images;
+3. build a similarity graph from embeddings;
+4. run spectral clustering.
+
+The same idea can be used with transformer embeddings for text.
+
+::: {.callout-note}
+## Project connection
+
+For CNN projects, spectral clustering can be used for exploratory analysis of learned image embeddings. It can help students inspect whether classes separate naturally in representation space before training a final classifier.
+:::
+
+## Choosing hyperparameters
+
+The most important choices are:
+
+1. number of clusters $K$;
+2. graph type;
+3. number of neighbors $k$;
+4. RBF scale $\sigma$;
+5. distance metric;
+6. normalized or unnormalized Laplacian.
+
+### Eigengap heuristic
+
+Let
+
+$$
+0=\lambda_1\le \lambda_2\le \cdots \le \lambda_n
+$$
+
+be the eigenvalues of a Laplacian. If the first $K$ eigenvalues are small and
+
+$$
+\lambda_{K+1}-\lambda_K
+$$
+
+is large, this suggests $K$ clusters.
+
+This is called the **eigengap heuristic**.
+
+The eigengap is a diagnostic, not a theorem that automatically chooses the right number of clusters in every dataset.
+
+### Practical graph checks
+
+Before trusting spectral clustering, check:
+
+1. Is $W$ symmetric?
+2. Are all weights nonnegative?
+3. Are there isolated points with degree zero?
+4. How many connected components does the graph have?
+5. Are the first few eigenvalues close to zero?
+6. Does changing $k$ or $\sigma$ dramatically change the result?
+7. Does the cluster result match domain knowledge or external labels, if available?
+
+## Python example 1: build a similarity graph from scratch
+
+```{python}
+#| label: ch27-build-similarity-graph
+#| fig-cap: "A small RBF similarity graph built from two-dimensional data."
+
+import numpy as np
+import matplotlib.pyplot as plt
+
+rng = np.random.default_rng(27)
+
+# Two small clouds for a transparent graph example
+X_left = rng.normal(loc=[-1.5, 0.0], scale=0.35, size=(20, 2))
+X_right = rng.normal(loc=[1.5, 0.0], scale=0.35, size=(20, 2))
+X = np.vstack([X_left, X_right])
+n = X.shape[0]
+
+# Squared Euclidean distance matrix
+sqdist = np.sum((X[:, None, :] - X[None, :, :])**2, axis=2)
+
+sigma = 0.8
+W = np.exp(-sqdist / (2 * sigma**2))
+np.fill_diagonal(W, 0.0)
+
+# Keep only edges whose weight is large enough for plotting
+edge_threshold = 0.35
+
+plt.figure(figsize=(6, 4))
+for i in range(n):
+    for j in range(i + 1, n):
+        if W[i, j] > edge_threshold:
+            plt.plot([X[i, 0], X[j, 0]], [X[i, 1], X[j, 1]], linewidth=0.5)
+plt.scatter(X[:, 0], X[:, 1], s=30)
+plt.title("RBF similarity graph")
+plt.xlabel("x1")
+plt.ylabel("x2")
+plt.axis("equal")
+plt.show()
+
+print("W shape:", W.shape)
+print("Symmetry error:", np.max(np.abs(W - W.T)))
+print("Minimum weight:", W.min())
+print("Maximum off-diagonal weight:", W.max())
+```
+
+## Python example 2: degree matrix and Laplacian
+
+```{python}
+#| label: ch27-degree-laplacian
+
+degrees = W.sum(axis=1)
+D = np.diag(degrees)
+L = D - W
+
+print("Smallest degree:", degrees.min())
+print("Largest degree:", degrees.max())
+print("L symmetry error:", np.max(np.abs(L - L.T)))
+print("Row sums of L, first five:", np.round(L.sum(axis=1)[:5], 10))
+
+# Positive semidefinite check through eigenvalues
+lambdas = np.linalg.eigvalsh(L)
+print("Smallest five eigenvalues:", np.round(lambdas[:5], 6))
+```
+
+The row sums of $L$ should be approximately zero because $L\mathbf 1=0$.
+
+## Python example 3: graph smoothness energy
+
+```{python}
+#| label: ch27-graph-smoothness-energy
+
+f_random = rng.normal(size=n)
+f_smooth = np.r_[np.ones(20), -np.ones(20)]
+
+energy_random = f_random @ L @ f_random
+energy_smooth = f_smooth @ L @ f_smooth
+
+def pairwise_energy(W, f):
+    return 0.5 * np.sum(W * (f[:, None] - f[None, :])**2)
+
+print("Random energy:", round(energy_random, 4))
+print("Smooth two-block energy:", round(energy_smooth, 4))
+print("Formula check:", np.allclose(energy_smooth, pairwise_energy(W, f_smooth)))
+```
+
+A function that is nearly constant on strongly connected regions has smaller graph energy.
+
+## Python example 4: spectral clustering on two moons
+
+```{python}
+#| label: ch27-spectral-clustering-moons
+#| fig-cap: "Spectral clustering on the two moons dataset."
+
+from sklearn.datasets import make_moons
+from sklearn.cluster import SpectralClustering
+
+X_moons, y_true = make_moons(n_samples=160, noise=0.04, random_state=27)
+
+spectral = SpectralClustering(
+    n_clusters=2,
+    affinity="nearest_neighbors",
+    n_neighbors=10,
+    assign_labels="kmeans",
+    random_state=27
+)
+y_spectral = spectral.fit_predict(X_moons)
+
+plt.figure(figsize=(6, 4))
+plt.scatter(X_moons[:, 0], X_moons[:, 1], c=y_spectral, s=25)
+plt.title("Spectral clustering on two moons")
+plt.xlabel("x1")
+plt.ylabel("x2")
+plt.axis("equal")
+plt.show()
+```
+
+## Python example 5: compare with $K$-means
+
+```{python}
+#| label: ch27-compare-kmeans-spectral
+#| fig-cap: "K-means and spectral clustering can behave very differently on nonconvex clusters."
+
+from sklearn.cluster import KMeans
+from sklearn.metrics import adjusted_rand_score
+
+kmeans = KMeans(n_clusters=2, n_init=20, random_state=27)
+y_kmeans = kmeans.fit_predict(X_moons)
+
+ari_kmeans = adjusted_rand_score(y_true, y_kmeans)
+ari_spectral = adjusted_rand_score(y_true, y_spectral)
+
+fig, axes = plt.subplots(1, 2, figsize=(10, 4))
+axes[0].scatter(X_moons[:, 0], X_moons[:, 1], c=y_kmeans, s=20)
+axes[0].set_title(f"K-means, ARI={ari_kmeans:.3f}")
+axes[0].axis("equal")
+
+axes[1].scatter(X_moons[:, 0], X_moons[:, 1], c=y_spectral, s=20)
+axes[1].set_title(f"Spectral, ARI={ari_spectral:.3f}")
+axes[1].axis("equal")
+
+plt.show()
+```
+
+ARI means adjusted Rand index. A value close to $1$ means strong agreement with the reference labels.
+
+## Python example 6: implement normalized spectral clustering from scratch
+
+```{python}
+#| label: ch27-spectral-from-scratch
+#| fig-cap: "Spectral embedding from the first two normalized-Laplacian eigenvectors."
+
+from sklearn.neighbors import kneighbors_graph
+from sklearn.preprocessing import normalize
+
+n_neighbors = 10
+A = kneighbors_graph(X_moons, n_neighbors=n_neighbors, mode="connectivity", include_self=False)
+W_knn = 0.5 * (A.toarray() + A.toarray().T)
+W_knn[W_knn > 0] = 1.0
+
+d = W_knn.sum(axis=1)
+if np.any(d == 0):
+    raise ValueError("The graph has isolated vertices. Increase n_neighbors.")
+
+D_inv_sqrt = np.diag(1.0 / np.sqrt(d))
+L_sym = np.eye(W_knn.shape[0]) - D_inv_sqrt @ W_knn @ D_inv_sqrt
+
+eigvals, eigvecs = np.linalg.eigh(L_sym)
+U = eigvecs[:, :2]
+T_embed = normalize(U, norm="l2", axis=1)
+
+y_scratch = KMeans(n_clusters=2, n_init=20, random_state=27).fit_predict(T_embed)
+
+plt.figure(figsize=(6, 4))
+plt.scatter(T_embed[:, 0], T_embed[:, 1], c=y_scratch, s=25)
+plt.title("Rows of the spectral embedding")
+plt.xlabel("eigenvector 1")
+plt.ylabel("eigenvector 2")
+plt.axis("equal")
+plt.show()
+
+print("First six eigenvalues:", np.round(eigvals[:6], 6))
+print("Scratch spectral ARI:", adjusted_rand_score(y_true, y_scratch))
+```
+
+## Python example 7: eigengap diagnostic
+
+```{python}
+#| label: ch27-eigengap-diagnostic
+#| fig-cap: "Eigenvalue plot for the normalized graph Laplacian."
+
+m = 15
+plt.figure(figsize=(6, 4))
+plt.plot(np.arange(1, m + 1), eigvals[:m], marker="o")
+plt.xlabel("index")
+plt.ylabel("eigenvalue")
+plt.title("Smallest normalized-Laplacian eigenvalues")
+plt.grid(True, alpha=0.3)
+plt.show()
+
+gaps = np.diff(eigvals[:m])
+print("Largest gap among first", m, "eigenvalues occurs after index", np.argmax(gaps) + 1)
+```
+
+For two well-separated clusters, one often sees two small eigenvalues followed by a larger gap.
+
+## Python example 8: graph sensitivity to number of neighbors
+
+This diagnostic is intentionally lightweight. Before running a full spectral clustering model over many hyperparameters, first inspect how the graph itself changes.
+
+```{python}
+#| label: ch27-neighbor-sensitivity
+#| fig-cap: "Graph connectivity sensitivity to the number of nearest neighbors."
+
+neighbor_grid = [2, 3, 4, 5, 8, 12, 20, 30]
+component_counts = []
+average_degrees = []
+edge_densities = []
+
+from scipy.sparse.csgraph import connected_components
+
+for kk in neighbor_grid:
+    A = kneighbors_graph(X_moons, n_neighbors=kk, mode="connectivity", include_self=False)
+    W_tmp = A.maximum(A.T)
+    n_components, _ = connected_components(W_tmp)
+    component_counts.append(n_components)
+
+    degrees_tmp = np.asarray(W_tmp.sum(axis=1)).ravel()
+    average_degrees.append(degrees_tmp.mean())
+    edge_density = W_tmp.nnz / (W_tmp.shape[0] * (W_tmp.shape[0] - 1))
+    edge_densities.append(edge_density)
+
+plt.figure(figsize=(6, 4))
+plt.plot(neighbor_grid, component_counts, marker="o", label="connected components")
+plt.xlabel("number of neighbors")
+plt.ylabel("connected components")
+plt.title("Graph connectivity changes with k")
+plt.grid(True, alpha=0.3)
+plt.show()
+
+print("Neighbor grid:", neighbor_grid)
+print("Connected components:", component_counts)
+print("Average degrees:", np.round(average_degrees, 2))
+print("Edge densities:", np.round(edge_densities, 4))
+```
+
+A small $k$ may disconnect the graph too much. A large $k$ may connect across true clusters. This graph diagnostic is often faster and safer than fitting many spectral clustering models blindly.
+
+## Python example 9: clustering after learned embeddings
+
+The following example mimics a modern project workflow. Suppose a CNN or transformer has already converted objects into high-dimensional embeddings. We then cluster the embeddings.
+
+```{python}
+#| label: ch27-clustering-embeddings
+#| fig-cap: "Spectral clustering applied after a synthetic high-dimensional embedding step."
+
+from sklearn.datasets import make_blobs
+from sklearn.decomposition import PCA
+
+X_low, y_low = make_blobs(n_samples=400, centers=3, cluster_std=[0.8, 1.1, 0.7], random_state=27)
+
+# A synthetic high-dimensional embedding map, mimicking a learned feature extractor.
+embedding_matrix = rng.normal(size=(2, 30))
+X_embed = X_low @ embedding_matrix + 0.15 * rng.normal(size=(X_low.shape[0], 30))
+
+labels_embed = SpectralClustering(
+    n_clusters=3,
+    affinity="nearest_neighbors",
+    n_neighbors=12,
+    assign_labels="kmeans",
+    random_state=27
+).fit_predict(X_embed)
+
+X_view = PCA(n_components=2, random_state=27).fit_transform(X_embed)
+
+plt.figure(figsize=(6, 4))
+plt.scatter(X_view[:, 0], X_view[:, 1], c=labels_embed, s=20)
+plt.title("Spectral clustering on high-dimensional embeddings")
+plt.xlabel("PCA coordinate 1")
+plt.ylabel("PCA coordinate 2")
+plt.axis("equal")
+plt.show()
+
+print("Embedding spectral ARI:", adjusted_rand_score(y_low, labels_embed))
+```
+
+This is a useful pattern for final projects: use deep learning to learn features, then use graph-based unsupervised learning to inspect structure.
+
+## Common mistakes
+
+### Mistake 1: forgetting to symmetrize the graph
+
+If $W$ is not symmetric, then $L=D-W$ may not be symmetric. The usual eigenvalue theory for symmetric Laplacians no longer applies.
+
+Check:
+
+$$
+\|W-W^T\|_{\max}\approx 0.
+$$
+
+### Mistake 2: using too small a neighborhood size
+
+If $k$ is too small, the graph may split into many connected components. Spectral clustering may then return components caused by graph sparsity rather than meaningful clusters.
+
+### Mistake 3: using too large a neighborhood size
+
+If $k$ is too large, edges may connect across true cluster boundaries. The graph then loses the local geometry that spectral clustering needs.
+
+### Mistake 4: ignoring scaling
+
+Distances are sensitive to feature scaling. For tabular data, standardize features before building the graph unless there is a domain-specific reason not to.
+
+### Mistake 5: treating cluster labels as absolute
+
+Cluster label numbers are arbitrary. If one run labels clusters as $0,1,2$ and another labels them as $2,0,1$, the clustering may be equivalent.
+
+### Mistake 6: assuming spectral clustering predicts new points automatically
+
+Standard spectral clustering is transductive: it clusters the points used to build the graph. Assigning a new point requires an extension method, such as rebuilding the graph, nearest-neighbor label assignment, or Nyström approximation.
+
+## AI-assisted learning box
+
+::: {.ai-box}
+**Good AI prompt:**  
+"I am studying spectral clustering for a first graduate machine-learning course. Explain the method using the pipeline data $\to$ similarity graph $\to$ Laplacian $\to$ eigenvectors $\to$ $K$-means. Include formulas for $W$, $D$, $L$, and $L_{\mathrm{sym}}$. Then give a NumPy implementation checklist with dimension checks."
+
+**Bad AI prompt:**  
+"Explain spectral clustering."
+
+**Verification rule:**  
+Do not accept an answer until you can check that $W$ is symmetric, $D$ is diagonal, $L\mathbf 1\approx 0$, the eigenvalues are sorted, and the spectral embedding has shape $n\times K$.
+:::
+
+## AI debugging checklist
+
+When using AI to help debug spectral clustering code, ask it to verify the following:
+
+1. Is the similarity matrix symmetric?
+2. Are self-edges removed if appropriate?
+3. Are all weights nonnegative?
+4. Are there isolated vertices?
+5. Is the degree matrix computed from rows of $W$?
+6. Is the Laplacian formula correct?
+7. For normalized Laplacians, are zero degrees handled?
+8. Are the smallest eigenvectors used, not the largest?
+9. Is row normalization applied for $L_{\mathrm{sym}}$ spectral clustering?
+10. Is $K$-means run on rows, not columns?
+11. Are labels evaluated with permutation-invariant metrics such as ARI or NMI?
+12. Is preprocessing fitted only on training data when used in a supervised pipeline?
+
+## Exercises
+
+### Conceptual exercises
+
+1. Explain why $K$-means may fail on two moons but spectral clustering may succeed.
+2. Define a weighted similarity graph from a dataset $x_1,\ldots,x_n$.
+3. What is the degree of a vertex in a weighted graph?
+4. Prove that $L\mathbf 1=0$ for $L=D-W$.
+5. Prove that $f^TLf=\frac12\sum_{i,j}w_{ij}(f_i-f_j)^2$.
+6. Explain why $L$ is positive semidefinite.
+7. Explain why the number of zero eigenvalues of $L$ equals the number of connected components.
+8. What does the second-smallest eigenvector represent in a graph with two weakly connected clusters?
+9. Compare $L$, $L_{\mathrm{rw}}$, and $L_{\mathrm{sym}}$.
+10. Explain the eigengap heuristic.
+
+### Computational exercises
+
+1. Generate a two-moons dataset and compare $K$-means with spectral clustering.
+2. Build a $k$-nearest-neighbor graph from scratch and compute its Laplacian.
+3. Plot the first ten eigenvalues of $L_{\mathrm{sym}}$ for several values of $k$.
+4. Implement normalized spectral clustering without using `SpectralClustering`.
+5. Compare `affinity="nearest_neighbors"` and `affinity="rbf"` in `scikit-learn`.
+6. Test how feature scaling changes the clustering result on a tabular dataset.
+7. Apply PCA before spectral clustering and compare results.
+8. Use a pretrained CNN or synthetic high-dimensional embeddings and cluster the embeddings.
+
+### Mathematical exercises
+
+1. Let $G$ be a graph with two disconnected components. Write two independent eigenvectors of $L$ with eigenvalue zero.
+2. For a path graph with four vertices, compute $W$, $D$, and $L$.
+3. For a complete graph with $n$ vertices and unit weights, compute the eigenvalues of $L$.
+4. Derive the random-walk transition matrix $P=D^{-1}W$ and explain its relation to $L_{\mathrm{rw}}$.
+5. Show that the normalized cut objective penalizes small low-volume clusters.
+
+## Mini-project ideas
+
+1. **Image segmentation:** Convert pixels or superpixels into a graph and use spectral clustering to segment an image.
+2. **CNN embeddings:** Extract embeddings from a CNN and apply spectral clustering to inspect whether image classes form graph-connected groups.
+3. **Text embeddings:** Use sentence embeddings, build a nearest-neighbor graph, and cluster documents by topic.
+4. **Social network communities:** Build a graph from interaction data and use spectral methods for community detection.
+5. **Gene expression clustering:** Build a similarity graph from gene expression profiles and compare spectral clustering with $K$-means and Gaussian mixtures.
+6. **Financial correlation graph:** Build a graph of stocks using correlation-based similarities and cluster sectors or industries.
+
+## Project connection
+
+Spectral clustering is especially useful in projects where the geometry of the data is not well captured by centroids. It can be used in at least four ways:
+
+1. as the main unsupervised clustering method;
+2. as an exploratory tool for learned embeddings;
+3. as a baseline for comparison with $K$-means, GMM, or hierarchical clustering;
+4. as a graph-theoretic diagnostic of whether the data contain connected subgroups.
+
+For a final project report, students should include:
+
+- how the graph was constructed;
+- what distance or similarity was used;
+- the chosen values of $K$, $k$, $\sigma$, or other graph parameters;
+- eigenvalue plots or eigengap diagnostics;
+- cluster visualizations;
+- sensitivity analysis;
+- comparison with at least one baseline clustering method.
+
+## Chapter summary
+
+Spectral clustering turns clustering into a graph problem.
+
+The main pipeline is:
+
+$$
+\{x_i\}_{i=1}^n
+\longrightarrow
+W
+\longrightarrow
+D
+\longrightarrow
+L\text{ or }L_{\mathrm{sym}}
+\longrightarrow
+\text{eigenvectors}
+\longrightarrow
+K\text{-means}.
+$$
+
+The central mathematical object is the graph Laplacian:
+
+$$
+L=D-W.
+$$
+
+Its quadratic form is
+
+$$
+f^TLf=\frac12\sum_{i,j}w_{ij}(f_i-f_j)^2.
+$$
+
+This formula says that low-energy eigenvectors vary slowly across strong edges. Therefore, they can reveal regions of the graph that are internally well connected and externally weakly connected.
+
+Spectral clustering is powerful for nonconvex and graph-structured data, but it depends strongly on graph construction. Students should always check graph connectivity, eigenvalues, parameter sensitivity, and baseline comparisons.
+

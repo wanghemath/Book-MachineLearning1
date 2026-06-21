@@ -1,0 +1,1730 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.38">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>30&nbsp; Interactive HTML Examples – MATH 7243 Machine Learning and Statistical Learning Theory I</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./project-guide.html" rel="next">
+<link href="./labs-summary.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-15634bcf2e68342d4ad2dfa704d543f6.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-dark-0a6b7249c26820e032cb0bd839ff02b1.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-15634bcf2e68342d4ad2dfa704d543f6.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-9ae2410d147b5f9ec5705535c1b210d3.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-dark-20d8437b42bf1851e2cfd126aec4779f.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="site_libs/bootstrap/bootstrap-9ae2410d147b5f9ec5705535c1b210d3.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+<!-- Plotly.js is loaded once globally for the whole Quarto book. -->
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script>
+(function(){
+  function linspace(a,b,n){ const out=[]; for(let i=0;i<n;i++) out.push(a+(b-a)*i/(n-1)); return out; }
+  function randn(seed){ let x = Math.sin(seed) * 10000; return x - Math.floor(x); }
+  function normal(seed){ let u=randn(seed)+1e-9, v=randn(seed+100)+1e-9; return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+  const layoutBase = {margin:{l:45,r:20,t:35,b:45}, font:{family:'system-ui, -apple-system, Segoe UI, sans-serif'}};
+  function setup(el, title){
+    el.innerHTML = '<div class="ml-controls"></div><div class="ml-plot" style="height:360px;"></div>';
+    const controls = el.querySelector('.ml-controls');
+    const plot = el.querySelector('.ml-plot');
+    controls.innerHTML = '<strong>'+title+'</strong>';
+    return {controls, plot};
+  }
+  function demoPipeline(el){
+    const {controls, plot} = setup(el, 'ML workflow: data → model → loss → optimization → prediction');
+    const nodes = ['Data','Features','Model','Loss','Optimizer','Prediction','Evaluation'];
+    const x = [0,1,2,3,4,5,6], y = [0,0,0,0,0,0,0];
+    const shapes=[];
+    for(let i=0;i<nodes.length;i++) shapes.push({type:'rect', x0:x[i]-0.36, x1:x[i]+0.36, y0:-0.18, y1:0.18, line:{width:1}, fillcolor:'rgba(36,99,235,.10)'});
+    for(let i=0;i<nodes.length-1;i++) shapes.push({type:'line', x0:x[i]+0.36, x1:x[i+1]-0.36, y0:0, y1:0, line:{width:2}});
+    Plotly.newPlot(plot, [{x, y, mode:'text', text:nodes, textfont:{size:14}, hoverinfo:'skip'}], {...layoutBase, title:'A common structure behind every chapter', xaxis:{visible:false}, yaxis:{visible:false, range:[-.5,.5]}, shapes}, {responsive:true});
+  }
+  function demoLinear(el){
+    const {controls, plot} = setup(el, 'Interactive least-squares line');
+    controls.innerHTML += '<label>slope <input type="range" min="0" max="4" step="0.05" value="1.8" class="slope"></label><label>intercept <input type="range" min="-2" max="4" step="0.05" value="1.0" class="intercept"></label><span class="readout"></span>';
+    const xs = linspace(0,10,35); const ys = xs.map((x,i)=>1.0+1.8*x+normal(i+3)*1.6);
+    function draw(){
+      const m = +controls.querySelector('.slope').value, b=+controls.querySelector('.intercept').value;
+      const lineX=[0,10], lineY=lineX.map(x=>b+m*x);
+      const rss = ys.reduce((s,y,i)=>s + Math.pow(y-(b+m*xs[i]),2),0);
+      controls.querySelector('.readout').textContent = 'RSS = '+rss.toFixed(2);
+      Plotly.react(plot, [
+        {x:xs,y:ys,mode:'markers',name:'training data'},
+        {x:lineX,y:lineY,mode:'lines',name:'model'}
+      ], {...layoutBase, title:'Change parameters and watch the loss', xaxis:{title:'x'}, yaxis:{title:'y'}}, {responsive:true});
+    }
+    controls.querySelectorAll('input').forEach(inp=>inp.addEventListener('input', draw)); draw();
+  }
+  function demoLogistic(el){
+    const {controls, plot} = setup(el, 'Linear classification boundary');
+    controls.innerHTML += '<label>threshold <input type="range" min="0.1" max="0.9" step="0.01" value="0.5" class="thr"></label><span class="readout"></span>';
+    const x1=[], x2=[], cls=[]; for(let i=0;i<120;i++){ let a=normal(i)*1.1, b=normal(i+200)*1.1; let z=1.3*a-0.9*b+normal(i+300)*.7; x1.push(a); x2.push(b); cls.push(z>0?1:0); }
+    function draw(){
+      const t = +controls.querySelector('.thr').value; const logit = Math.log(t/(1-t));
+      const xline=[-3,3], yline=xline.map(x=>(1.3*x-logit)/0.9);
+      controls.querySelector('.readout').textContent = 'decision: P(y=1|x) ≥ '+t.toFixed(2);
+      Plotly.react(plot, [
+        {x:x1.filter((_,i)=>cls[i]===0), y:x2.filter((_,i)=>cls[i]===0), mode:'markers', name:'class 0'},
+        {x:x1.filter((_,i)=>cls[i]===1), y:x2.filter((_,i)=>cls[i]===1), mode:'markers', name:'class 1'},
+        {x:xline, y:yline, mode:'lines', name:'boundary'}
+      ], {...layoutBase, title:'Logistic/softmax geometry begins with a linear score', xaxis:{title:'x1'}, yaxis:{title:'x2'}}, {responsive:true});
+    }
+    controls.querySelector('.thr').addEventListener('input', draw); draw();
+  }
+  function demoLoss(el){
+    const {controls, plot} = setup(el, 'Loss surface and descent path');
+    const xs=linspace(-3,3,60), ys=linspace(-3,3,60);
+    const z=ys.map(y=>xs.map(x=>(x-1)*(x-1)+0.7*(y+1)*(y+1)+0.4*Math.sin(2*x+y)));
+    let px=[], py=[], pz=[], x=-2.5, y=2.4;
+    for(let k=0;k<22;k++){ let gx=2*(x-1)+0.8*Math.cos(2*x+y), gy=1.4*(y+1)+0.4*Math.cos(2*x+y); x-=0.18*gx; y-=0.18*gy; px.push(x); py.push(y); pz.push((x-1)*(x-1)+0.7*(y+1)*(y+1)+0.4*Math.sin(2*x+y)); }
+    Plotly.newPlot(plot, [
+      {x:xs,y:ys,z:z,type:'surface',opacity:.78,showscale:false,name:'loss'},
+      {x:px,y:py,z:pz,mode:'lines+markers',type:'scatter3d',name:'descent path'}
+    ], {...layoutBase, title:'Gradient descent follows the local slope', scene:{xaxis:{title:'θ1'}, yaxis:{title:'θ2'}, zaxis:{title:'J(θ)'}}}, {responsive:true});
+  }
+  function demoCNN(el){
+    const {controls, plot} = setup(el, 'Convolution filter intuition');
+    controls.innerHTML += '<select class="filter"><option value="edge">edge detector</option><option value="blur">blur-like kernel</option><option value="sharpen">sharpen</option></select>';
+    const img = [[0,0,0,0,0,0,0],[0,1,1,1,0,0,0],[0,1,0,1,0,1,0],[0,1,1,1,0,1,0],[0,0,0,0,0,1,0],[0,1,1,1,1,1,0],[0,0,0,0,0,0,0]];
+    const kernels={edge:[[0,-1,0],[-1,4,-1],[0,-1,0]], blur:[[1/9,1/9,1/9],[1/9,1/9,1/9],[1/9,1/9,1/9]], sharpen:[[0,-1,0],[-1,5,-1],[0,-1,0]]};
+    function conv(k){ let out=[]; for(let i=1;i<img.length-1;i++){ let row=[]; for(let j=1;j<img[0].length-1;j++){ let s=0; for(let a=-1;a<=1;a++) for(let b=-1;b<=1;b++) s+=img[i+a][j+b]*k[a+1][b+1]; row.push(s);} out.push(row);} return out;}
+    function draw(){ const k=kernels[controls.querySelector('.filter').value]; Plotly.react(plot, [
+      {z:img,type:'heatmap',showscale:false,xaxis:'x',yaxis:'y',name:'input'},
+      {z:k,type:'heatmap',showscale:false,xaxis:'x2',yaxis:'y2',name:'kernel'},
+      {z:conv(k),type:'heatmap',showscale:false,xaxis:'x3',yaxis:'y3',name:'feature map'}
+    ], {...layoutBase, title:'Input image, kernel, and output feature map', grid:{rows:1,columns:3,pattern:'independent'}, xaxis:{title:'input'}, xaxis2:{title:'kernel'}, xaxis3:{title:'feature map'}}, {responsive:true});}
+    controls.querySelector('select').addEventListener('change', draw); draw();
+  }
+  function demoRNN(el){
+    const {controls, plot} = setup(el, 'Unrolled recurrent computation');
+    controls.innerHTML += '<label>time step <input type="range" min="1" max="6" step="1" value="3" class="step"></label><span class="readout"></span>';
+    function draw(){ const T=+controls.querySelector('.step').value; controls.querySelector('.readout').textContent='showing t = 1,…,'+T; let x=[], y=[], text=[]; for(let t=1;t<=6;t++){ x.push(t); y.push(0); text.push(t<=T?'h_'+t:''); }
+      const colors=x.map(t=>t<=T?1:0);
+      Plotly.react(plot, [{x,y,mode:'markers+text+lines',text:text,textposition:'top center',marker:{size:38,color:colors,colorscale:[[0,'#d1d5db'],[1,'#2563eb']],showscale:false}, line:{width:2}, hovertemplate:'hidden state at time %{x}<extra></extra>'}], {...layoutBase, title:'RNNs reuse the same update across time', xaxis:{title:'time',dtick:1,range:[0.5,6.5]}, yaxis:{visible:false, range:[-.5,.5]}}, {responsive:true}); }
+    controls.querySelector('input').addEventListener('input', draw); draw();
+  }
+  function demoPCA(el){
+    const {controls, plot} = setup(el, 'PCA as projection onto a best direction');
+    const x=[], y=[]; for(let i=0;i<120;i++){ let a=normal(i), b=.25*normal(i+200); x.push(2*a+b); y.push(a-b); }
+    Plotly.newPlot(plot, [{x,y,mode:'markers',name:'data'}, {x:[-5,5], y:[-2.5,2.5], mode:'lines', name:'first PC direction'}], {...layoutBase, title:'A low-dimensional axis captures most variation', xaxis:{title:'feature 1'}, yaxis:{title:'feature 2'}}, {responsive:true});
+  }
+  function demoClustering(el){
+    const {controls, plot} = setup(el, 'Cluster structure depends on geometry');
+    const xs=[], ys=[], c=[]; for(let k=0;k<3;k++){ for(let i=0;i<45;i++){ xs.push((k-1)*2.3+normal(k*100+i)*.45); ys.push((k%2)*1.4+normal(k*100+i+20)*.45); c.push(k); }}
+    Plotly.newPlot(plot, [{x:xs,y:ys,mode:'markers',marker:{color:c,colorscale:'Viridis',showscale:false},name:'points'}], {...layoutBase, title:'Unsupervised learning seeks hidden structure', xaxis:{title:'x1'}, yaxis:{title:'x2'}}, {responsive:true});
+  }
+  function demoAttention(el){
+    const {controls, plot} = setup(el, 'Attention weights as learned similarities');
+    const words=['machine','learning','uses','data','to','predict'];
+    const z=words.map((w,i)=>words.map((v,j)=>Math.exp(-Math.abs(i-j)) + (i===5 && j===3 ? .8 : 0)));
+    Plotly.newPlot(plot, [{z, x:words, y:words, type:'heatmap'}], {...layoutBase, title:'A toy attention matrix', xaxis:{title:'keys'}, yaxis:{title:'queries'}}, {responsive:true});
+  }
+  function render(el){
+    if(!window.Plotly){ el.innerHTML = '<p>Plotly.js did not load. Check internet access or replace the CDN link with a local Plotly file.</p>'; return; }
+    const demo = el.dataset.demo || 'pipeline';
+    if(['linear-regression','residuals','regularization','scatter','geometry'].includes(demo)) return demoLinear(el);
+    if(['logistic-boundary','gda','metrics','naive-bayes','svm-margin'].includes(demo)) return demoLogistic(el);
+    if(['loss-surface','bias-variance','computational-graph','neural-network'].includes(demo)) return demoLoss(el);
+    if(['cnn-filter'].includes(demo)) return demoCNN(el);
+    if(['rnn-unroll'].includes(demo)) return demoRNN(el);
+    if(['pca','spectral','gmm'].includes(demo)) return demoPCA(el);
+    if(['clustering','knn','tree-split'].includes(demo)) return demoClustering(el);
+    if(['attention'].includes(demo)) return demoAttention(el);
+    return demoPipeline(el);
+  }
+  document.addEventListener('DOMContentLoaded', function(){
+    // Only render global placeholder demos. Chapter-specific modules use their own scripts.
+    document.querySelectorAll('.ml-interactive[data-demo]').forEach(render);
+  });
+})();
+</script>
+
+
+<link rel="stylesheet" href="assets/css/mlbook.css">
+</head>
+
+<body class="nav-sidebar floating quarto-light"><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+      // Hack to workaround the fact that safari doesn't
+      // properly recolor the scrollbar when toggling (#1455)
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        window.scrollTo(0, 1);
+        setTimeout(() => {
+          window.scrollTo(0, 0);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const darkModeDefault = authorPrefersDark;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./interactive-htmls-summary.html"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Interactive HTML Examples</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">MATH 7243 Machine Learning and Statistical Learning Theory I</a> 
+        <div class="sidebar-tools-main">
+    <a href="https://github.com/wanghemath/MATH7243-Interactive-ML-Book" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+  <a href="" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode"><i class="bi"></i></a>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">MATH 7243 Machine Learning and Statistical Learning Theory I</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./introduction.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Introduction</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part I. Foundations and the Machine Learning Workflow</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-01-what-is-machine-learning.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">What Is Machine Learning?</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-02-data-features-labels-prediction-problems.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Data, Features, Labels, and Prediction Problems</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-03-mathematical-toolkit-for-ml.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Mathematical Toolkit for Machine Learning</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part II. Linear Methods for Regression and Classification</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-04-linear-regression-first-supervised-model.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Linear Regression: The First Supervised Model</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-05-least-squares-matrix-calculus-geometry.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Least Squares, Matrix Calculus, and Geometry</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-06-linear-regression-assumptions-diagnostics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Linear Regression Assumptions and Diagnostics</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-07-regularized-linear-regression.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Regularized Linear Regression</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-08-logistic-regression-linear-classification.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Logistic Regression: Linear Classification</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-09-softmax-regression-multiclass-linear-classifiers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Softmax Regression and Multiclass Linear Classifiers</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-10-generative-linear-classifiers-gda-lda-qda.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Generative Linear Classifiers: GDA, LDA, and QDA</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part III. Evaluation, Optimization, and Generalization</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-11-classification-metrics-model-evaluation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Classification Metrics and Model Evaluation</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-12-gradient-descent-sgd-newton.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Gradient Descent, SGD, and Newton’s Method</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-13-resampling-cross-validation-bias-variance.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Resampling, Cross-Validation, and Bias–Variance</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part IV. Neural Networks, CNNs, Sequence Models, and Modern AI</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-14-perceptron-artificial-neural-networks.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Perceptron and Artificial Neural Networks</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-15-backpropagation-automatic-differentiation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Backpropagation and Automatic Differentiation</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-16-convolutional-neural-networks.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Convolutional Neural Networks</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-17-cnn-project-starter-transfer-learning.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">CNN Project Starter and Transfer Learning</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-18-recurrent-neural-networks-lstm-gru-sequence-models.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Recurrent Neural Networks, LSTM, GRU, and Sequence Models</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-19-transformers-attention-foundation-models-ai-assisted-ml.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Transformers, Attention, Foundation Models, and AI-Assisted ML</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part V. Classical Nonlinear Supervised Methods</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-20-naive-bayes-text-classification.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Naive Bayes and Text Classification</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-21-k-nearest-neighbors.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">k-Nearest Neighbors</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-22-tree-methods-random-forests-boosting.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Tree Methods, Random Forests, and Boosting</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-23-support-vector-machines-kernel-methods.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Support Vector Machines and Kernel Methods</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part VI. Unsupervised Learning and Latent Structure</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-6" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-24-pca-dimension-reduction.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">PCA and Dimension Reduction</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-25-clustering.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Clustering</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-26-gaussian-mixture-models-em.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Gaussian Mixture Models and EM</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-27-spectral-clustering-graph-based-learning.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Spectral Clustering and Graph-Based Learning</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part VII. Learning Theory and Final Project Communication</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-7" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/chapter-28-pac-vc-no-free-lunch-final-project-communication.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">PAC Learning, VC Dimension, No Free Lunch, and Final Project Communication</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./labs-summary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Python Labs</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./interactive-htmls-summary.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Interactive HTML Examples</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./project-guide.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Final Project Guide</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">References</span></span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#interactive-html-examples" id="toc-interactive-html-examples" class="nav-link active" data-scroll-target="#interactive-html-examples">Interactive HTML Examples</a>
+  <ul class="collapse">
+  <li><a href="#how-to-use-the-interactive-examples" id="toc-how-to-use-the-interactive-examples" class="nav-link" data-scroll-target="#how-to-use-the-interactive-examples"><span class="header-section-number">30.1</span> How to use the interactive examples</a></li>
+  <li><a href="#github-and-rendered-book-links" id="toc-github-and-rendered-book-links" class="nav-link" data-scroll-target="#github-and-rendered-book-links"><span class="header-section-number">30.2</span> GitHub and rendered book links</a></li>
+  <li><a href="#interactive-examples-by-chapter" id="toc-interactive-examples-by-chapter" class="nav-link" data-scroll-target="#interactive-examples-by-chapter"><span class="header-section-number">30.3</span> Interactive examples by chapter</a>
+  <ul class="collapse">
+  <li><a href="#part-i.-foundations-and-the-machine-learning-workflow" id="toc-part-i.-foundations-and-the-machine-learning-workflow" class="nav-link" data-scroll-target="#part-i.-foundations-and-the-machine-learning-workflow"><span class="header-section-number">30.3.1</span> Part I. Foundations and the Machine Learning Workflow</a></li>
+  <li><a href="#part-ii.-linear-methods-for-regression-and-classification" id="toc-part-ii.-linear-methods-for-regression-and-classification" class="nav-link" data-scroll-target="#part-ii.-linear-methods-for-regression-and-classification"><span class="header-section-number">30.3.2</span> Part II. Linear Methods for Regression and Classification</a></li>
+  <li><a href="#part-iii.-evaluation-optimization-and-generalization" id="toc-part-iii.-evaluation-optimization-and-generalization" class="nav-link" data-scroll-target="#part-iii.-evaluation-optimization-and-generalization"><span class="header-section-number">30.3.3</span> Part III. Evaluation, Optimization, and Generalization</a></li>
+  <li><a href="#part-iv.-neural-networks-cnns-sequence-models-and-modern-ai" id="toc-part-iv.-neural-networks-cnns-sequence-models-and-modern-ai" class="nav-link" data-scroll-target="#part-iv.-neural-networks-cnns-sequence-models-and-modern-ai"><span class="header-section-number">30.3.4</span> Part IV. Neural Networks, CNNs, Sequence Models, and Modern AI</a></li>
+  <li><a href="#part-v.-classical-nonlinear-supervised-methods" id="toc-part-v.-classical-nonlinear-supervised-methods" class="nav-link" data-scroll-target="#part-v.-classical-nonlinear-supervised-methods"><span class="header-section-number">30.3.5</span> Part V. Classical Nonlinear Supervised Methods</a></li>
+  <li><a href="#part-vi.-unsupervised-learning-and-latent-structure" id="toc-part-vi.-unsupervised-learning-and-latent-structure" class="nav-link" data-scroll-target="#part-vi.-unsupervised-learning-and-latent-structure"><span class="header-section-number">30.3.6</span> Part VI. Unsupervised Learning and Latent Structure</a></li>
+  <li><a href="#part-vii.-learning-theory-and-final-project-communication" id="toc-part-vii.-learning-theory-and-final-project-communication" class="nav-link" data-scroll-target="#part-vii.-learning-theory-and-final-project-communication"><span class="header-section-number">30.3.7</span> Part VII. Learning Theory and Final Project Communication</a></li>
+  </ul></li>
+  <li><a href="#implementation-notes-for-the-book" id="toc-implementation-notes-for-the-book" class="nav-link" data-scroll-target="#implementation-notes-for-the-book"><span class="header-section-number">30.4</span> Implementation notes for the book</a></li>
+  <li><a href="#quality-checklist-for-future-chapters" id="toc-quality-checklist-for-future-chapters" class="nav-link" data-scroll-target="#quality-checklist-for-future-chapters"><span class="header-section-number">30.5</span> Quality checklist for future chapters</a></li>
+  </ul></li>
+  </ul>
+<div class="toc-actions"><ul><li><a href="https://github.com/wanghemath/MATH7243-Interactive-ML-Book/edit/main/interactive-htmls-summary.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/wanghemath/MATH7243-Interactive-ML-Book/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<div class="quarto-title-block"><div><h1 class="title"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Interactive HTML Examples</span></h1><button type="button" class="btn code-tools-button" id="quarto-code-tools-source"><i class="bi"></i> Code</button></div></div>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="interactive-html-examples" class="level1 unnumbered">
+<h1 class="unnumbered">Interactive HTML Examples</h1>
+<p>This page summarizes the interactive examples embedded throughout <strong>MATH 7243 Machine Learning and Statistical Learning Theory I</strong>. Each chapter page contains its own Plotly-based modules, while Plotly.js is loaded only once through the global Quarto header file:</p>
+<pre class="text"><code>assets/html/plotly-header.html</code></pre>
+<p>The links below point to the chapter source pages. After <code>quarto render</code>, Quarto converts these <code>.qmd</code> links to the corresponding rendered HTML pages in the book site.</p>
+<section id="how-to-use-the-interactive-examples" class="level2" data-number="30.1">
+<h2 data-number="30.1" class="anchored" data-anchor-id="how-to-use-the-interactive-examples"><span class="header-section-number">30.1</span> How to use the interactive examples</h2>
+<p>For students, the interactive examples are designed to be used before the Python lab. First change sliders and parameters in the browser, then reproduce the behavior in the corresponding lab notebook. For instructors, these modules can be used as short in-class demonstrations before the mathematical derivation or after the theorem as a visual check.</p>
+<p>Recommended pattern:</p>
+<ol type="1">
+<li><strong>Observe.</strong> Move the controls and describe what changes.</li>
+<li><strong>Predict.</strong> Before changing a parameter, predict what the graph should do.</li>
+<li><strong>Explain.</strong> Connect the visual change to a formula, loss function, probability model, or algorithm.</li>
+<li><strong>Reproduce.</strong> Open the Python lab and rebuild the same idea with code.</li>
+</ol>
+</section>
+<section id="github-and-rendered-book-links" class="level2" data-number="30.2">
+<h2 data-number="30.2" class="anchored" data-anchor-id="github-and-rendered-book-links"><span class="header-section-number">30.2</span> GitHub and rendered book links</h2>
+<ul>
+<li>GitHub repository: <a href="https://github.com/wanghemath/Book-MachineLearning1">https://github.com/wanghemath/Book-MachineLearning1</a></li>
+<li>Expected GitHub Pages site after deployment: <a href="https://wanghemath.github.io/Book-MachineLearning1/">https://wanghemath.github.io/Book-MachineLearning1/</a></li>
+<li>Python labs summary: <a href="./labs-summary.html">Labs Summary</a></li>
+<li>Final project guide: <a href="./project-guide.html">Project Guide</a></li>
+</ul>
+</section>
+<section id="interactive-examples-by-chapter" class="level2" data-number="30.3">
+<h2 data-number="30.3" class="anchored" data-anchor-id="interactive-examples-by-chapter"><span class="header-section-number">30.3</span> Interactive examples by chapter</h2>
+<section id="part-i.-foundations-and-the-machine-learning-workflow" class="level3" data-number="30.3.1">
+<h3 data-number="30.3.1" class="anchored" data-anchor-id="part-i.-foundations-and-the-machine-learning-workflow"><span class="header-section-number">30.3.1</span> Part I. Foundations and the Machine Learning Workflow</h3>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: right;">Chapter</th>
+<th>Chapter page</th>
+<th>Interactive examples</th>
+<th>Main purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td><a href="./chapters/chapter-01-what-is-machine-learning.html">What Is Machine Learning?</a></td>
+<td>1. ML pipeline: data, model, loss, optimization, prediction<br>2. Parameters and loss: change model parameters and observe empirical loss</td>
+<td>Introduces learning as an optimization-and-generalization workflow.</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2</td>
+<td><a href="./chapters/chapter-02-data-features-labels-prediction-problems.html">Data, Features, Labels, and Prediction Problems</a></td>
+<td>1. Train/test split: compare training data and held-out data<br>2. Feature scaling: see how scale changes geometry and optimization<br>3. Data, features, model, prediction: connect raw data to model input</td>
+<td>Builds the data matrix viewpoint used throughout the course.</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">3</td>
+<td><a href="./chapters/chapter-03-mathematical-toolkit-for-ml.html">Mathematical Toolkit for ML</a></td>
+<td>1. Norm geometry: compare distance/norm behavior<br>2. Projection onto a line: geometric least-squares intuition<br>3. Gradient descent on a quadratic loss: optimization path on contours</td>
+<td>Reviews the linear algebra and calculus behind later models.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="part-ii.-linear-methods-for-regression-and-classification" class="level3" data-number="30.3.2">
+<h3 data-number="30.3.2" class="anchored" data-anchor-id="part-ii.-linear-methods-for-regression-and-classification"><span class="header-section-number">30.3.2</span> Part II. Linear Methods for Regression and Classification</h3>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: right;">Chapter</th>
+<th>Chapter page</th>
+<th>Interactive examples</th>
+<th>Main purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">4</td>
+<td><a href="./chapters/chapter-04-linear-regression-first-supervised-model.html">Linear Regression: The First Supervised Model</a></td>
+<td>1. Fitting a line: slope/intercept and residuals<br>2. RSS surface: loss as a function of parameters<br>3. Multiple regression as a plane: two-feature linear prediction</td>
+<td>Uses an interpretable first model to introduce supervised learning.</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">5</td>
+<td><a href="./chapters/chapter-05-least-squares-matrix-calculus-geometry.html">Least Squares, Matrix Calculus, and Geometry</a></td>
+<td>1. Projection geometry: fitted vector as projection onto a column space<br>2. Quadratic loss surface and gradient: normal equations visually<br>3. Collinearity and coefficient instability: rank/conditioning intuition</td>
+<td>Connects normal equations, projections, gradients, and numerical stability.</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">6</td>
+<td><a href="./chapters/chapter-06-linear-regression-assumptions-diagnostics.html">Linear Regression Assumptions and Diagnostics</a></td>
+<td>1. Nonlinearity and residual patterns<br>2. Heteroscedasticity and changing variance<br>3. Residual distribution and Q-Q behavior</td>
+<td>Shows how assumptions appear in diagnostic plots.</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">7</td>
+<td><a href="./chapters/chapter-07-regularized-linear-regression.html">Regularized Linear Regression</a></td>
+<td>1. Polynomial overfitting and ridge shrinkage<br>2. Ridge versus LASSO geometry<br>3. Ridge shrinkage factors through the SVD view</td>
+<td>Shows regularization as complexity control.</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">8</td>
+<td><a href="./chapters/chapter-08-logistic-regression-linear-classification.html">Logistic Regression: Linear Classification</a></td>
+<td>1. Sigmoid and threshold<br>2. Linear decision boundary in two dimensions<br>3. Cross-entropy and gradient descent</td>
+<td>Introduces probabilistic linear classification.</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">9</td>
+<td><a href="./chapters/chapter-09-softmax-regression-multiclass-linear-classifiers.html">Softmax Regression and Multiclass Linear Classifiers</a></td>
+<td>1. Softmax probabilities from three logits<br>2. Multiclass linear decision regions<br>3. Cross-entropy for one observation</td>
+<td>Extends logistic regression to multiclass classification and neural-network output layers.</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">10</td>
+<td><a href="./chapters/chapter-10-generative-linear-classifiers-gda-lda-qda.html">Generative Linear Classifiers: GDA, LDA, and QDA</a></td>
+<td>1. Prior, likelihood, and posterior<br>2. LDA versus QDA boundaries<br>3. Covariance geometry and Mahalanobis distance</td>
+<td>Contrasts discriminative and generative classification.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="part-iii.-evaluation-optimization-and-generalization" class="level3" data-number="30.3.3">
+<h3 data-number="30.3.3" class="anchored" data-anchor-id="part-iii.-evaluation-optimization-and-generalization"><span class="header-section-number">30.3.3</span> Part III. Evaluation, Optimization, and Generalization</h3>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: right;">Chapter</th>
+<th>Chapter page</th>
+<th>Interactive examples</th>
+<th>Main purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">11</td>
+<td><a href="./chapters/chapter-11-classification-metrics-model-evaluation.html">Classification Metrics and Model Evaluation</a></td>
+<td>1. Threshold and confusion matrix<br>2. ROC and precision-recall curves<br>3. Why accuracy can be misleading</td>
+<td>Makes model evaluation interactive before students compare many classifiers.</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">12</td>
+<td><a href="./chapters/chapter-12-gradient-descent-sgd-newton.html">Gradient Descent, SGD, and Newton’s Method</a></td>
+<td>1. Taylor approximation and local descent<br>2. Conditioning and gradient descent paths<br>3. Batch size and noisy descent</td>
+<td>Shows how optimization behavior changes with curvature, scaling, and stochasticity.</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">13</td>
+<td><a href="./chapters/chapter-13-resampling-cross-validation-bias-variance.html">Resampling, Cross-Validation, and Bias–Variance</a></td>
+<td>1. Bias–variance and polynomial degree<br>2. How K-fold cross-validation rotates validation sets<br>3. Bootstrap distribution of the sample mean</td>
+<td>Connects model complexity, data splitting, and uncertainty.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="part-iv.-neural-networks-cnns-sequence-models-and-modern-ai" class="level3" data-number="30.3.4">
+<h3 data-number="30.3.4" class="anchored" data-anchor-id="part-iv.-neural-networks-cnns-sequence-models-and-modern-ai"><span class="header-section-number">30.3.4</span> Part IV. Neural Networks, CNNs, Sequence Models, and Modern AI</h3>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: right;">Chapter</th>
+<th>Chapter page</th>
+<th>Interactive examples</th>
+<th>Main purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">14</td>
+<td><a href="./chapters/chapter-14-perceptron-artificial-neural-networks.html">Perceptron and Artificial Neural Networks</a></td>
+<td>1. Perceptron decision boundary<br>2. Activation functions<br>3. One-hidden-layer network as learned features</td>
+<td>Introduces neural networks early enough for CNN-based projects.</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">15</td>
+<td><a href="./chapters/chapter-15-backpropagation-automatic-differentiation.html">Backpropagation and Automatic Differentiation</a></td>
+<td>1. Scalar computational graph<br>2. Activation derivatives<br>3. Gradient flow through depth</td>
+<td>Makes the chain rule, autodiff, and gradient flow visible.</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">16</td>
+<td><a href="./chapters/chapter-16-convolutional-neural-networks.html">Convolutional Neural Networks</a></td>
+<td>1. Convolution filters<br>2. Convolution output-size calculator<br>3. CNN shape and parameter count</td>
+<td>Prepares students for image-based final projects.</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">17</td>
+<td><a href="./chapters/chapter-17-cnn-project-starter-transfer-learning.html">CNN Project Starter and Transfer Learning</a></td>
+<td>1. Dataset split and leakage<br>2. Trainable parameter count<br>3. Fine-tuning and overfitting</td>
+<td>Turns CNN theory into a project-ready workflow.</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">18</td>
+<td><a href="./chapters/chapter-18-recurrent-neural-networks-lstm-gru-sequence-models.html">Recurrent Neural Networks, LSTM, GRU, and Sequence Models</a></td>
+<td>1. Hidden-state recurrence<br>2. Gradient products through time<br>3. LSTM cell memory</td>
+<td>Shows sequence models for time series, text, and language.</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">19</td>
+<td><a href="./chapters/chapter-19-transformers-attention-foundation-models-ai-assisted-ml.html">Transformers, Attention, Foundation Models, and AI-Assisted ML</a></td>
+<td>1. Attention weights<br>2. Positional encoding<br>3. Causal mask</td>
+<td>Connects sequence modeling to modern foundation models and responsible AI use.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="part-v.-classical-nonlinear-supervised-methods" class="level3" data-number="30.3.5">
+<h3 data-number="30.3.5" class="anchored" data-anchor-id="part-v.-classical-nonlinear-supervised-methods"><span class="header-section-number">30.3.5</span> Part V. Classical Nonlinear Supervised Methods</h3>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: right;">Chapter</th>
+<th>Chapter page</th>
+<th>Interactive examples</th>
+<th>Main purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">20</td>
+<td><a href="./chapters/chapter-20-naive-bayes-text-classification.html">Naive Bayes and Text Classification</a></td>
+<td>1. Bag-of-words vectorization<br>2. Laplace smoothing<br>3. Word evidence and classification</td>
+<td>Gives a fast probabilistic baseline for text data.</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">21</td>
+<td><a href="./chapters/chapter-21-k-nearest-neighbors.html">k-Nearest Neighbors</a></td>
+<td>1. k-NN decision boundaries<br>2. Regression smoothing<br>3. Curse of dimensionality</td>
+<td>Shows local nonparametric prediction and the importance of distance.</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">22</td>
+<td><a href="./chapters/chapter-22-tree-methods-random-forests-boosting.html">Tree Methods, Random Forests, and Boosting</a></td>
+<td>1. A regression-tree split<br>2. Impurity curves<br>3. Averaging noisy trees</td>
+<td>Shows recursive partitioning, impurity, and ensemble averaging.</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">23</td>
+<td><a href="./chapters/chapter-23-support-vector-machines-kernel-methods.html">Support Vector Machines and Kernel Methods</a></td>
+<td>1. Hyperplane, margin, and support vectors<br>2. Hinge loss<br>3. RBF kernel locality</td>
+<td>Visualizes margin methods and the kernel trick.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="part-vi.-unsupervised-learning-and-latent-structure" class="level3" data-number="30.3.6">
+<h3 data-number="30.3.6" class="anchored" data-anchor-id="part-vi.-unsupervised-learning-and-latent-structure"><span class="header-section-number">30.3.6</span> Part VI. Unsupervised Learning and Latent Structure</h3>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: right;">Chapter</th>
+<th>Chapter page</th>
+<th>Interactive examples</th>
+<th>Main purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">24</td>
+<td><a href="./chapters/chapter-24-pca-dimension-reduction.html">PCA and Dimension Reduction</a></td>
+<td>1. Rotating a two-dimensional data cloud<br>2. Explained variance and reconstruction error<br>3. Image-style compression</td>
+<td>Shows PCA as projection, variance maximization, and low-rank approximation.</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">25</td>
+<td><a href="./chapters/chapter-25-clustering.html">Clustering</a></td>
+<td>1. K-means and the choice of K<br>2. Elbow curve and silhouette score<br>3. Density and DBSCAN intuition</td>
+<td>Compares centroid, hierarchical, and density-based clustering intuition.</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">26</td>
+<td><a href="./chapters/chapter-26-gaussian-mixture-models-em.html">Gaussian Mixture Models and EM</a></td>
+<td>1. One-dimensional Gaussian mixtures<br>2. Responsibility surface<br>3. EM iterations in two dimensions</td>
+<td>Makes latent responsibilities and EM updates visible.</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">27</td>
+<td><a href="./chapters/chapter-27-spectral-clustering-graph-based-learning.html">Spectral Clustering and Graph-Based Learning</a></td>
+<td>1. Building a similarity graph<br>2. Weak bridge and the Fiedler vector<br>3. Spectral embedding intuition</td>
+<td>Connects clustering to graph Laplacians and eigenvectors.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="part-vii.-learning-theory-and-final-project-communication" class="level3" data-number="30.3.7">
+<h3 data-number="30.3.7" class="anchored" data-anchor-id="part-vii.-learning-theory-and-final-project-communication"><span class="header-section-number">30.3.7</span> Part VII. Learning Theory and Final Project Communication</h3>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: right;">Chapter</th>
+<th>Chapter page</th>
+<th>Interactive examples</th>
+<th>Main purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">28</td>
+<td><a href="./chapters/chapter-28-pac-vc-no-free-lunch-final-project-communication.html">PAC Learning, VC Dimension, No Free Lunch, and Final Project Communication</a></td>
+<td>1. Sample size and finite-class PAC bounds<br>2. Thresholds, intervals, and shattering on a line<br>3. Model comparison and project risk dashboard</td>
+<td>Connects theory, model selection, and final project communication.</td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="implementation-notes-for-the-book" class="level2" data-number="30.4">
+<h2 data-number="30.4" class="anchored" data-anchor-id="implementation-notes-for-the-book"><span class="header-section-number">30.4</span> Implementation notes for the book</h2>
+<p>The book uses two kinds of interactive blocks:</p>
+<ul>
+<li><strong>Global placeholder demos</strong> use a <code>data-demo</code> attribute and are rendered by <code>assets/html/plotly-header.html</code>.</li>
+<li><strong>Chapter-specific demos</strong> use unique <code>id</code> values and chapter-local JavaScript. These should not be overwritten by the global renderer.</li>
+</ul>
+<p>A safe pattern is:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode html code-with-copy"><code class="sourceCode html"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">div</span><span class="ot"> id</span><span class="op">=</span><span class="st">"chapter-specific-demo-id"</span><span class="ot"> class</span><span class="op">=</span><span class="st">"ml-interactive"</span><span class="dt">&gt;&lt;/</span><span class="kw">div</span><span class="dt">&gt;</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">script</span><span class="dt">&gt;</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="co">// Chapter-specific Plotly code here.</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="co">// Do not load Plotly.js again.</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;/</span><span class="kw">script</span><span class="dt">&gt;</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The global renderer should only target placeholder blocks with <code>data-demo</code>:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode javascript code-with-copy"><code class="sourceCode javascript"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="bu">document</span><span class="op">.</span><span class="fu">querySelectorAll</span>(<span class="st">'.ml-interactive[data-demo]'</span>)<span class="op">.</span><span class="fu">forEach</span>(render)<span class="op">;</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>This prevents the problem where every chapter-specific module is accidentally replaced by the same generic demonstration.</p>
+</section>
+<section id="quality-checklist-for-future-chapters" class="level2" data-number="30.5">
+<h2 data-number="30.5" class="anchored" data-anchor-id="quality-checklist-for-future-chapters"><span class="header-section-number">30.5</span> Quality checklist for future chapters</h2>
+<p>Before committing a chapter, check the following:</p>
+<ul>
+<li>Each interactive example has a unique <code>id</code>.</li>
+<li>Plotly.js is not loaded inside the chapter. It is loaded once globally.</li>
+<li>The visual module matches the mathematical topic of the chapter.</li>
+<li>Sliders and dropdowns have labels that explain the mathematical parameter being changed.</li>
+<li>The module has a short interpretation paragraph immediately before or after it.</li>
+<li>Python examples in the chapter reproduce the same idea from the interactive HTML module.</li>
+<li>The module works after a full <code>quarto render</code>, not only when viewed as an isolated HTML snippet.</li>
+</ul>
+
+
+<!-- -->
+
+</section>
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const a = window.document.createElement('a');
+      a.classList.add('top-right');
+      a.classList.add('quarto-color-scheme-toggle');
+      a.href = "";
+      a.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      a.appendChild(i);
+      window.document.body.appendChild(a);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+    const viewSource = window.document.getElementById('quarto-view-source') ||
+                       window.document.getElementById('quarto-code-tools-source');
+    if (viewSource) {
+      const sourceUrl = viewSource.getAttribute("data-quarto-source-url");
+      viewSource.addEventListener("click", function(e) {
+        if (sourceUrl) {
+          // rstudio viewer pane
+          if (/\bcapabilities=\b/.test(window.location)) {
+            window.open(sourceUrl);
+          } else {
+            window.location.href = sourceUrl;
+          }
+        } else {
+          const modal = new bootstrap.Modal(document.getElementById('quarto-embedded-source-code-modal'));
+          modal.show();
+        }
+        return false;
+      });
+    }
+    function toggleCodeHandler(show) {
+      return function(e) {
+        const detailsSrc = window.document.querySelectorAll(".cell > details > .sourceCode");
+        for (let i=0; i<detailsSrc.length; i++) {
+          const details = detailsSrc[i].parentElement;
+          if (show) {
+            details.open = true;
+          } else {
+            details.removeAttribute("open");
+          }
+        }
+        const cellCodeDivs = window.document.querySelectorAll(".cell > .sourceCode");
+        const fromCls = show ? "hidden" : "unhidden";
+        const toCls = show ? "unhidden" : "hidden";
+        for (let i=0; i<cellCodeDivs.length; i++) {
+          const codeDiv = cellCodeDivs[i];
+          if (codeDiv.classList.contains(fromCls)) {
+            codeDiv.classList.remove(fromCls);
+            codeDiv.classList.add(toCls);
+          } 
+        }
+        return false;
+      }
+    }
+    const hideAllCode = window.document.getElementById("quarto-hide-all-code");
+    if (hideAllCode) {
+      hideAllCode.addEventListener("click", toggleCodeHandler(false));
+    }
+    const showAllCode = window.document.getElementById("quarto-show-all-code");
+    if (showAllCode) {
+      showAllCode.addEventListener("click", toggleCodeHandler(true));
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./labs-summary.html" class="pagination-link" aria-label="Python Labs">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Python Labs</span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./project-guide.html" class="pagination-link" aria-label="Final Project Guide">
+        <span class="nav-page-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Final Project Guide</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav><div class="modal fade" id="quarto-embedded-source-code-modal" tabindex="-1" aria-labelledby="quarto-embedded-source-code-modal-label" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" id="quarto-embedded-source-code-modal-label">Source Code</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="">
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "Interactive HTML Examples"</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="fu"># Interactive HTML Examples {-}</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>This page summarizes the interactive examples embedded throughout **MATH 7243 Machine Learning and Statistical Learning Theory I**. Each chapter page contains its own Plotly-based modules, while Plotly.js is loaded only once through the global Quarto header file:</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="in">```text</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="in">assets/html/plotly-header.html</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>The links below point to the chapter source pages. After <span class="in">`quarto render`</span>, Quarto converts these <span class="in">`.qmd`</span> links to the corresponding rendered HTML pages in the book site.</span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="fu">## How to use the interactive examples</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>For students, the interactive examples are designed to be used before the Python lab. First change sliders and parameters in the browser, then reproduce the behavior in the corresponding lab notebook. For instructors, these modules can be used as short in-class demonstrations before the mathematical derivation or after the theorem as a visual check.</span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>Recommended pattern:</span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>**Observe.** Move the controls and describe what changes.</span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>**Predict.** Before changing a parameter, predict what the graph should do.</span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>**Explain.** Connect the visual change to a formula, loss function, probability model, or algorithm.</span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span>**Reproduce.** Open the Python lab and rebuild the same idea with code.</span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a><span class="fu">## GitHub and rendered book links</span></span>
+<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>GitHub repository: <span class="co">[</span><span class="ot">https://github.com/wanghemath/Book-MachineLearning1</span><span class="co">](https://github.com/wanghemath/Book-MachineLearning1)</span></span>
+<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Expected GitHub Pages site after deployment: <span class="co">[</span><span class="ot">https://wanghemath.github.io/Book-MachineLearning1/</span><span class="co">](https://wanghemath.github.io/Book-MachineLearning1/)</span></span>
+<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Python labs summary: <span class="co">[</span><span class="ot">Labs Summary</span><span class="co">](labs-summary.qmd)</span></span>
+<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Final project guide: <span class="co">[</span><span class="ot">Project Guide</span><span class="co">](project-guide.qmd)</span></span>
+<span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-33"><a href="#cb4-33" aria-hidden="true" tabindex="-1"></a><span class="fu">## Interactive examples by chapter</span></span>
+<span id="cb4-34"><a href="#cb4-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-35"><a href="#cb4-35" aria-hidden="true" tabindex="-1"></a><span class="fu">### Part I. Foundations and the Machine Learning Workflow</span></span>
+<span id="cb4-36"><a href="#cb4-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-37"><a href="#cb4-37" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Chapter <span class="pp">|</span> Chapter page <span class="pp">|</span> Interactive examples <span class="pp">|</span> Main purpose <span class="pp">|</span></span>
+<span id="cb4-38"><a href="#cb4-38" aria-hidden="true" tabindex="-1"></a><span class="pp">|---:|---|---|---|</span></span>
+<span id="cb4-39"><a href="#cb4-39" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 1 <span class="pp">|</span> <span class="co">[</span><span class="ot">What Is Machine Learning?</span><span class="co">](chapters/chapter-01-what-is-machine-learning.qmd)</span> <span class="pp">|</span> 1. ML pipeline: data, model, loss, optimization, prediction<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>2. Parameters and loss: change model parameters and observe empirical loss <span class="pp">|</span> Introduces learning as an optimization-and-generalization workflow. <span class="pp">|</span></span>
+<span id="cb4-40"><a href="#cb4-40" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 2 <span class="pp">|</span> <span class="co">[</span><span class="ot">Data, Features, Labels, and Prediction Problems</span><span class="co">](chapters/chapter-02-data-features-labels-prediction-problems.qmd)</span> <span class="pp">|</span> 1. Train/test split: compare training data and held-out data<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>2. Feature scaling: see how scale changes geometry and optimization<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>3. Data, features, model, prediction: connect raw data to model input <span class="pp">|</span> Builds the data matrix viewpoint used throughout the course. <span class="pp">|</span></span>
+<span id="cb4-41"><a href="#cb4-41" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 3 <span class="pp">|</span> <span class="co">[</span><span class="ot">Mathematical Toolkit for ML</span><span class="co">](chapters/chapter-03-mathematical-toolkit-for-ml.qmd)</span> <span class="pp">|</span> 1. Norm geometry: compare distance/norm behavior<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>2. Projection onto a line: geometric least-squares intuition<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>3. Gradient descent on a quadratic loss: optimization path on contours <span class="pp">|</span> Reviews the linear algebra and calculus behind later models. <span class="pp">|</span></span>
+<span id="cb4-42"><a href="#cb4-42" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-43"><a href="#cb4-43" aria-hidden="true" tabindex="-1"></a><span class="fu">### Part II. Linear Methods for Regression and Classification</span></span>
+<span id="cb4-44"><a href="#cb4-44" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-45"><a href="#cb4-45" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Chapter <span class="pp">|</span> Chapter page <span class="pp">|</span> Interactive examples <span class="pp">|</span> Main purpose <span class="pp">|</span></span>
+<span id="cb4-46"><a href="#cb4-46" aria-hidden="true" tabindex="-1"></a><span class="pp">|---:|---|---|---|</span></span>
+<span id="cb4-47"><a href="#cb4-47" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 4 <span class="pp">|</span> <span class="co">[</span><span class="ot">Linear Regression: The First Supervised Model</span><span class="co">](chapters/chapter-04-linear-regression-first-supervised-model.qmd)</span> <span class="pp">|</span> 1. Fitting a line: slope/intercept and residuals<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>2. RSS surface: loss as a function of parameters<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>3. Multiple regression as a plane: two-feature linear prediction <span class="pp">|</span> Uses an interpretable first model to introduce supervised learning. <span class="pp">|</span></span>
+<span id="cb4-48"><a href="#cb4-48" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 5 <span class="pp">|</span> <span class="co">[</span><span class="ot">Least Squares, Matrix Calculus, and Geometry</span><span class="co">](chapters/chapter-05-least-squares-matrix-calculus-geometry.qmd)</span> <span class="pp">|</span> 1. Projection geometry: fitted vector as projection onto a column space<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>2. Quadratic loss surface and gradient: normal equations visually<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>3. Collinearity and coefficient instability: rank/conditioning intuition <span class="pp">|</span> Connects normal equations, projections, gradients, and numerical stability. <span class="pp">|</span></span>
+<span id="cb4-49"><a href="#cb4-49" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 6 <span class="pp">|</span> <span class="co">[</span><span class="ot">Linear Regression Assumptions and Diagnostics</span><span class="co">](chapters/chapter-06-linear-regression-assumptions-diagnostics.qmd)</span> <span class="pp">|</span> 1. Nonlinearity and residual patterns<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>2. Heteroscedasticity and changing variance<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>3. Residual distribution and Q-Q behavior <span class="pp">|</span> Shows how assumptions appear in diagnostic plots. <span class="pp">|</span></span>
+<span id="cb4-50"><a href="#cb4-50" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 7 <span class="pp">|</span> <span class="co">[</span><span class="ot">Regularized Linear Regression</span><span class="co">](chapters/chapter-07-regularized-linear-regression.qmd)</span> <span class="pp">|</span> 1. Polynomial overfitting and ridge shrinkage<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>2. Ridge versus LASSO geometry<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>3. Ridge shrinkage factors through the SVD view <span class="pp">|</span> Shows regularization as complexity control. <span class="pp">|</span></span>
+<span id="cb4-51"><a href="#cb4-51" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 8 <span class="pp">|</span> <span class="co">[</span><span class="ot">Logistic Regression: Linear Classification</span><span class="co">](chapters/chapter-08-logistic-regression-linear-classification.qmd)</span> <span class="pp">|</span> 1. Sigmoid and threshold<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>2. Linear decision boundary in two dimensions<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>3. Cross-entropy and gradient descent <span class="pp">|</span> Introduces probabilistic linear classification. <span class="pp">|</span></span>
+<span id="cb4-52"><a href="#cb4-52" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 9 <span class="pp">|</span> <span class="co">[</span><span class="ot">Softmax Regression and Multiclass Linear Classifiers</span><span class="co">](chapters/chapter-09-softmax-regression-multiclass-linear-classifiers.qmd)</span> <span class="pp">|</span> 1. Softmax probabilities from three logits<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>2. Multiclass linear decision regions<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>3. Cross-entropy for one observation <span class="pp">|</span> Extends logistic regression to multiclass classification and neural-network output layers. <span class="pp">|</span></span>
+<span id="cb4-53"><a href="#cb4-53" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 10 <span class="pp">|</span> <span class="co">[</span><span class="ot">Generative Linear Classifiers: GDA, LDA, and QDA</span><span class="co">](chapters/chapter-10-generative-linear-classifiers-gda-lda-qda.qmd)</span> <span class="pp">|</span> 1. Prior, likelihood, and posterior<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>2. LDA versus QDA boundaries<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>3. Covariance geometry and Mahalanobis distance <span class="pp">|</span> Contrasts discriminative and generative classification. <span class="pp">|</span></span>
+<span id="cb4-54"><a href="#cb4-54" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-55"><a href="#cb4-55" aria-hidden="true" tabindex="-1"></a><span class="fu">### Part III. Evaluation, Optimization, and Generalization</span></span>
+<span id="cb4-56"><a href="#cb4-56" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-57"><a href="#cb4-57" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Chapter <span class="pp">|</span> Chapter page <span class="pp">|</span> Interactive examples <span class="pp">|</span> Main purpose <span class="pp">|</span></span>
+<span id="cb4-58"><a href="#cb4-58" aria-hidden="true" tabindex="-1"></a><span class="pp">|---:|---|---|---|</span></span>
+<span id="cb4-59"><a href="#cb4-59" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 11 <span class="pp">|</span> <span class="co">[</span><span class="ot">Classification Metrics and Model Evaluation</span><span class="co">](chapters/chapter-11-classification-metrics-model-evaluation.qmd)</span> <span class="pp">|</span> 1. Threshold and confusion matrix<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>2. ROC and precision-recall curves<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>3. Why accuracy can be misleading <span class="pp">|</span> Makes model evaluation interactive before students compare many classifiers. <span class="pp">|</span></span>
+<span id="cb4-60"><a href="#cb4-60" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 12 <span class="pp">|</span> <span class="co">[</span><span class="ot">Gradient Descent, SGD, and Newton’s Method</span><span class="co">](chapters/chapter-12-gradient-descent-sgd-newton.qmd)</span> <span class="pp">|</span> 1. Taylor approximation and local descent<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>2. Conditioning and gradient descent paths<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>3. Batch size and noisy descent <span class="pp">|</span> Shows how optimization behavior changes with curvature, scaling, and stochasticity. <span class="pp">|</span></span>
+<span id="cb4-61"><a href="#cb4-61" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 13 <span class="pp">|</span> <span class="co">[</span><span class="ot">Resampling, Cross-Validation, and Bias–Variance</span><span class="co">](chapters/chapter-13-resampling-cross-validation-bias-variance.qmd)</span> <span class="pp">|</span> 1. Bias--variance and polynomial degree<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>2. How K-fold cross-validation rotates validation sets<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>3. Bootstrap distribution of the sample mean <span class="pp">|</span> Connects model complexity, data splitting, and uncertainty. <span class="pp">|</span></span>
+<span id="cb4-62"><a href="#cb4-62" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-63"><a href="#cb4-63" aria-hidden="true" tabindex="-1"></a><span class="fu">### Part IV. Neural Networks, CNNs, Sequence Models, and Modern AI</span></span>
+<span id="cb4-64"><a href="#cb4-64" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-65"><a href="#cb4-65" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Chapter <span class="pp">|</span> Chapter page <span class="pp">|</span> Interactive examples <span class="pp">|</span> Main purpose <span class="pp">|</span></span>
+<span id="cb4-66"><a href="#cb4-66" aria-hidden="true" tabindex="-1"></a><span class="pp">|---:|---|---|---|</span></span>
+<span id="cb4-67"><a href="#cb4-67" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 14 <span class="pp">|</span> <span class="co">[</span><span class="ot">Perceptron and Artificial Neural Networks</span><span class="co">](chapters/chapter-14-perceptron-artificial-neural-networks.qmd)</span> <span class="pp">|</span> 1. Perceptron decision boundary<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>2. Activation functions<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>3. One-hidden-layer network as learned features <span class="pp">|</span> Introduces neural networks early enough for CNN-based projects. <span class="pp">|</span></span>
+<span id="cb4-68"><a href="#cb4-68" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 15 <span class="pp">|</span> <span class="co">[</span><span class="ot">Backpropagation and Automatic Differentiation</span><span class="co">](chapters/chapter-15-backpropagation-automatic-differentiation.qmd)</span> <span class="pp">|</span> 1. Scalar computational graph<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>2. Activation derivatives<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>3. Gradient flow through depth <span class="pp">|</span> Makes the chain rule, autodiff, and gradient flow visible. <span class="pp">|</span></span>
+<span id="cb4-69"><a href="#cb4-69" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 16 <span class="pp">|</span> <span class="co">[</span><span class="ot">Convolutional Neural Networks</span><span class="co">](chapters/chapter-16-convolutional-neural-networks.qmd)</span> <span class="pp">|</span> 1. Convolution filters<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>2. Convolution output-size calculator<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>3. CNN shape and parameter count <span class="pp">|</span> Prepares students for image-based final projects. <span class="pp">|</span></span>
+<span id="cb4-70"><a href="#cb4-70" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 17 <span class="pp">|</span> <span class="co">[</span><span class="ot">CNN Project Starter and Transfer Learning</span><span class="co">](chapters/chapter-17-cnn-project-starter-transfer-learning.qmd)</span> <span class="pp">|</span> 1. Dataset split and leakage<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>2. Trainable parameter count<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>3. Fine-tuning and overfitting <span class="pp">|</span> Turns CNN theory into a project-ready workflow. <span class="pp">|</span></span>
+<span id="cb4-71"><a href="#cb4-71" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 18 <span class="pp">|</span> <span class="co">[</span><span class="ot">Recurrent Neural Networks, LSTM, GRU, and Sequence Models</span><span class="co">](chapters/chapter-18-recurrent-neural-networks-lstm-gru-sequence-models.qmd)</span> <span class="pp">|</span> 1. Hidden-state recurrence<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>2. Gradient products through time<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>3. LSTM cell memory <span class="pp">|</span> Shows sequence models for time series, text, and language. <span class="pp">|</span></span>
+<span id="cb4-72"><a href="#cb4-72" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 19 <span class="pp">|</span> <span class="co">[</span><span class="ot">Transformers, Attention, Foundation Models, and AI-Assisted ML</span><span class="co">](chapters/chapter-19-transformers-attention-foundation-models-ai-assisted-ml.qmd)</span> <span class="pp">|</span> 1. Attention weights<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>2. Positional encoding<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>3. Causal mask <span class="pp">|</span> Connects sequence modeling to modern foundation models and responsible AI use. <span class="pp">|</span></span>
+<span id="cb4-73"><a href="#cb4-73" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-74"><a href="#cb4-74" aria-hidden="true" tabindex="-1"></a><span class="fu">### Part V. Classical Nonlinear Supervised Methods</span></span>
+<span id="cb4-75"><a href="#cb4-75" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-76"><a href="#cb4-76" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Chapter <span class="pp">|</span> Chapter page <span class="pp">|</span> Interactive examples <span class="pp">|</span> Main purpose <span class="pp">|</span></span>
+<span id="cb4-77"><a href="#cb4-77" aria-hidden="true" tabindex="-1"></a><span class="pp">|---:|---|---|---|</span></span>
+<span id="cb4-78"><a href="#cb4-78" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 20 <span class="pp">|</span> <span class="co">[</span><span class="ot">Naive Bayes and Text Classification</span><span class="co">](chapters/chapter-20-naive-bayes-text-classification.qmd)</span> <span class="pp">|</span> 1. Bag-of-words vectorization<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>2. Laplace smoothing<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>3. Word evidence and classification <span class="pp">|</span> Gives a fast probabilistic baseline for text data. <span class="pp">|</span></span>
+<span id="cb4-79"><a href="#cb4-79" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 21 <span class="pp">|</span> <span class="co">[</span><span class="ot">k-Nearest Neighbors</span><span class="co">](chapters/chapter-21-k-nearest-neighbors.qmd)</span> <span class="pp">|</span> 1. k-NN decision boundaries<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>2. Regression smoothing<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>3. Curse of dimensionality <span class="pp">|</span> Shows local nonparametric prediction and the importance of distance. <span class="pp">|</span></span>
+<span id="cb4-80"><a href="#cb4-80" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 22 <span class="pp">|</span> <span class="co">[</span><span class="ot">Tree Methods, Random Forests, and Boosting</span><span class="co">](chapters/chapter-22-tree-methods-random-forests-boosting.qmd)</span> <span class="pp">|</span> 1. A regression-tree split<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>2. Impurity curves<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>3. Averaging noisy trees <span class="pp">|</span> Shows recursive partitioning, impurity, and ensemble averaging. <span class="pp">|</span></span>
+<span id="cb4-81"><a href="#cb4-81" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 23 <span class="pp">|</span> <span class="co">[</span><span class="ot">Support Vector Machines and Kernel Methods</span><span class="co">](chapters/chapter-23-support-vector-machines-kernel-methods.qmd)</span> <span class="pp">|</span> 1. Hyperplane, margin, and support vectors<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>2. Hinge loss<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>3. RBF kernel locality <span class="pp">|</span> Visualizes margin methods and the kernel trick. <span class="pp">|</span></span>
+<span id="cb4-82"><a href="#cb4-82" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-83"><a href="#cb4-83" aria-hidden="true" tabindex="-1"></a><span class="fu">### Part VI. Unsupervised Learning and Latent Structure</span></span>
+<span id="cb4-84"><a href="#cb4-84" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-85"><a href="#cb4-85" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Chapter <span class="pp">|</span> Chapter page <span class="pp">|</span> Interactive examples <span class="pp">|</span> Main purpose <span class="pp">|</span></span>
+<span id="cb4-86"><a href="#cb4-86" aria-hidden="true" tabindex="-1"></a><span class="pp">|---:|---|---|---|</span></span>
+<span id="cb4-87"><a href="#cb4-87" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 24 <span class="pp">|</span> <span class="co">[</span><span class="ot">PCA and Dimension Reduction</span><span class="co">](chapters/chapter-24-pca-dimension-reduction.qmd)</span> <span class="pp">|</span> 1. Rotating a two-dimensional data cloud<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>2. Explained variance and reconstruction error<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>3. Image-style compression <span class="pp">|</span> Shows PCA as projection, variance maximization, and low-rank approximation. <span class="pp">|</span></span>
+<span id="cb4-88"><a href="#cb4-88" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 25 <span class="pp">|</span> <span class="co">[</span><span class="ot">Clustering</span><span class="co">](chapters/chapter-25-clustering.qmd)</span> <span class="pp">|</span> 1. K-means and the choice of K<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>2. Elbow curve and silhouette score<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>3. Density and DBSCAN intuition <span class="pp">|</span> Compares centroid, hierarchical, and density-based clustering intuition. <span class="pp">|</span></span>
+<span id="cb4-89"><a href="#cb4-89" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 26 <span class="pp">|</span> <span class="co">[</span><span class="ot">Gaussian Mixture Models and EM</span><span class="co">](chapters/chapter-26-gaussian-mixture-models-em.qmd)</span> <span class="pp">|</span> 1. One-dimensional Gaussian mixtures<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>2. Responsibility surface<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>3. EM iterations in two dimensions <span class="pp">|</span> Makes latent responsibilities and EM updates visible. <span class="pp">|</span></span>
+<span id="cb4-90"><a href="#cb4-90" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 27 <span class="pp">|</span> <span class="co">[</span><span class="ot">Spectral Clustering and Graph-Based Learning</span><span class="co">](chapters/chapter-27-spectral-clustering-graph-based-learning.qmd)</span> <span class="pp">|</span> 1. Building a similarity graph<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>2. Weak bridge and the Fiedler vector<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>3. Spectral embedding intuition <span class="pp">|</span> Connects clustering to graph Laplacians and eigenvectors. <span class="pp">|</span></span>
+<span id="cb4-91"><a href="#cb4-91" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-92"><a href="#cb4-92" aria-hidden="true" tabindex="-1"></a><span class="fu">### Part VII. Learning Theory and Final Project Communication</span></span>
+<span id="cb4-93"><a href="#cb4-93" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-94"><a href="#cb4-94" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Chapter <span class="pp">|</span> Chapter page <span class="pp">|</span> Interactive examples <span class="pp">|</span> Main purpose <span class="pp">|</span></span>
+<span id="cb4-95"><a href="#cb4-95" aria-hidden="true" tabindex="-1"></a><span class="pp">|---:|---|---|---|</span></span>
+<span id="cb4-96"><a href="#cb4-96" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 28 <span class="pp">|</span> <span class="co">[</span><span class="ot">PAC Learning, VC Dimension, No Free Lunch, and Final Project Communication</span><span class="co">](chapters/chapter-28-pac-vc-no-free-lunch-final-project-communication.qmd)</span> <span class="pp">|</span> 1. Sample size and finite-class PAC bounds<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>2. Thresholds, intervals, and shattering on a line<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span>3. Model comparison and project risk dashboard <span class="pp">|</span> Connects theory, model selection, and final project communication. <span class="pp">|</span></span>
+<span id="cb4-97"><a href="#cb4-97" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-98"><a href="#cb4-98" aria-hidden="true" tabindex="-1"></a><span class="fu">## Implementation notes for the book</span></span>
+<span id="cb4-99"><a href="#cb4-99" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-100"><a href="#cb4-100" aria-hidden="true" tabindex="-1"></a>The book uses two kinds of interactive blocks:</span>
+<span id="cb4-101"><a href="#cb4-101" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-102"><a href="#cb4-102" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Global placeholder demos** use a <span class="in">`data-demo`</span> attribute and are rendered by <span class="in">`assets/html/plotly-header.html`</span>.</span>
+<span id="cb4-103"><a href="#cb4-103" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Chapter-specific demos** use unique <span class="in">`id`</span> values and chapter-local JavaScript. These should not be overwritten by the global renderer.</span>
+<span id="cb4-104"><a href="#cb4-104" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-105"><a href="#cb4-105" aria-hidden="true" tabindex="-1"></a>A safe pattern is:</span>
+<span id="cb4-106"><a href="#cb4-106" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-107"><a href="#cb4-107" aria-hidden="true" tabindex="-1"></a><span class="in">```html</span></span>
+<span id="cb4-108"><a href="#cb4-108" aria-hidden="true" tabindex="-1"></a><span class="op">&lt;</span>div id<span class="op">=</span><span class="st">"chapter-specific-demo-id"</span> class<span class="op">=</span><span class="st">"ml-interactive"</span><span class="op">&gt;&lt;/</span>div<span class="op">&gt;</span></span>
+<span id="cb4-109"><a href="#cb4-109" aria-hidden="true" tabindex="-1"></a><span class="op">&lt;</span>script<span class="op">&gt;</span></span>
+<span id="cb4-110"><a href="#cb4-110" aria-hidden="true" tabindex="-1"></a><span class="co">// Chapter-specific Plotly code here.</span></span>
+<span id="cb4-111"><a href="#cb4-111" aria-hidden="true" tabindex="-1"></a><span class="co">// Do not load Plotly.js again.</span></span>
+<span id="cb4-112"><a href="#cb4-112" aria-hidden="true" tabindex="-1"></a><span class="op">&lt;/</span>script<span class="op">&gt;</span></span>
+<span id="cb4-113"><a href="#cb4-113" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb4-114"><a href="#cb4-114" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-115"><a href="#cb4-115" aria-hidden="true" tabindex="-1"></a>The global renderer should only target placeholder blocks with <span class="in">`data-demo`</span>:</span>
+<span id="cb4-116"><a href="#cb4-116" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-117"><a href="#cb4-117" aria-hidden="true" tabindex="-1"></a><span class="in">```javascript</span></span>
+<span id="cb4-118"><a href="#cb4-118" aria-hidden="true" tabindex="-1"></a>document<span class="op">.</span><span class="fu">querySelectorAll</span><span class="op">(</span><span class="er">'</span><span class="op">.</span><span class="fu">ml</span><span class="op">-</span>interactive<span class="op">[</span>data<span class="op">-</span>demo<span class="op">]</span><span class="er">'</span><span class="op">).</span><span class="fu">forEach</span><span class="op">(</span>render<span class="op">);</span></span>
+<span id="cb4-119"><a href="#cb4-119" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb4-120"><a href="#cb4-120" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-121"><a href="#cb4-121" aria-hidden="true" tabindex="-1"></a>This prevents the problem where every chapter-specific module is accidentally replaced by the same generic demonstration.</span>
+<span id="cb4-122"><a href="#cb4-122" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-123"><a href="#cb4-123" aria-hidden="true" tabindex="-1"></a><span class="fu">## Quality checklist for future chapters</span></span>
+<span id="cb4-124"><a href="#cb4-124" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-125"><a href="#cb4-125" aria-hidden="true" tabindex="-1"></a>Before committing a chapter, check the following:</span>
+<span id="cb4-126"><a href="#cb4-126" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-127"><a href="#cb4-127" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Each interactive example has a unique <span class="in">`id`</span>.</span>
+<span id="cb4-128"><a href="#cb4-128" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Plotly.js is not loaded inside the chapter. It is loaded once globally.</span>
+<span id="cb4-129"><a href="#cb4-129" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>The visual module matches the mathematical topic of the chapter.</span>
+<span id="cb4-130"><a href="#cb4-130" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Sliders and dropdowns have labels that explain the mathematical parameter being changed.</span>
+<span id="cb4-131"><a href="#cb4-131" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>The module has a short interpretation paragraph immediately before or after it.</span>
+<span id="cb4-132"><a href="#cb4-132" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Python examples in the chapter reproduce the same idea from the interactive HTML module.</span>
+<span id="cb4-133"><a href="#cb4-133" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>The module works after a full <span class="in">`quarto render`</span>, not only when viewed as an isolated HTML snippet.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
+</div></div></div></div></div>
+</div> <!-- /content -->
+
+
+
+
+<footer class="footer"><div class="nav-footer"><div class="nav-footer-center"><div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/wanghemath/MATH7243-Interactive-ML-Book/edit/main/interactive-htmls-summary.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/wanghemath/MATH7243-Interactive-ML-Book/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div></div></footer></body></html>

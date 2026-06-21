@@ -1,0 +1,1338 @@
+# Transformers, Attention, Foundation Models, and AI-Assisted ML
+
+::: {.ml-note}
+**Source lecture-note connection:** This chapter is a modern extension of the neural-network sequence-modeling arc. It follows the course decision to introduce neural networks, CNNs, RNNs, LSTMs, GRUs, and transformers before kNN, trees, and SVM so students have enough preparation for final projects involving image models, sequence models, embeddings, and AI-assisted analysis.
+:::
+
+## Chapter overview
+
+The previous chapters introduced feedforward neural networks, backpropagation, convolutional neural networks, transfer learning, and recurrent neural networks. RNNs process a sequence one step at a time:
+
+$$
+h_t=f_\Theta(h_{t-1},x_t).
+$$
+
+This recurrence gives the model memory, but it also creates a computational bottleneck. Information must pass through a chain of hidden states. For long sequences, this makes training hard and makes it difficult for the model to directly compare distant tokens.
+
+The transformer architecture changes this viewpoint. Instead of forcing each position to communicate only through a recurrent state, a transformer lets positions communicate through **attention**. For a sequence of token representations,
+
+$$
+X=(x_1,x_2,\ldots,x_T),
+\qquad x_t\in\mathbb{R}^{d},
+$$
+
+each position learns which other positions are relevant. The central operation is scaled dot-product attention:
+
+$$
+\operatorname{Attention}(Q,K,V)
+=
+\operatorname{softmax}\!\left(\frac{QK^T}{\sqrt{d_k}}\right)V.
+$$
+
+This formula is one of the most important mathematical objects in modern AI. It combines linear algebra, probability, optimization, and representation learning.
+
+Transformers are the foundation of many modern systems for language, vision, time series, code, retrieval, and multimodal learning. In this chapter, we study the mathematical structure behind transformers and then connect it to practical machine-learning workflows:
+
+- tokenization and embeddings;
+- query, key, and value vectors;
+- self-attention and cross-attention;
+- multi-head attention;
+- positional encoding;
+- transformer encoder and decoder blocks;
+- pretraining, fine-tuning, transfer learning, and embeddings;
+- responsible AI-assisted ML workflows.
+
+::: {.math-anchor}
+The transformer is not a magic replacement for mathematical thinking. It is a structured function class built from matrix multiplication, softmax, residual connections, normalization, and gradient-based optimization.
+:::
+
+## Learning goals
+
+After studying this chapter, students should be able to:
+
+1. explain why attention helps with long-range dependencies in sequences;
+2. represent tokens using one-hot vectors and embedding matrices;
+3. compute scaled dot-product attention from query, key, and value matrices;
+4. interpret attention weights as data-dependent averaging coefficients;
+5. distinguish self-attention, causal self-attention, and cross-attention;
+6. explain multi-head attention and why multiple attention heads are useful;
+7. describe positional encodings and why transformers need position information;
+8. write the main computations in a transformer encoder block;
+9. write the main computations in a transformer decoder block;
+10. formulate language-modeling and classification losses;
+11. explain foundation models, pretraining, fine-tuning, frozen embeddings, and transfer learning;
+12. use Python to implement toy attention calculations and inspect tensor shapes;
+13. use AI tools productively while independently verifying mathematics, code, results, and assumptions.
+
+## Motivating problem: context matters
+
+Consider the two short sentences:
+
+$$
+\text{The bank raised interest rates.}
+$$
+
+$$
+\text{The boat reached the bank of the river.}
+$$
+
+The word **bank** has different meanings in the two sentences. A bag-of-words model may treat the word as the same feature in both cases. A recurrent model can use surrounding words, but information must pass through the hidden state. An attention-based model directly compares the token **bank** with surrounding tokens such as **rates**, **interest**, **river**, and **boat**.
+
+In a transformer layer, each token produces three vectors:
+
+$$
+q_t=W_Qx_t,
+\qquad
+k_t=W_Kx_t,
+\qquad
+v_t=W_Vx_t.
+$$
+
+The query vector $q_t$ asks: *What information am I looking for?*  
+The key vector $k_s$ answers: *What kind of information do I contain?*  
+The value vector $v_s$ stores: *What information should I pass forward if selected?*
+
+The relevance score from token $t$ to token $s$ is
+
+$$
+\operatorname{score}(t,s)=\frac{q_t^Tk_s}{\sqrt{d_k}}.
+$$
+
+The attention weight is the softmax-normalized score:
+
+$$
+\alpha_{ts}
+=
+\frac{\exp(q_t^Tk_s/\sqrt{d_k})}
+{\sum_{r=1}^{T}\exp(q_t^Tk_r/\sqrt{d_k})}.
+$$
+
+The new representation for token $t$ is a weighted average of value vectors:
+
+$$
+z_t=\sum_{s=1}^{T}\alpha_{ts}v_s.
+$$
+
+Thus each token representation is updated by looking at the other tokens.
+
+## From RNNs to attention
+
+An RNN reads the sequence in order:
+
+$$
+h_1=f(h_0,x_1),
+\quad
+h_2=f(h_1,x_2),
+\quad
+\ldots,
+\quad
+h_T=f(h_{T-1},x_T).
+$$
+
+This is natural for time-ordered data, but it has two limitations.
+
+First, the computation is sequential. To compute $h_T$, we must compute $h_1,h_2,\ldots,h_{T-1}$ first. This makes parallel training harder.
+
+Second, relationships between distant tokens must pass through many intermediate states. Even with LSTM or GRU gates, long-range dependencies can be difficult.
+
+Self-attention uses a different mechanism. Given all token vectors at once,
+
+$$
+X\in\mathbb{R}^{T\times d},
+$$
+
+we compute
+
+$$
+Q=XW_Q,
+\qquad
+K=XW_K,
+\qquad
+V=XW_V,
+$$
+
+where
+
+$$
+W_Q,W_K\in\mathbb{R}^{d\times d_k},
+\qquad
+W_V\in\mathbb{R}^{d\times d_v}.
+$$
+
+Then all pairwise scores are computed by one matrix product:
+
+$$
+S=\frac{QK^T}{\sqrt{d_k}}
+\in\mathbb{R}^{T\times T}.
+$$
+
+The attention matrix is
+
+$$
+A=\operatorname{softmax}_{\text{row}}(S),
+$$
+
+so each row sums to $1$:
+
+$$
+\sum_{s=1}^{T}A_{ts}=1.
+$$
+
+Finally,
+
+$$
+Z=AV\in\mathbb{R}^{T\times d_v}.
+$$
+
+::: {.callout-tip}
+## Shape check
+
+For self-attention with one sequence:
+
+$$
+X\in\mathbb{R}^{T\times d},
+\quad
+Q,K\in\mathbb{R}^{T\times d_k},
+\quad
+V\in\mathbb{R}^{T\times d_v},
+$$
+
+$$
+QK^T\in\mathbb{R}^{T\times T},
+\quad
+A\in\mathbb{R}^{T\times T},
+\quad
+AV\in\mathbb{R}^{T\times d_v}.
+$$
+
+Before trusting transformer code, always check these dimensions.
+:::
+
+## Tokens and embeddings
+
+For text, the raw input is not numerical. A tokenizer maps text to a sequence of token IDs:
+
+$$
+(t_1,t_2,\ldots,t_T),
+\qquad
+ t_i\in\{1,2,\ldots,V\},
+$$
+
+where $V$ is the vocabulary size.
+
+A one-hot representation of token $t$ is a vector
+
+$$
+e_t\in\mathbb{R}^V
+$$
+
+with a $1$ in coordinate $t$ and $0$ elsewhere. One-hot vectors are mathematically simple but computationally inefficient and semantically weak.
+
+An embedding matrix
+
+$$
+E\in\mathbb{R}^{V\times d}
+$$
+
+maps a token ID to a dense vector:
+
+$$
+x_t=E[t_t,:]\in\mathbb{R}^d.
+$$
+
+Equivalently,
+
+$$
+x_t=e_t^TE.
+$$
+
+The embedding matrix is learned by minimizing the task loss. Tokens that appear in similar contexts often acquire similar embeddings.
+
+::: {.math-anchor}
+An embedding is a learned coordinate system for discrete objects. The model chooses coordinates that make prediction easier.
+:::
+
+Embeddings are not limited to text. We can learn embeddings for:
+
+- words, subwords, or characters;
+- images or image patches;
+- users and products;
+- genes and proteins;
+- graph nodes;
+- time-series segments;
+- mathematical expressions or code tokens.
+
+## Attention as data-dependent averaging
+
+Attention can be interpreted as a learned weighted average. For a fixed query position $t$, the attention weights
+
+$$
+\alpha_{t1},\ldots,\alpha_{tT}
+$$
+
+satisfy
+
+$$
+\alpha_{ts}\ge 0,
+\qquad
+\sum_{s=1}^{T}\alpha_{ts}=1.
+$$
+
+The updated representation is
+
+$$
+z_t=\sum_{s=1}^{T}\alpha_{ts}v_s.
+$$
+
+This resembles kernel smoothing or locally weighted regression, but the similarity is learned from data through $W_Q$ and $W_K$.
+
+The factor $\sqrt{d_k}$ stabilizes the scale of dot products. If the components of $q$ and $k$ have roughly unit variance, then $q^Tk$ has variance proportional to $d_k$. Dividing by $\sqrt{d_k}$ prevents the softmax from becoming too extreme too early in training.
+
+### Self-attention
+
+In self-attention, the same input sequence supplies queries, keys, and values:
+
+$$
+Q=XW_Q,
+\quad
+K=XW_K,
+\quad
+V=XW_V.
+$$
+
+Every token attends to tokens from the same sequence.
+
+### Causal self-attention
+
+For next-token prediction, token $t$ should not look at future tokens $t+1,t+2,\ldots,T$. We use a mask:
+
+$$
+M_{ts}=\begin{cases}
+0, & s\le t,\\
+-\infty, & s>t.
+\end{cases}
+$$
+
+Then
+
+$$
+A=\operatorname{softmax}_{\text{row}}\left(\frac{QK^T}{\sqrt{d_k}}+M\right).
+$$
+
+This forces $A_{ts}=0$ whenever $s>t$.
+
+### Cross-attention
+
+In cross-attention, queries come from one sequence while keys and values come from another sequence. For example, in translation, a decoder token may attend to encoder representations of the source sentence.
+
+If
+
+$$
+Y\in\mathbb{R}^{T_y\times d}
+\quad\text{and}\quad
+X\in\mathbb{R}^{T_x\times d},
+$$
+
+then cross-attention may use
+
+$$
+Q=YW_Q,
+\qquad
+K=XW_K,
+\qquad
+V=XW_V.
+$$
+
+The attention matrix has shape
+
+$$
+A\in\mathbb{R}^{T_y\times T_x}.
+$$
+
+## Interactive example 1: attention weights
+
+This demonstration shows how a query vector selects among key vectors. The attention weights are softmax-normalized similarities. The temperature controls how sharp the distribution is.
+
+::: {.ml-interactive}
+<div id="attention-weight-demo" style="width:100%;max-width:950px;height:470px;"></div>
+<div style="max-width:950px;display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:0.5rem;">
+  <label>Query angle: <span id="attn-angle-val">30</span> degrees<br>
+    <input id="attn-angle-slider" type="range" min="0" max="360" step="5" value="30" style="width:100%;">
+  </label>
+  <label>Temperature: <span id="attn-temp-val">1.00</span><br>
+    <input id="attn-temp-slider" type="range" min="0.20" max="3.00" step="0.05" value="1.00" style="width:100%;">
+  </label>
+</div>
+<script>
+(function(){
+  const labels=['bank','river','loan','boat','rate','shore'];
+  const keyAngles=[20,75,155,230,315,280].map(a=>a*Math.PI/180);
+  const keyX=keyAngles.map(Math.cos);
+  const keyY=keyAngles.map(Math.sin);
+  function softmax(arr){
+    const m=Math.max(...arr);
+    const e=arr.map(v=>Math.exp(v-m));
+    const s=e.reduce((a,b)=>a+b,0);
+    return e.map(v=>v/s);
+  }
+  function draw(){
+    const angleDeg=parseFloat(document.getElementById('attn-angle-slider').value);
+    const temp=parseFloat(document.getElementById('attn-temp-slider').value);
+    document.getElementById('attn-angle-val').textContent=angleDeg.toFixed(0);
+    document.getElementById('attn-temp-val').textContent=temp.toFixed(2);
+    const a=angleDeg*Math.PI/180;
+    const qx=Math.cos(a), qy=Math.sin(a);
+    const scores=keyX.map((kx,i)=>(qx*kx+qy*keyY[i])/temp);
+    const weights=softmax(scores);
+    const traces=[
+      {x:keyX,y:keyY,mode:'markers+text',text:labels,textposition:'top center',name:'keys',marker:{size:14}},
+      {x:[0,qx],y:[0,qy],mode:'lines+markers',name:'query',line:{width:4}},
+      {x:labels,y:weights,type:'bar',name:'attention weights',xaxis:'x2',yaxis:'y2'}
+    ];
+    const layout={
+      title:'Attention weights from query-key similarity',
+      grid:{rows:1,columns:2,pattern:'independent'},
+      xaxis:{title:'key/query coordinate 1',range:[-1.25,1.25],scaleanchor:'y'},
+      yaxis:{title:'key/query coordinate 2',range:[-1.25,1.25]},
+      xaxis2:{title:'token'},
+      yaxis2:{title:'weight',range:[0,1]},
+      margin:{l:50,r:20,t:55,b:55},
+      legend:{orientation:'h'}
+    };
+    Plotly.react('attention-weight-demo',traces,layout,{responsive:true});
+  }
+  document.getElementById('attn-angle-slider').addEventListener('input',draw);
+  document.getElementById('attn-temp-slider').addEventListener('input',draw);
+  draw();
+})();
+</script>
+:::
+
+## Multi-head attention
+
+A single attention mechanism may focus on one type of relationship. Multi-head attention runs several attention mechanisms in parallel.
+
+For head $h=1,\ldots,H$:
+
+$$
+Q_h=XW_Q^{(h)},
+\qquad
+K_h=XW_K^{(h)},
+\qquad
+V_h=XW_V^{(h)}.
+$$
+
+Then
+
+$$
+Z_h=\operatorname{Attention}(Q_h,K_h,V_h).
+$$
+
+The outputs are concatenated:
+
+$$
+Z_{\text{cat}}=[Z_1\;Z_2\;\cdots\;Z_H].
+$$
+
+Finally, a linear map produces the multi-head output:
+
+$$
+\operatorname{MHA}(X)
+=Z_{\text{cat}}W_O.
+$$
+
+If each head has dimension $d_h$ and there are $H$ heads, then typically
+
+$$
+Hd_h=d_{\text{model}}.
+$$
+
+Multi-head attention lets different heads specialize. One head might focus on nearby tokens, another on syntax-like relationships, another on repeated words, and another on task-specific patterns. However, attention visualizations should be interpreted carefully. A high attention weight is not automatically a complete causal explanation of the model's decision.
+
+::: {.callout-warning}
+## Attention is not automatically explanation
+
+Attention weights show how representations are mixed inside one layer. They do not by themselves prove why the final model made a prediction. Use attention plots as diagnostics, not as complete explanations.
+:::
+
+## Positional encoding
+
+Self-attention by itself is permutation-equivariant. If we reorder the input tokens and reorder the rows of $X$, the attention calculation reorders in the same way. Therefore, a transformer needs position information.
+
+One option is to add a learned position embedding:
+
+$$
+\widetilde x_t=x_t+p_t,
+$$
+
+where
+
+$$
+p_t\in\mathbb{R}^{d}.
+$$
+
+Another option is a fixed sinusoidal positional encoding. For position $t$ and dimension index $i$:
+
+$$
+\operatorname{PE}(t,2i)=\sin\left(\frac{t}{10000^{2i/d}}\right),
+$$
+
+$$
+\operatorname{PE}(t,2i+1)=\cos\left(\frac{t}{10000^{2i/d}}\right).
+$$
+
+The input to the transformer becomes
+
+$$
+\widetilde X=X+P,
+$$
+
+where $P$ is the matrix of position vectors.
+
+## Interactive example 2: positional encoding
+
+The next demonstration shows sinusoidal positional encoding curves for several dimensions. Low-frequency dimensions vary slowly; high-frequency dimensions vary quickly. Together, they give each position a structured coordinate representation.
+
+::: {.ml-interactive}
+<div id="positional-encoding-demo" style="width:100%;max-width:950px;height:480px;"></div>
+<div style="max-width:950px;display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:0.5rem;">
+  <label>Model dimension d: <span id="pe-d-val">32</span><br>
+    <input id="pe-d-slider" type="range" min="8" max="128" step="8" value="32" style="width:100%;">
+  </label>
+  <label>Show frequency pair i: <span id="pe-i-val">2</span><br>
+    <input id="pe-i-slider" type="range" min="0" max="15" step="1" value="2" style="width:100%;">
+  </label>
+</div>
+<script>
+(function(){
+  function draw(){
+    const d=parseInt(document.getElementById('pe-d-slider').value);
+    let i=parseInt(document.getElementById('pe-i-slider').value);
+    const maxI=Math.max(0, Math.floor(d/2)-1);
+    if(i>maxI){i=maxI; document.getElementById('pe-i-slider').value=i;}
+    document.getElementById('pe-i-slider').max=maxI;
+    document.getElementById('pe-d-val').textContent=d;
+    document.getElementById('pe-i-val').textContent=i;
+    const t=[]; const sinv=[]; const cosv=[];
+    const denom=Math.pow(10000,(2*i)/d);
+    for(let pos=0;pos<=100;pos++){
+      t.push(pos);
+      sinv.push(Math.sin(pos/denom));
+      cosv.push(Math.cos(pos/denom));
+    }
+    const traces=[
+      {x:t,y:sinv,mode:'lines',name:'sin dimension '+(2*i)},
+      {x:t,y:cosv,mode:'lines',name:'cos dimension '+(2*i+1)}
+    ];
+    const layout={
+      title:'Sinusoidal positional encoding',
+      xaxis:{title:'position t'},
+      yaxis:{title:'encoding value',range:[-1.1,1.1]},
+      margin:{l:50,r:20,t:55,b:50},
+      legend:{orientation:'h'}
+    };
+    Plotly.react('positional-encoding-demo',traces,layout,{responsive:true});
+  }
+  document.getElementById('pe-d-slider').addEventListener('input',draw);
+  document.getElementById('pe-i-slider').addEventListener('input',draw);
+  draw();
+})();
+</script>
+:::
+
+## Transformer encoder block
+
+A transformer encoder block maps a sequence of vectors to another sequence of vectors with the same length and model dimension:
+
+$$
+X^{(\ell)}\in\mathbb{R}^{T\times d_{\text{model}}}
+\quad\mapsto\quad
+X^{(\ell+1)}\in\mathbb{R}^{T\times d_{\text{model}}}.
+$$
+
+A common encoder block has two main sublayers:
+
+1. multi-head self-attention;
+2. position-wise feedforward network.
+
+With residual connections and layer normalization, a simplified version is
+
+$$
+U=\operatorname{LayerNorm}\left(X+\operatorname{MHA}(X)\right),
+$$
+
+$$
+Y=\operatorname{LayerNorm}\left(U+\operatorname{FFN}(U)\right).
+$$
+
+The feedforward network is applied independently to each position:
+
+$$
+\operatorname{FFN}(u)=W_2\phi(W_1u+b_1)+b_2.
+$$
+
+For the full sequence,
+
+$$
+\operatorname{FFN}(U)_{t,:}=\operatorname{FFN}(U_{t,:}).
+$$
+
+The residual connection helps gradient flow. Layer normalization stabilizes the scale of activations. The feedforward network adds nonlinear transformation after attention mixes information across positions.
+
+### Encoder classifier
+
+For sequence classification, an encoder produces contextual representations
+
+$$
+H=(h_1,\ldots,h_T).
+$$
+
+We need a single vector for classification. Common choices include:
+
+- use a special classification token representation $h_{\text{CLS}}$;
+- average-pool the token representations;
+- use attention pooling;
+- use the final representation of a chosen token.
+
+Then a linear classifier predicts
+
+$$
+\widehat p=\operatorname{softmax}(Wh_{\text{summary}}+b).
+$$
+
+The loss for one example with class label $y$ is
+
+$$
+\ell(\Theta)=-\log \widehat p_y.
+$$
+
+## Transformer decoder block and language modeling
+
+A decoder is designed for autoregressive generation. It predicts the next token using only previous tokens:
+
+$$
+P_\Theta(t_{i+1}\mid t_1,\ldots,t_i).
+$$
+
+The model factorizes the probability of a full sequence as
+
+$$
+P_\Theta(t_1,\ldots,t_T)
+=
+\prod_{i=1}^{T}P_\Theta(t_i\mid t_1,\ldots,t_{i-1}).
+$$
+
+The negative log-likelihood loss is
+
+$$
+\mathcal{L}(\Theta)
+=
+-\sum_{i=1}^{T}\log P_\Theta(t_i\mid t_1,\ldots,t_{i-1}).
+$$
+
+A decoder block uses causal self-attention so each position attends only to earlier positions.
+
+For generation, after predicting the next-token distribution
+
+$$
+p_i=\operatorname{softmax}(o_i),
+$$
+
+we choose the next token by a decoding rule:
+
+- greedy decoding: choose $\arg\max_j p_{ij}$;
+- sampling: randomly sample from $p_i$;
+- temperature sampling: use $\operatorname{softmax}(o_i/\tau)$;
+- top-$k$ or nucleus sampling: sample from a restricted high-probability set.
+
+::: {.callout-note}
+## Training and generation are different
+
+During training, the model often sees the true previous tokens. During generation, it sees its own previous predictions. This difference can cause errors to accumulate.
+:::
+
+## Interactive example 3: causal mask
+
+This demonstration shows the difference between full self-attention and causal self-attention. In causal attention, row $t$ can only place weight on columns $s\le t$.
+
+::: {.ml-interactive}
+<div id="causal-mask-demo" style="width:100%;max-width:900px;height:500px;"></div>
+<div style="max-width:900px;display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:0.5rem;">
+  <label>Sequence length T: <span id="mask-T-val">8</span><br>
+    <input id="mask-T-slider" type="range" min="4" max="14" step="1" value="8" style="width:100%;">
+  </label>
+  <label>Mode:<br>
+    <select id="mask-mode" style="width:100%;padding:0.2rem;">
+      <option value="full">full self-attention</option>
+      <option value="causal" selected>causal self-attention</option>
+    </select>
+  </label>
+</div>
+<script>
+(function(){
+  function draw(){
+    const T=parseInt(document.getElementById('mask-T-slider').value);
+    const mode=document.getElementById('mask-mode').value;
+    document.getElementById('mask-T-val').textContent=T;
+    const z=[];
+    for(let r=0;r<T;r++){
+      const row=[];
+      for(let c=0;c<T;c++){
+        row.push(mode==='full' || c<=r ? 1 : 0);
+      }
+      z.push(row);
+    }
+    const ticks=[];
+    for(let i=1;i<=T;i++) ticks.push('t'+i);
+    const trace={z:z,x:ticks,y:ticks,type:'heatmap',showscale:false};
+    const layout={
+      title: mode==='full' ? 'Full self-attention pattern' : 'Causal self-attention mask',
+      xaxis:{title:'key/value position s'},
+      yaxis:{title:'query position t',autorange:'reversed'},
+      margin:{l:70,r:20,t:55,b:60}
+    };
+    Plotly.react('causal-mask-demo',[trace],layout,{responsive:true});
+  }
+  document.getElementById('mask-T-slider').addEventListener('input',draw);
+  document.getElementById('mask-mode').addEventListener('change',draw);
+  draw();
+})();
+</script>
+:::
+
+## Vision transformers and image patches
+
+CNNs use convolutional structure: nearby pixels are processed together through local filters. A transformer can also process images by splitting an image into patches.
+
+Suppose an image has shape
+
+$$
+H\times W\times C.
+$$
+
+Choose patch size $P\times P$. The number of patches is
+
+$$
+N=\frac{H}{P}\cdot\frac{W}{P},
+$$
+
+assuming $P$ divides both $H$ and $W$. Each patch is flattened into a vector in
+
+$$
+\mathbb{R}^{P^2C}.
+$$
+
+A linear projection maps each patch to a model vector:
+
+$$
+x_i=W_{\text{patch}}\operatorname{vec}(\text{patch}_i)+b.
+$$
+
+Then the sequence of patch embeddings is processed by transformer encoder blocks. This connects image classification to the same sequence representation used for text.
+
+For this course, CNNs remain the main image-project tool because their inductive bias is natural for images and they work well with moderate data. Transformers become especially useful when using pretrained models, multimodal embeddings, or large-scale transfer learning.
+
+## Foundation models and transfer learning
+
+A **foundation model** is a large model trained on broad data and then adapted to many downstream tasks. In this course, we focus on the mathematical workflow rather than a specific commercial system.
+
+The general transfer-learning idea is:
+
+$$
+h_{\Phi,W}(x)=g_W(f_\Phi(x)),
+$$
+
+where
+
+- $f_\Phi$ is a pretrained representation model;
+- $g_W$ is a task-specific head;
+- $\Phi$ may be frozen or fine-tuned;
+- $W$ is trained for the specific project.
+
+This is the same structure used in CNN transfer learning from Chapter 17, but the representation model may now be a language transformer, a vision transformer, an audio model, a graph model, or a multimodal model.
+
+### Frozen embeddings
+
+A simple workflow is to freeze the representation model:
+
+$$
+z_i=f_\Phi(x_i),
+$$
+
+then train a classical model on the embeddings:
+
+$$
+\widehat y_i=g_W(z_i).
+$$
+
+For example, $g_W$ could be logistic regression, ridge regression, random forest, or a small neural network. This is often a strong baseline because the embedding model may have already learned useful representations.
+
+### Fine-tuning
+
+In fine-tuning, we update some or all of $\Phi$:
+
+$$
+(\widehat \Phi,\widehat W)
+=
+\arg\min_{\Phi,W}
+\frac{1}{n}\sum_{i=1}^{n}
+\ell(g_W(f_\Phi(x_i)),y_i).
+$$
+
+Fine-tuning can improve task performance, but it requires more care:
+
+- more memory;
+- smaller learning rates;
+- regularization;
+- validation monitoring;
+- careful train/test separation;
+- awareness of overfitting and data leakage.
+
+### Prompting as conditional prediction
+
+For a language model, a prompt is part of the input context. The model estimates something like
+
+$$
+P_\Theta(\text{response}\mid \text{prompt}).
+$$
+
+Prompt engineering is therefore not separate from modeling. It is a way of specifying the conditional prediction problem. A better prompt gives clearer context, constraints, desired format, examples, and verification criteria.
+
+::: {.ai-box}
+**Prompt pattern for ML study:**  
+"I am studying [topic]. Use the framework data $\to$ model $\to$ loss $\to$ optimization $\to$ evaluation. Give the mathematical notation, a small numerical example, and one common mistake. Then ask me two questions to check my understanding."
+:::
+
+## Mathematical comparison: RNN, CNN, and transformer
+
+The three neural architectures studied so far have different inductive biases.
+
+### RNN
+
+$$
+h_t=f_\Theta(h_{t-1},x_t).
+$$
+
+The RNN assumes sequential state evolution. It is natural for time series and online prediction.
+
+### CNN
+
+$$
+Z_{i,j,c}=\sum_{u,v,r}K_{u,v,r,c}X_{i+u,j+v,r}.
+$$
+
+The CNN assumes local spatial structure and translation equivariance. It is natural for images and grid-like signals.
+
+### Transformer
+
+$$
+Z=\operatorname{softmax}\!\left(\frac{QK^T}{\sqrt{d_k}}\right)V.
+$$
+
+The transformer assumes flexible pairwise interaction between positions. It is natural for text, long-range dependencies, and pretrained representation learning.
+
+::: {.callout-tip}
+## Project advice
+
+For an image classification final project, start with a CNN or pretrained CNN. For a text or sequence project, start with a simple baseline such as logistic regression on TF-IDF features, then compare with embeddings or a transformer-based representation if feasible.
+:::
+
+## Python example 1: token IDs and embeddings
+
+```{python}
+#| label: ch19-token-embeddings
+#| echo: true
+#| warning: false
+#| message: false
+
+import numpy as np
+
+vocab = {"the": 0, "bank": 1, "river": 2, "loan": 3, "rate": 4}
+tokens = ["the", "bank", "loan"]
+ids = np.array([vocab[t] for t in tokens])
+
+V = len(vocab)
+d = 4
+rng = np.random.default_rng(0)
+E = rng.normal(scale=0.1, size=(V, d))
+
+X = E[ids]
+print("token ids:", ids)
+print("embedding matrix shape:", E.shape)
+print("sequence embedding shape:", X.shape)
+print(X)
+```
+
+The sequence length is $T=3$, the vocabulary size is $V=5$, and the embedding dimension is $d=4$. Therefore,
+
+$$
+E\in\mathbb{R}^{5\times 4},
+\qquad
+X\in\mathbb{R}^{3\times 4}.
+$$
+
+## Python example 2: scaled dot-product attention from scratch
+
+```{python}
+#| label: ch19-scaled-dot-product-attention
+#| echo: true
+#| warning: false
+#| message: false
+
+import numpy as np
+
+def softmax_rows(S):
+    S_shift = S - S.max(axis=1, keepdims=True)
+    expS = np.exp(S_shift)
+    return expS / expS.sum(axis=1, keepdims=True)
+
+def attention(Q, K, V, mask=None):
+    d_k = Q.shape[1]
+    scores = Q @ K.T / np.sqrt(d_k)
+    if mask is not None:
+        scores = scores + mask
+    A = softmax_rows(scores)
+    Z = A @ V
+    return Z, A
+
+rng = np.random.default_rng(1)
+T, d_model, d_k, d_v = 5, 8, 4, 6
+X = rng.normal(size=(T, d_model))
+WQ = rng.normal(scale=0.2, size=(d_model, d_k))
+WK = rng.normal(scale=0.2, size=(d_model, d_k))
+WV = rng.normal(scale=0.2, size=(d_model, d_v))
+
+Q = X @ WQ
+K = X @ WK
+V = X @ WV
+Z, A = attention(Q, K, V)
+
+print("Q shape:", Q.shape)
+print("K shape:", K.shape)
+print("V shape:", V.shape)
+print("attention matrix shape:", A.shape)
+print("output shape:", Z.shape)
+print("row sums of A:", A.sum(axis=1))
+```
+
+The attention matrix should have row sums equal to $1$, up to numerical precision.
+
+## Python example 3: causal masking
+
+```{python}
+#| label: ch19-causal-mask
+#| echo: true
+#| warning: false
+#| message: false
+
+T_causal = Q.shape[0]
+causal_mask = np.triu(np.ones((T_causal, T_causal)), k=1)
+causal_mask = np.where(causal_mask == 1, -1e9, 0.0)
+
+Z_causal, A_causal = attention(Q, K, V, mask=causal_mask)
+
+np.set_printoptions(precision=3, suppress=True)
+print(A_causal)
+print("Upper triangular future attention weights should be approximately zero.")
+```
+
+In causal attention, position $t$ cannot attend to positions $s>t$.
+
+## Python example 4: multi-head attention shape logic
+
+```{python}
+#| label: ch19-multi-head-shapes
+#| echo: true
+#| warning: false
+#| message: false
+
+B = 2          # batch size
+T = 5          # sequence length
+d_model = 12
+H = 3          # number of heads
+d_head = d_model // H
+
+X_batch = rng.normal(size=(B, T, d_model))
+WQ = rng.normal(scale=0.2, size=(d_model, d_model))
+
+Q_all = X_batch @ WQ                    # (B, T, d_model)
+Q_heads = Q_all.reshape(B, T, H, d_head).transpose(0, 2, 1, 3)
+
+print("X_batch:", X_batch.shape)
+print("Q_all:", Q_all.shape)
+print("Q_heads:", Q_heads.shape, "= (B, H, T, d_head)")
+```
+
+The most common implementation errors in multi-head attention come from reshaping and transposing tensors incorrectly.
+
+## Python example 5: sinusoidal positional encoding
+
+```{python}
+#| label: ch19-positional-encoding
+#| echo: true
+#| warning: false
+#| message: false
+
+import matplotlib.pyplot as plt
+
+def positional_encoding(T, d_model):
+    P = np.zeros((T, d_model))
+    positions = np.arange(T)[:, None]
+    div_terms = np.exp(np.arange(0, d_model, 2) * (-np.log(10000.0) / d_model))
+    P[:, 0::2] = np.sin(positions * div_terms)
+    P[:, 1::2] = np.cos(positions * div_terms)
+    return P
+
+P = positional_encoding(T=80, d_model=32)
+
+plt.figure(figsize=(8, 4))
+plt.plot(P[:, 0], label="dim 0")
+plt.plot(P[:, 1], label="dim 1")
+plt.plot(P[:, 8], label="dim 8")
+plt.plot(P[:, 9], label="dim 9")
+plt.xlabel("position")
+plt.ylabel("encoding value")
+plt.title("Sinusoidal positional encodings")
+plt.legend()
+plt.show()
+```
+
+## Python example 6: a tiny transformer encoder in PyTorch
+
+```{python}
+#| label: ch19-tiny-transformer-pytorch
+#| echo: true
+#| warning: false
+#| message: false
+#| eval: false
+
+import torch
+import torch.nn as nn
+
+class TinyTransformerClassifier(nn.Module):
+    def __init__(self, vocab_size, d_model=64, nhead=4, num_layers=2, num_classes=2, max_len=128):
+        super().__init__()
+        self.embedding = nn.Embedding(vocab_size, d_model)
+        self.pos_embedding = nn.Embedding(max_len, d_model)
+        encoder_layer = nn.TransformerEncoderLayer(
+            d_model=d_model,
+            nhead=nhead,
+            dim_feedforward=4*d_model,
+            batch_first=True
+        )
+        self.encoder = nn.TransformerEncoder(encoder_layer, num_layers=num_layers)
+        self.classifier = nn.Linear(d_model, num_classes)
+
+    def forward(self, token_ids, attention_mask=None):
+        # token_ids shape: (B, T)
+        B, T = token_ids.shape
+        positions = torch.arange(T, device=token_ids.device).unsqueeze(0).expand(B, T)
+        X = self.embedding(token_ids) + self.pos_embedding(positions)
+
+        # PyTorch src_key_padding_mask uses True for positions to ignore.
+        padding_mask = None
+        if attention_mask is not None:
+            padding_mask = attention_mask == 0
+
+        H = self.encoder(X, src_key_padding_mask=padding_mask)
+        pooled = H[:, 0, :]       # use first token as summary
+        logits = self.classifier(pooled)
+        return logits
+
+model = TinyTransformerClassifier(vocab_size=5000)
+example_tokens = torch.randint(0, 5000, (4, 20))
+logits = model(example_tokens)
+print(logits.shape)  # (batch size, number of classes)
+```
+
+This code is intentionally small. For real projects, students should add validation metrics, train/test separation, regularization, careful tokenization, and a baseline model.
+
+## Python example 7: a classical baseline for text classification
+
+Before using a transformer, build a baseline. A simple baseline may use TF-IDF features and logistic regression.
+
+```{python}
+#| label: ch19-tfidf-baseline
+#| echo: true
+#| warning: false
+#| message: false
+#| eval: false
+
+from sklearn.pipeline import Pipeline
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import classification_report
+
+texts = [
+    "great movie with strong acting",
+    "excellent story and wonderful music",
+    "boring film and weak plot",
+    "bad acting and slow story",
+]
+labels = [1, 1, 0, 0]
+
+X_train, X_test, y_train, y_test = train_test_split(
+    texts, labels, test_size=0.5, random_state=0, stratify=labels
+)
+
+clf = Pipeline([
+    ("tfidf", TfidfVectorizer()),
+    ("logreg", LogisticRegression(max_iter=1000))
+])
+
+clf.fit(X_train, y_train)
+y_pred = clf.predict(X_test)
+print(classification_report(y_test, y_pred, zero_division=0))
+```
+
+For a serious project, the dataset must be larger. The point here is the workflow: always compare a complex model to a simple baseline.
+
+## Python example 8: checking attention implementation against PyTorch
+
+```{python}
+#| label: ch19-pytorch-attention-check
+#| echo: true
+#| warning: false
+#| message: false
+#| eval: false
+
+import torch
+import torch.nn.functional as F
+
+B, H, T, d_head = 2, 3, 5, 4
+Q = torch.randn(B, H, T, d_head)
+K = torch.randn(B, H, T, d_head)
+V = torch.randn(B, H, T, d_head)
+
+scores = Q @ K.transpose(-2, -1) / (d_head ** 0.5)
+A = F.softmax(scores, dim=-1)
+Z = A @ V
+
+print("scores:", scores.shape)
+print("A:", A.shape)
+print("Z:", Z.shape)
+print("attention row sums:", A.sum(dim=-1)[0, 0])
+```
+
+This is a useful verification habit: check that the softmax dimension is the key dimension, not the batch, head, or feature dimension.
+
+## AI-assisted ML workflow
+
+AI tools can help students learn, code, debug, and communicate ML results. But AI tools can also produce plausible-looking mistakes. In this course, students should use AI as an assistant, not as a replacement for mathematical verification.
+
+### Good uses
+
+AI tools are useful for:
+
+- explaining a formula in multiple ways;
+- generating a small toy example;
+- suggesting baseline models;
+- finding shape errors in code;
+- writing unit tests;
+- improving comments and project documentation;
+- checking grammar and clarity in project reports;
+- creating a reproducibility checklist.
+
+### Risky uses
+
+AI tools are risky for:
+
+- accepting derivations without checking dimensions;
+- copying code without understanding data leakage;
+- reporting metrics without a held-out test set;
+- using a pretrained model without understanding preprocessing;
+- claiming a model is fair, interpretable, or robust without evidence;
+- treating attention plots as complete explanations;
+- using private or restricted data in prompts.
+
+::: {.ai-box}
+**AI debugging prompt:**  
+"Here is my transformer model code. Please check only for tensor-shape errors, padding-mask mistakes, and data leakage. Do not rewrite the model unless necessary. Return a table with issue, evidence, and fix."
+
+**Verification rule:**  
+After receiving an answer, run a tiny batch through the model and print the shapes of every major tensor: token IDs, embeddings, attention scores, attention weights, hidden states, logits, and loss.
+:::
+
+### The AI verification triangle
+
+For every AI-assisted answer, students should check three things:
+
+1. **Mathematics:** Are the formulas dimensionally correct?
+2. **Computation:** Does the code run on a small controlled example?
+3. **Modeling:** Does the workflow respect train/validation/test separation?
+
+If any one of these fails, the answer is not ready to use.
+
+## Common mistakes
+
+### Mistake 1: confusing sequence length and embedding dimension
+
+For a batch of token embeddings,
+
+$$
+X\in\mathbb{R}^{B\times T\times d}.
+$$
+
+The sequence length $T$ and embedding dimension $d$ play different roles. Attention scores have shape
+
+$$
+B\times H\times T\times T,
+$$
+
+not
+
+$$
+B\times H\times d\times d.
+$$
+
+### Mistake 2: applying softmax over the wrong axis
+
+The attention matrix should normalize over key positions. In PyTorch notation, this usually means
+
+```python
+A = torch.softmax(scores, dim=-1)
+```
+
+because the last dimension indexes the keys.
+
+### Mistake 3: forgetting masks
+
+For padded batches, the model should not attend to padding tokens. For autoregressive language modeling, the model should not attend to future tokens.
+
+### Mistake 4: comparing models without equal data splits
+
+A transformer-based model and a baseline model must be evaluated on the same train/validation/test split. Otherwise, the comparison is not meaningful.
+
+### Mistake 5: using a large model to hide a weak problem formulation
+
+A strong model cannot fix an unclear target, poor labels, leakage, or a dataset that does not represent the intended population.
+
+## Project connection
+
+Transformers can support final projects in several ways.
+
+### Text classification project
+
+Use a baseline such as TF-IDF plus logistic regression. Then compare with embeddings or a small transformer-based model.
+
+Possible tasks:
+
+- classify course questions by topic;
+- classify student feedback sentiment;
+- classify abstracts by subject area;
+- classify support tickets by resource category.
+
+### Image project
+
+Start with CNN transfer learning. Optionally compare with patch embeddings or pretrained vision representations.
+
+Possible tasks:
+
+- medical-image classification;
+- image-quality screening;
+- object category classification;
+- small-domain transfer learning.
+
+### Sequence or time-series project
+
+Compare simple models, RNN/LSTM/GRU models, and attention-style models if appropriate.
+
+Possible tasks:
+
+- forecast demand or traffic;
+- classify sensor sequences;
+- detect abnormal sequences;
+- predict event risk from temporal covariates.
+
+### Embedding and retrieval project
+
+Use embeddings to build a similarity search or recommendation system.
+
+Possible tasks:
+
+- semantic search over course notes;
+- similar-document retrieval;
+- clustering embeddings for exploratory analysis;
+- nearest-neighbor search over project descriptions.
+
+::: {.callout-tip}
+## Final project rule
+
+A transformer or foundation model should not be the first thing in the project. Start with a clear problem, a clean split, and a simple baseline. Then add more complex models only when they answer a specific modeling need.
+:::
+
+## AI-assisted project prompt templates
+
+::: {.ai-box}
+**Project planning prompt:**  
+"I am designing a machine-learning final project for an introductory graduate ML course. My data are [describe data]. My target is [describe target]. Help me formulate: data object, baseline model, advanced model, train/validation/test split, evaluation metrics, leakage risks, and a minimum viable GitHub structure."
+:::
+
+::: {.ai-box}
+**Transformer explanation prompt:**  
+"Explain scaled dot-product attention to an applied mathematics student. Use matrix dimensions throughout. Then give a NumPy implementation and three tests that verify the attention matrix is correct."
+:::
+
+::: {.ai-box}
+**Report-writing prompt:**  
+"Here are my final project results. Help me write a clear results paragraph. Do not overclaim. Distinguish validation performance from test performance, and mention limitations."
+:::
+
+## Exercises
+
+### Conceptual exercises
+
+1. Explain in words why a transformer needs positional information.
+2. Compare the recurrence formula of an RNN with the attention formula of a transformer.
+3. Explain why the matrix $QK^T$ has shape $T\times T$ for one sequence.
+4. What does each row of the attention matrix represent?
+5. Why do we divide by $\sqrt{d_k}$ in scaled dot-product attention?
+6. Explain the difference between self-attention and cross-attention.
+7. Explain the difference between full self-attention and causal self-attention.
+8. Why is it dangerous to interpret attention weights as a complete explanation?
+9. Give one reason to freeze a pretrained model and one reason to fine-tune it.
+10. Explain why a simple baseline is still necessary when using a foundation model.
+
+### Mathematical exercises
+
+1. Let $Q,K\in\mathbb{R}^{T\times d_k}$ and $V\in\mathbb{R}^{T\times d_v}$. Prove that $\operatorname{Attention}(Q,K,V)\in\mathbb{R}^{T\times d_v}$.
+2. Show that each row of $\operatorname{softmax}_{\text{row}}(S)$ sums to $1$.
+3. Suppose $q,k\in\mathbb{R}^{d_k}$ have independent components with mean $0$ and variance $1$. Compute the variance of $q^Tk$ under independence assumptions.
+4. Write the causal mask matrix for $T=5$.
+5. For $H$ heads with $d_{\text{model}}=Hd_h$, write the shape of $Q$, $K$, and $V$ after reshaping into heads for a batch of size $B$.
+6. Derive the negative log-likelihood loss for next-token prediction from the autoregressive factorization.
+
+### Coding exercises
+
+1. Implement scaled dot-product attention in NumPy and verify that the attention rows sum to $1$.
+2. Add a causal mask to your attention implementation.
+3. Implement sinusoidal positional encoding and plot several dimensions.
+4. Write a function that checks the shapes of tensors in a multi-head attention layer.
+5. Train a TF-IDF plus logistic-regression text classifier as a baseline.
+6. Build a tiny transformer encoder classifier in PyTorch and test it on a synthetic dataset.
+7. Compare a frozen-embedding model with a fine-tuned model on the same validation split.
+8. Write a short error-analysis report for misclassified examples.
+
+### AI-assisted exercises
+
+1. Ask an AI tool to explain attention. Then identify one missing shape detail and correct it.
+2. Ask an AI tool to generate NumPy attention code. Add three unit tests before trusting the code.
+3. Ask an AI tool to design a text-classification project. Revise the plan to include a baseline and leakage check.
+4. Ask an AI tool to interpret an attention heatmap. Rewrite the answer to avoid overclaiming causality.
+
+## Chapter summary
+
+Transformers are built from familiar mathematical pieces: embeddings, matrix multiplication, softmax, weighted averages, residual connections, normalization, and gradient-based learning. Their central operation is attention:
+
+$$
+\operatorname{Attention}(Q,K,V)
+=
+\operatorname{softmax}\!\left(\frac{QK^T}{\sqrt{d_k}}\right)V.
+$$
+
+Attention allows each position in a sequence to directly combine information from other positions. Multi-head attention repeats this operation in parallel, positional encodings add order information, and transformer blocks combine attention with feedforward networks, residual connections, and normalization.
+
+For applied mathematics students, the key lesson is not only that transformers are powerful. The key lesson is that modern AI systems are still mathematical models. They require careful problem formulation, clean data splitting, appropriate baselines, dimensional verification, evaluation metrics, and responsible communication.
+
+In the next part of the course, we return to important classical supervised learning methods: Naive Bayes, k-nearest neighbors, tree methods, random forests, boosting, support vector machines, and kernels. These methods provide important baselines, theoretical insight, and practical alternatives to neural networks.

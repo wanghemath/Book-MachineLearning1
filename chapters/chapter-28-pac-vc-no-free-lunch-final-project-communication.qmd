@@ -1,0 +1,1484 @@
+# PAC Learning, VC Dimension, No Free Lunch, and Final Project Communication
+
+::: {.ml-note}
+**Source lecture-note connection:** syllabus theory framework and final-project communication goals.  
+The course is not only a collection of algorithms. It also asks students to understand when learning is possible, what can be guaranteed from finite samples, why no single model is universally best, and how to communicate results clearly in written labs, GitHub repositories, and final presentations.
+:::
+
+## Chapter overview
+
+The previous chapters introduced a large toolkit:
+
+$$
+\text{linear models} \rightarrow \text{neural networks} \rightarrow \text{CNN/RNN/transformer models}
+\rightarrow \text{classical nonlinear models} \rightarrow \text{unsupervised models}.
+$$
+
+This final chapter steps back from individual algorithms and asks four larger questions.
+
+1. **What does it mean for an algorithm to learn?**
+2. **How many samples are needed before training error becomes meaningful?**
+3. **Why does model complexity help and hurt at the same time?**
+4. **How should students communicate a final machine-learning project as applied mathematicians?**
+
+The chapter has two complementary goals. The first is theoretical: introduce the PAC learning framework, VC dimension, and the No Free Lunch principle. The second is practical: convert those ideas into a reliable final-project workflow.
+
+::: {.math-anchor}
+A machine-learning project is not complete when the model runs. It is complete when the modeling assumptions, evaluation design, limitations, and conclusions are clear enough that someone else can trust, reproduce, and extend the work.
+:::
+
+## Learning goals
+
+After studying this chapter, students should be able to:
+
+1. describe the statistical learning problem using an input space $\mathcal X$, output space $\mathcal Y$, distribution $\mathcal D$, hypothesis class $\mathcal H$, and loss function $\ell$;
+2. distinguish empirical risk from true risk;
+3. explain the meaning of Probably Approximately Correct learning;
+4. derive and use a finite-hypothesis-class generalization bound;
+5. interpret accuracy parameter $\varepsilon$ and confidence parameter $\delta$;
+6. explain why training error alone is not enough;
+7. define growth functions and VC dimension at an intuitive and mathematical level;
+8. identify VC dimensions for simple hypothesis classes such as thresholds, intervals, and linear classifiers;
+9. explain the No Free Lunch principle without misusing it;
+10. connect PAC/VC theory to cross-validation, regularization, early stopping, and CNN projects;
+11. build a final-project evaluation protocol that separates training, validation, and test decisions;
+12. create a reproducible project repository with a clear README, notebooks, results, and presentation materials;
+13. use AI tools to improve project work while independently verifying mathematical statements, code, and claims.
+
+## The statistical learning setup
+
+Let
+
+$$
+\mathcal X
+$$
+
+be the input space. Examples include:
+
+- $\mathbb R^d$ for tabular feature vectors;
+- $\mathbb R^{H\times W\times C}$ for images;
+- $\{1,\ldots,V\}^T$ for token sequences;
+- a graph space for network-valued data.
+
+Let
+
+$$
+\mathcal Y
+$$
+
+be the output space. For regression, $\mathcal Y=\mathbb R$. For binary classification, $\mathcal Y=\{0,1\}$ or $\{-1,1\}$. For $K$-class classification, $\mathcal Y=\{1,\ldots,K\}$.
+
+We assume examples are generated from an unknown probability distribution
+
+$$
+(X,Y)\sim \mathcal D
+$$
+
+on $\mathcal X\times \mathcal Y$. We do not know $\mathcal D$. We only see a training sample
+
+$$
+S=\{(x_1,y_1),\ldots,(x_n,y_n)\},
+$$
+
+usually assumed to be independent and identically distributed:
+
+$$
+(x_i,y_i)\overset{\mathrm{iid}}{\sim}\mathcal D.
+$$
+
+A model class, or hypothesis class, is a set of candidate prediction functions:
+
+$$
+\mathcal H=\{h:\mathcal X\to \mathcal Y\}.
+$$
+
+Examples:
+
+- linear regression models $h_\theta(x)=\theta^Tx$;
+- logistic classifiers $h_\theta(x)=\mathbb I\{\sigma(\theta^Tx)\ge 1/2\}$;
+- decision trees of depth at most $d$;
+- neural networks with a fixed architecture;
+- CNNs initialized from a pretrained feature extractor and trained with a linear head.
+
+A loss function measures prediction error:
+
+$$
+\ell(h(x),y)\ge 0.
+$$
+
+For classification, a mathematically simple loss is the zero-one loss:
+
+$$
+\ell(h(x),y)=\mathbb I\{h(x)\ne y\}.
+$$
+
+For regression, a common loss is squared error:
+
+$$
+\ell(h(x),y)=(h(x)-y)^2.
+$$
+
+## True risk and empirical risk
+
+The **true risk**, also called expected risk or generalization error, is
+
+$$
+R(h)=\mathbb E_{(X,Y)\sim\mathcal D}\left[\ell(h(X),Y)\right].
+$$
+
+This is the quantity we actually care about. It measures average performance on new data from the same population.
+
+However, $R(h)$ cannot be computed exactly because $\mathcal D$ is unknown. Instead, from the training sample $S$, we compute the **empirical risk**
+
+$$
+\widehat R_S(h)=\frac1n\sum_{i=1}^n \ell(h(x_i),y_i).
+$$
+
+The empirical risk minimization principle chooses
+
+$$
+\widehat h\in \arg\min_{h\in\mathcal H}\widehat R_S(h).
+$$
+
+This is the abstract version of many algorithms we have already studied.
+
+| Method | Hypothesis class $\mathcal H$ | Loss/objective |
+|---|---|---|
+| Linear regression | affine functions | squared error |
+| Ridge regression | affine functions | squared error plus $L^2$ penalty |
+| Logistic regression | linear decision scores | cross-entropy |
+| CNN classifier | convolutional neural networks | cross-entropy |
+| SVM | margin-based classifiers | hinge loss plus regularization |
+| Decision tree | recursive partitions | impurity or squared error |
+
+The central problem is this:
+
+::: {.callout-warning}
+## Training performance is not the same as learning
+
+A model can have very small empirical risk $\widehat R_S(h)$ and still have large true risk $R(h)$. Learning theory studies when the gap
+
+$$
+R(h)-\widehat R_S(h)
+$$
+
+is controlled.
+:::
+
+## PAC learning: the basic idea
+
+PAC stands for **Probably Approximately Correct**.
+
+The phrase has two parts.
+
+- **Approximately correct:** the learned hypothesis has error at most $\varepsilon$ more than the target level.
+- **Probably:** this happens with probability at least $1-\delta$ over the random training sample.
+
+The two parameters have different meanings:
+
+$$
+\varepsilon>0 \quad \text{controls accuracy},
+$$
+
+while
+
+$$
+\delta\in(0,1) \quad \text{controls confidence}.
+$$
+
+A typical PAC-style statement says:
+
+::: {.math-anchor}
+With probability at least $1-\delta$, every hypothesis in $\mathcal H$ has true risk close to empirical risk:
+
+$$
+R(h)\le \widehat R_S(h)+\text{complexity penalty}(n,\mathcal H,\delta).
+$$
+:::
+
+The penalty should shrink as $n$ grows and should grow as $\mathcal H$ becomes more complex.
+
+## A finite hypothesis class bound
+
+We first study the simplest case: $\mathcal H$ is finite.
+
+Suppose
+
+$$
+|\mathcal H|=M<\infty,
+$$
+
+and the loss is zero-one loss, so $0\le \ell\le 1$.
+
+For a fixed $h\in\mathcal H$, concentration inequalities imply that
+
+$$
+\Pr\left( R(h)-\widehat R_S(h)>\varepsilon\right)
+\le \exp(-2n\varepsilon^2).
+$$
+
+This says that one fixed hypothesis is unlikely to have empirical error much smaller than its true error.
+
+But learning chooses from many hypotheses. We need the bound to hold for all hypotheses in $\mathcal H$ simultaneously. Using the union bound,
+
+$$
+\Pr\left(\exists h\in\mathcal H: R(h)-\widehat R_S(h)>\varepsilon\right)
+\le M\exp(-2n\varepsilon^2).
+$$
+
+Set the right side equal to $\delta$:
+
+$$
+M\exp(-2n\varepsilon^2)=\delta.
+$$
+
+Solving for $\varepsilon$ gives
+
+$$
+\varepsilon = \sqrt{\frac{\log M + \log(1/\delta)}{2n}}.
+$$
+
+Therefore, with probability at least $1-\delta$, for all $h\in\mathcal H$,
+
+$$
+R(h)\le \widehat R_S(h)+\sqrt{\frac{\log |\mathcal H| + \log(1/\delta)}{2n}}.
+$$
+
+This is one of the most important mathematical messages in the course.
+
+::: {.callout-tip}
+## What the bound teaches
+
+The bound is usually not numerically tight enough to use as a practical test-error estimate. Its value is conceptual:
+
+- more data decreases the uncertainty term;
+- a larger model class increases the uncertainty term;
+- high confidence, meaning small $\delta$, increases the uncertainty term;
+- empirical error alone is incomplete without a complexity term.
+:::
+
+## Interactive example 1: sample size and finite-class PAC bounds
+
+The following module visualizes the finite-class sample-size requirement. For the bound
+
+$$
+\sqrt{\frac{\log |\mathcal H|+\log(1/\delta)}{2n}}\le \varepsilon,
+$$
+
+one sufficient sample size is
+
+$$
+n\ge \frac{\log |\mathcal H|+\log(1/\delta)}{2\varepsilon^2}.
+$$
+
+Plotly.js is assumed to be loaded once globally by the book header; this chapter does not load Plotly again.
+
+<div id="ch28-pac-bound-demo" class="ml-interactive" style="width:100%;max-width:950px;min-height:620px;">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;align-items:center;">
+    <div>
+      <label for="ch28-pac-logh"><strong>Model class size $\log_{10}|\mathcal H|$:</strong></label><br>
+      <input id="ch28-pac-logh" type="range" min="1" max="12" step="1" value="5" style="width:90%;">
+      <span id="ch28-pac-logh-value">5</span>
+    </div>
+    <div>
+      <label for="ch28-pac-delta"><strong>Confidence failure $\delta$:</strong></label><br>
+      <input id="ch28-pac-delta" type="range" min="0.001" max="0.2" step="0.001" value="0.05" style="width:90%;">
+      <span id="ch28-pac-delta-value">0.050</span>
+    </div>
+  </div>
+  <div id="ch28-pac-bound-summary" style="margin-top:0.75rem;font-weight:600;"></div>
+  <div id="ch28-pac-bound-plot" style="width:100%;height:520px;"></div>
+</div>
+
+<script>
+(function(){
+  const container = document.getElementById('ch28-pac-bound-demo');
+  const div = document.getElementById('ch28-pac-bound-plot');
+  const logHSlider = document.getElementById('ch28-pac-logh');
+  const deltaSlider = document.getElementById('ch28-pac-delta');
+  const logHValue = document.getElementById('ch28-pac-logh-value');
+  const deltaValue = document.getElementById('ch28-pac-delta-value');
+  const summary = document.getElementById('ch28-pac-bound-summary');
+  if (!container || !div || !logHSlider || !deltaSlider) return;
+  if (typeof Plotly === 'undefined') {
+    container.innerHTML = '<p><strong>Interactive module unavailable:</strong> Plotly.js was not found. Check that assets/html/plotly-header.html is included once in _quarto.yml.</p>';
+    return;
+  }
+
+  function draw(){
+    const log10H = Number(logHSlider.value);
+    const delta = Number(deltaSlider.value);
+    const logH = log10H * Math.log(10);
+    logHValue.textContent = log10H.toString();
+    deltaValue.textContent = delta.toFixed(3);
+
+    const epsGrid = [];
+    const nGrid = [];
+    for (let i=0; i<80; i++) {
+      const eps = 0.02 + i*(0.30-0.02)/79;
+      const n = (logH + Math.log(1/delta))/(2*eps*eps);
+      epsGrid.push(eps);
+      nGrid.push(n);
+    }
+    const epsExample = 0.10;
+    const nExample = Math.ceil((logH + Math.log(1/delta))/(2*epsExample*epsExample));
+    summary.textContent = 'For epsilon = 0.10, one sufficient sample size is n ≥ ' + nExample.toLocaleString() + '.';
+
+    const trace = {
+      x: epsGrid,
+      y: nGrid,
+      type: 'scatter',
+      mode: 'lines',
+      name: 'required n',
+      hovertemplate: 'epsilon=%{x:.3f}<br>n=%{y:.0f}<extra></extra>'
+    };
+    const marker = {
+      x: [epsExample],
+      y: [nExample],
+      type: 'scatter',
+      mode: 'markers+text',
+      text: ['epsilon=0.10'],
+      textposition: 'top right',
+      marker: {size: 11},
+      name: 'example'
+    };
+    Plotly.react(div, [trace, marker], {
+      title: 'Finite hypothesis-class PAC sample-size bound',
+      xaxis: {title: 'accuracy parameter epsilon', range: [0.02, 0.30]},
+      yaxis: {title: 'sufficient sample size n', type: 'log'},
+      margin: {t: 60, r: 30, b: 60, l: 75},
+      showlegend: true
+    }, {responsive: true});
+  }
+
+  logHSlider.addEventListener('input', draw);
+  deltaSlider.addEventListener('input', draw);
+  draw();
+})();
+</script>
+
+## Interpreting the bound in applied work
+
+The finite-class bound is not a replacement for validation data. It is a conceptual guide.
+
+For a final project, the bound suggests the following applied lessons.
+
+1. A large model class needs more data.
+2. If the dataset is small, it is dangerous to try many architectures and report only the best result.
+3. Hyperparameter search is part of the learning process and must be accounted for by validation design.
+4. Transfer learning can help because a pretrained representation reduces the amount of new task-specific fitting.
+5. A model with slightly worse training error may be better if it generalizes more reliably.
+
+## Agnostic learning and excess risk
+
+In the idealized realizable case, we assume that there exists some $h^\star\in\mathcal H$ with zero error:
+
+$$
+R(h^\star)=0.
+$$
+
+This is rarely true in applied machine learning. Labels may be noisy, features may be incomplete, and the chosen model class may be misspecified.
+
+In the agnostic setting, define the best possible hypothesis inside the class:
+
+$$
+h_{\mathcal H}^\star \in \arg\min_{h\in\mathcal H} R(h).
+$$
+
+The excess risk of a learned hypothesis $\widehat h$ is
+
+$$
+R(\widehat h)-R(h_{\mathcal H}^\star).
+$$
+
+This separates two sources of error:
+
+$$
+R(\widehat h)-R^\star
+=
+\underbrace{R(h_{\mathcal H}^\star)-R^\star}_{\text{approximation error}}
++
+\underbrace{R(\widehat h)-R(h_{\mathcal H}^\star)}_{\text{estimation error}},
+$$
+
+where $R^\star$ is the Bayes-optimal risk over all possible measurable decision rules.
+
+This decomposition is another way to understand bias and variance:
+
+- a small hypothesis class may have large approximation error;
+- a huge hypothesis class may have large estimation error with limited data.
+
+## Growth functions and shattering
+
+Finite-class bounds are useful but limited. Many model classes are infinite. For example, the class of all linear classifiers in $\mathbb R^d$ has infinitely many possible weights.
+
+To measure complexity more carefully, we ask how many label patterns a hypothesis class can produce on a finite set of points.
+
+Given points
+
+$$
+A=\{x_1,\ldots,x_m\}\subset \mathcal X,
+$$
+
+the restriction of $\mathcal H$ to $A$ is the set of labelings
+
+$$
+\mathcal H|_A
+=
+\{(h(x_1),\ldots,h(x_m)):h\in\mathcal H\}.
+$$
+
+For binary classification, there are at most $2^m$ possible labelings of $m$ points.
+
+The **growth function** is
+
+$$
+\Pi_{\mathcal H}(m)
+=\max_{x_1,\ldots,x_m}\left|\mathcal H|_{\{x_1,\ldots,x_m\}}\right|.
+$$
+
+If
+
+$$
+\Pi_{\mathcal H}(m)=2^m,
+$$
+
+then there exists a set of $m$ points that $\mathcal H$ can label in every possible way. We say that $\mathcal H$ **shatters** those $m$ points.
+
+## VC dimension
+
+The **VC dimension** of $\mathcal H$, denoted $\operatorname{VCdim}(\mathcal H)$, is the largest integer $m$ such that $\mathcal H$ can shatter some set of $m$ points.
+
+If $\mathcal H$ can shatter arbitrarily large finite sets, then
+
+$$
+\operatorname{VCdim}(\mathcal H)=\infty.
+$$
+
+Examples:
+
+| Hypothesis class | VC dimension |
+|---|---:|
+| thresholds on the real line | $1$ |
+| intervals on the real line | $2$ |
+| linear classifiers in $\mathbb R^d$ | $d+1$ |
+| axis-aligned rectangles in $\mathbb R^2$ | $4$ |
+
+The exact VC dimension of modern neural-network classes can be large and architecture-dependent. The important lesson for this first course is not the exact number, but the role of complexity in generalization.
+
+::: {.callout-note}
+## Why VC dimension matters
+
+VC dimension replaces the crude count $|\mathcal H|$ when $\mathcal H$ is infinite. It measures how flexibly a model class can label finite samples.
+:::
+
+## Interactive example 2: thresholds, intervals, and shattering on a line
+
+This module compares two one-dimensional hypothesis classes:
+
+- thresholds: predict positive to the right of a cutoff;
+- intervals: predict positive inside an interval.
+
+Move the number of points and compare the number of label patterns that each class can produce.
+
+<div id="ch28-vc-shattering-demo" class="ml-interactive" style="width:100%;max-width:950px;min-height:640px;">
+  <label for="ch28-vc-m"><strong>Number of ordered points $m$:</strong></label>
+  <input id="ch28-vc-m" type="range" min="1" max="8" step="1" value="4" style="width:60%;">
+  <span id="ch28-vc-m-value">4</span>
+  <div id="ch28-vc-summary" style="margin-top:0.75rem;font-weight:600;"></div>
+  <div id="ch28-vc-plot" style="width:100%;height:540px;"></div>
+</div>
+
+<script>
+(function(){
+  const container = document.getElementById('ch28-vc-shattering-demo');
+  const div = document.getElementById('ch28-vc-plot');
+  const slider = document.getElementById('ch28-vc-m');
+  const value = document.getElementById('ch28-vc-m-value');
+  const summary = document.getElementById('ch28-vc-summary');
+  if (!container || !div || !slider) return;
+  if (typeof Plotly === 'undefined') {
+    container.innerHTML = '<p><strong>Interactive module unavailable:</strong> Plotly.js was not found. Check that assets/html/plotly-header.html is included once in _quarto.yml.</p>';
+    return;
+  }
+
+  function allPatterns(m){
+    const out = [];
+    for (let z=0; z<Math.pow(2,m); z++) {
+      const arr = [];
+      for (let i=0; i<m; i++) arr.push((z >> i) & 1);
+      out.push(arr);
+    }
+    return out;
+  }
+
+  function thresholdPatterns(m){
+    const set = new Set();
+    for (let c=0; c<=m; c++) {
+      const arr = [];
+      for (let i=0; i<m; i++) arr.push(i>=c ? 1 : 0);
+      set.add(arr.join(''));
+      const arr2 = arr.map(v => 1-v);
+      set.add(arr2.join(''));
+    }
+    return set;
+  }
+
+  function intervalPatterns(m){
+    const set = new Set();
+    set.add(Array(m).fill(0).join(''));
+    for (let a=0; a<m; a++) {
+      for (let b=a; b<m; b++) {
+        const arr = Array(m).fill(0);
+        for (let i=a; i<=b; i++) arr[i]=1;
+        set.add(arr.join(''));
+      }
+    }
+    return set;
+  }
+
+  function draw(){
+    const m = Number(slider.value);
+    value.textContent = m.toString();
+    const all = allPatterns(m);
+    const th = thresholdPatterns(m);
+    const inter = intervalPatterns(m);
+    const total = Math.pow(2,m);
+    const x = Array.from({length:m}, (_,i) => i+1);
+
+    const traces = [];
+    all.forEach((pat, r) => {
+      const code = pat.join('');
+      let cls = 0;
+      if (inter.has(code)) cls = 1;
+      if (th.has(code)) cls = 2;
+      traces.push({
+        x: x,
+        y: Array(m).fill(r),
+        type: 'scatter',
+        mode: 'markers',
+        marker: {size: 10, color: pat, colorscale: [[0,'#cccccc'],[1,'#1f77b4']], cmin:0, cmax:1},
+        hovertemplate: 'pattern '+code+'<extra></extra>',
+        showlegend: false,
+        xaxis: 'x',
+        yaxis: 'y'
+      });
+    });
+
+    const bar = {
+      x: ['all labelings', 'thresholds', 'intervals'],
+      y: [total, th.size, inter.size],
+      type: 'bar',
+      name: 'number of patterns',
+      xaxis: 'x2',
+      yaxis: 'y2'
+    };
+    traces.push(bar);
+
+    const thShatter = th.size === total;
+    const intShatter = inter.size === total;
+    summary.textContent = 'Thresholds produce ' + th.size + ' of ' + total + ' patterns. Intervals produce ' + inter.size + ' of ' + total + ' patterns. ' +
+      'Shattered by thresholds? ' + (thShatter ? 'yes' : 'no') + '. Shattered by intervals? ' + (intShatter ? 'yes' : 'no') + '.';
+
+    Plotly.react(div, traces, {
+      title: 'Label patterns on ordered one-dimensional points',
+      grid: {rows: 1, columns: 2, pattern: 'independent'},
+      xaxis: {title: 'ordered point index'},
+      yaxis: {title: 'labeling pattern index', showticklabels: false},
+      xaxis2: {title: 'hypothesis class'},
+      yaxis2: {title: 'number of possible patterns'},
+      margin: {t: 60, r: 30, b: 70, l: 55},
+      showlegend: false
+    }, {responsive: true});
+  }
+
+  slider.addEventListener('input', draw);
+  draw();
+})();
+</script>
+
+## VC-style generalization idea
+
+For infinite hypothesis classes, a simplified VC-style message is:
+
+$$
+R(h) \lesssim \widehat R_S(h)
++ C\sqrt{\frac{d_{\mathrm{VC}}\log n + \log(1/\delta)}{n}},
+$$
+
+where $d_{\mathrm{VC}}=\operatorname{VCdim}(\mathcal H)$ and $C$ is a constant depending on the exact theorem.
+
+The exact constants and log factors vary across versions of the theorem. For this first ML course, focus on the structure:
+
+$$
+\text{test error}
+\approx
+\text{training error}
++
+\text{complexity penalty}.
+$$
+
+This structure appears everywhere:
+
+- ridge regression penalizes large coefficient norms;
+- LASSO encourages sparse models;
+- early stopping limits neural-network training time;
+- dropout and data augmentation reduce overfitting;
+- validation sets estimate performance outside the training sample;
+- transfer learning limits the number of task-specific parameters.
+
+## Structural risk minimization
+
+Instead of choosing one very large class $\mathcal H$, we can choose a sequence of classes
+
+$$
+\mathcal H_1\subseteq \mathcal H_2\subseteq \cdots.
+$$
+
+For example:
+
+- polynomial models of degree $1,2,3,\ldots$;
+- decision trees of maximum depth $1,2,3,\ldots$;
+- neural networks with increasing width;
+- CNNs with different numbers of trainable layers.
+
+Structural risk minimization chooses a model by balancing empirical risk and complexity:
+
+$$
+\widehat h
+\in
+\arg\min_{h\in\mathcal H_k,\ k\ge 1}
+\left[\widehat R_S(h)+\operatorname{penalty}(\mathcal H_k,n,\delta)\right].
+$$
+
+In practice, cross-validation plays a similar role. It does not prove a theorem by itself, but it helps estimate which complexity level generalizes well.
+
+## No Free Lunch
+
+The **No Free Lunch** principle says that if we average over all possible data-generating problems, no learning algorithm is uniformly better than every other algorithm.
+
+This does not mean machine learning is useless. It means learning depends on assumptions.
+
+Every successful ML method uses some inductive bias:
+
+| Method | Inductive bias |
+|---|---|
+| Linear regression | the relationship is approximately linear |
+| Ridge regression | smaller coefficient norms are preferred |
+| LASSO | sparse feature sets are preferred |
+| CNN | nearby pixels and translated patterns matter |
+| RNN/LSTM/GRU | sequence order and hidden state matter |
+| Transformer | token interactions through attention matter |
+| kNN | nearby points have similar labels |
+| Trees | useful rules are built from feature splits |
+| SVM with RBF kernel | smooth nonlinear boundaries are preferred |
+| Spectral clustering | cluster structure is graph connectivity |
+
+The right response to No Free Lunch is not pessimism. It is careful modeling.
+
+::: {.callout-tip}
+## Applied interpretation
+
+A model is good when its inductive bias matches the structure of the problem. CNNs are powerful for images because translation-local patterns matter. They are not automatically best for every tabular dataset.
+:::
+
+## Interactive example 3: model comparison and project risk dashboard
+
+This module shows a simplified project dashboard. Move the complexity slider and observe training error, validation error, and generalization gap. The goal is not to pick the most complicated model, but to choose a model whose validation performance is strong and stable.
+
+<div id="ch28-project-dashboard-demo" class="ml-interactive" style="width:100%;max-width:950px;min-height:650px;">
+  <label for="ch28-project-complexity"><strong>Model complexity:</strong></label>
+  <input id="ch28-project-complexity" type="range" min="1" max="20" step="1" value="8" style="width:60%;">
+  <span id="ch28-project-complexity-value">8</span>
+  <div id="ch28-project-dashboard-summary" style="margin-top:0.75rem;font-weight:600;"></div>
+  <div id="ch28-project-dashboard-plot" style="width:100%;height:560px;"></div>
+</div>
+
+<script>
+(function(){
+  const container = document.getElementById('ch28-project-dashboard-demo');
+  const div = document.getElementById('ch28-project-dashboard-plot');
+  const slider = document.getElementById('ch28-project-complexity');
+  const value = document.getElementById('ch28-project-complexity-value');
+  const summary = document.getElementById('ch28-project-dashboard-summary');
+  if (!container || !div || !slider) return;
+  if (typeof Plotly === 'undefined') {
+    container.innerHTML = '<p><strong>Interactive module unavailable:</strong> Plotly.js was not found. Check that assets/html/plotly-header.html is included once in _quarto.yml.</p>';
+    return;
+  }
+
+  function trainErr(c){
+    return 0.42*Math.exp(-0.16*c) + 0.035;
+  }
+  function valErr(c){
+    return 0.23*Math.exp(-0.14*c) + 0.018 + 0.0048*Math.pow(c-8,2);
+  }
+  function draw(){
+    const cSelected = Number(slider.value);
+    value.textContent = cSelected.toString();
+    const c = [];
+    const tr = [];
+    const va = [];
+    const gap = [];
+    for (let i=1; i<=20; i++) {
+      c.push(i);
+      tr.push(trainErr(i));
+      va.push(valErr(i));
+      gap.push(Math.max(0, valErr(i)-trainErr(i)));
+    }
+    let bestIndex = 0;
+    for (let i=1; i<va.length; i++) if (va[i] < va[bestIndex]) bestIndex = i;
+    const selectedTrain = trainErr(cSelected);
+    const selectedVal = valErr(cSelected);
+    const selectedGap = selectedVal - selectedTrain;
+    let warning = 'balanced';
+    if (selectedGap > 0.10) warning = 'likely overfitting';
+    if (selectedVal > 0.22 && cSelected < 5) warning = 'likely underfitting';
+    summary.textContent = 'Selected complexity ' + cSelected + ': training error ≈ ' + selectedTrain.toFixed(3) +
+      ', validation error ≈ ' + selectedVal.toFixed(3) + ', gap ≈ ' + selectedGap.toFixed(3) + ' (' + warning + ').';
+
+    const traces = [
+      {x:c, y:tr, type:'scatter', mode:'lines+markers', name:'training error', xaxis:'x', yaxis:'y'},
+      {x:c, y:va, type:'scatter', mode:'lines+markers', name:'validation error', xaxis:'x', yaxis:'y'},
+      {x:[cSelected], y:[selectedVal], type:'scatter', mode:'markers+text', text:['selected'], textposition:'top right', marker:{size:12}, name:'selected model', xaxis:'x', yaxis:'y'},
+      {x:[c[bestIndex]], y:[va[bestIndex]], type:'scatter', mode:'markers+text', text:['best validation'], textposition:'bottom right', marker:{size:12}, name:'best validation', xaxis:'x', yaxis:'y'},
+      {x:c, y:gap, type:'bar', name:'generalization gap', xaxis:'x2', yaxis:'y2'}
+    ];
+    Plotly.react(div, traces, {
+      title:'Final project model-selection dashboard',
+      grid:{rows:2, columns:1, pattern:'independent'},
+      xaxis:{title:'model complexity'},
+      yaxis:{title:'error'},
+      xaxis2:{title:'model complexity'},
+      yaxis2:{title:'validation - training'},
+      margin:{t:65, r:30, b:60, l:65},
+      showlegend:true
+    }, {responsive:true});
+  }
+
+  slider.addEventListener('input', draw);
+  draw();
+})();
+</script>
+
+## How learning theory informs project design
+
+The final project should be treated as an applied learning-theory exercise. Every project needs to answer the following questions.
+
+### 1. What is the population?
+
+A dataset is a sample from some intended population. For example:
+
+- all future medical images from the same device type;
+- future property listings in a geographic region;
+- student outcomes in a particular educational setting;
+- future documents from the same text domain.
+
+If the training sample is not representative, good test performance on a random split may be misleading.
+
+### 2. What is the prediction task?
+
+Write the task mathematically:
+
+$$
+x\in\mathcal X,
+\qquad
+ y\in\mathcal Y,
+\qquad
+h:\mathcal X\to\mathcal Y.
+$$
+
+Then write the loss:
+
+$$
+\ell(h(x),y).
+$$
+
+For classification, say whether the main metric is accuracy, recall, precision, F1, AUC, or something else. For medical or safety-related applications, false negatives and false positives may have very different costs.
+
+### 3. What is the baseline?
+
+A final project should not begin with a complicated model only. It should include a baseline.
+
+Useful baselines include:
+
+- majority-class classifier;
+- linear regression or logistic regression;
+- random forest for tabular data;
+- simple CNN trained from scratch;
+- frozen pretrained CNN features plus logistic regression;
+- TF-IDF plus logistic regression for text.
+
+A project is stronger when it shows improvement over a baseline and explains why the improvement is meaningful.
+
+### 4. What is the validation protocol?
+
+A reliable protocol separates decisions.
+
+$$
+\text{training set} \rightarrow \text{fit parameters},
+$$
+
+$$
+\text{validation set} \rightarrow \text{choose models and hyperparameters},
+$$
+
+$$
+\text{test set} \rightarrow \text{final evaluation only}.
+$$
+
+The test set should not be used repeatedly for model selection.
+
+### 5. What assumptions does the model make?
+
+Every model has assumptions. Examples:
+
+- CNNs assume local visual patterns are useful;
+- RNNs assume sequential dependencies matter;
+- transformers assume pairwise attention among tokens or patches is useful;
+- PCA assumes important variation is captured by linear directions;
+- clustering assumes the chosen similarity measure captures meaningful grouping.
+
+State the assumptions explicitly.
+
+## Python example 1: a finite-class PAC bound
+
+```{python}
+#| label: ch28-pac-bound-finite-class
+
+import numpy as np
+import matplotlib.pyplot as plt
+
+
+def finite_class_epsilon(n, M, delta):
+    """Uniform convergence term for a finite hypothesis class."""
+    return np.sqrt((np.log(M) + np.log(1 / delta)) / (2 * n))
+
+n_values = np.arange(50, 5001, 50)
+M_values = [10, 10**3, 10**6]
+delta = 0.05
+
+plt.figure(figsize=(7, 4))
+for M in M_values:
+    eps = finite_class_epsilon(n_values, M, delta)
+    plt.plot(n_values, eps, label=f"|H|={M:g}")
+
+plt.xlabel("sample size n")
+plt.ylabel("generalization term")
+plt.title("Finite-class PAC bound decreases with sample size")
+plt.legend()
+plt.grid(True, alpha=0.3)
+plt.show()
+```
+
+## Python example 2: empirical risk minimization with thresholds
+
+Consider one-dimensional binary classification. A threshold classifier has the form
+
+$$
+h_t(x)=\mathbb I\{x\ge t\}.
+$$
+
+The next example finds the empirical-risk-minimizing threshold.
+
+```{python}
+#| label: ch28-threshold-erm
+#| fig-cap: "Empirical-risk minimization over one-dimensional threshold classifiers."
+
+rng = np.random.default_rng(7243)
+
+n = 80
+X = rng.uniform(-3, 3, size=n)
+true_prob = 1 / (1 + np.exp(-2 * X))
+y = rng.binomial(1, true_prob)
+
+thresholds = np.linspace(-3.5, 3.5, 250)
+empirical_errors = []
+
+for t in thresholds:
+    y_pred = (X >= t).astype(int)
+    empirical_errors.append(np.mean(y_pred != y))
+
+empirical_errors = np.array(empirical_errors)
+best_index = int(np.argmin(empirical_errors))
+best_t = thresholds[best_index]
+
+print("Best threshold:", round(best_t, 3))
+print("Minimum empirical error:", round(empirical_errors[best_index], 3))
+
+plt.figure(figsize=(7, 4))
+plt.plot(thresholds, empirical_errors)
+plt.axvline(best_t, linestyle="--", label=f"best t={best_t:.2f}")
+plt.xlabel("threshold t")
+plt.ylabel("empirical classification error")
+plt.title("ERM over threshold classifiers")
+plt.legend()
+plt.grid(True, alpha=0.3)
+plt.show()
+```
+
+## Python example 3: training error versus test error
+
+The next example uses polynomial logistic regression to show how model complexity changes training and test error.
+
+```{python}
+#| label: ch28-generalization-gap-simulation
+#| fig-cap: "Training and test error as model complexity changes."
+
+from sklearn.datasets import make_moons
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import PolynomialFeatures, StandardScaler
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import Pipeline
+from sklearn.metrics import accuracy_score
+
+X, y = make_moons(n_samples=500, noise=0.25, random_state=28)
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.4, stratify=y, random_state=28
+)
+
+degrees = np.arange(1, 16)
+train_errors = []
+test_errors = []
+
+for degree in degrees:
+    model = Pipeline([
+        ("poly", PolynomialFeatures(degree=degree, include_bias=False)),
+        ("scale", StandardScaler()),
+        ("clf", LogisticRegression(max_iter=3000, C=10.0))
+    ])
+    model.fit(X_train, y_train)
+    train_errors.append(1 - accuracy_score(y_train, model.predict(X_train)))
+    test_errors.append(1 - accuracy_score(y_test, model.predict(X_test)))
+
+plt.figure(figsize=(7, 4))
+plt.plot(degrees, train_errors, marker="o", label="training error")
+plt.plot(degrees, test_errors, marker="o", label="test error")
+plt.xlabel("polynomial degree")
+plt.ylabel("classification error")
+plt.title("More flexibility can increase the generalization gap")
+plt.legend()
+plt.grid(True, alpha=0.3)
+plt.show()
+```
+
+## Python example 4: counting label patterns for simple hypothesis classes
+
+This example counts how many label patterns thresholds and intervals can produce on $m$ ordered points.
+
+```{python}
+#| label: ch28-vc-pattern-counts
+
+def threshold_patterns(m):
+    patterns = set()
+    for c in range(m + 1):
+        pattern = tuple(int(i >= c) for i in range(m))
+        patterns.add(pattern)
+        patterns.add(tuple(1 - v for v in pattern))
+    return patterns
+
+
+def interval_patterns(m):
+    patterns = {tuple(0 for _ in range(m))}
+    for a in range(m):
+        for b in range(a, m):
+            pattern = [0] * m
+            for i in range(a, b + 1):
+                pattern[i] = 1
+            patterns.add(tuple(pattern))
+    return patterns
+
+for m in range(1, 7):
+    total = 2**m
+    print(
+        f"m={m}: total={total:2d}, "
+        f"thresholds={len(threshold_patterns(m)):2d}, "
+        f"intervals={len(interval_patterns(m)):2d}"
+    )
+```
+
+The output supports the standard VC-dimension facts:
+
+- thresholds on $\mathbb R$ can shatter one point but not two;
+- intervals on $\mathbb R$ can shatter two points but not three.
+
+## Python example 5: a No Free Lunch toy demonstration
+
+The same training data can be consistent with different test-label rules. Without assumptions, the training data alone cannot determine which rule is correct.
+
+```{python}
+#| label: ch28-no-free-lunch-toy
+
+# Training inputs and labels
+X_train_small = np.array([0, 1, 2, 3])
+y_train_small = np.array([0, 0, 1, 1])
+
+# Two possible worlds agree on training points but disagree elsewhere.
+X_test_small = np.array([4, 5, 6, 7])
+y_world_A = np.array([1, 1, 1, 1])
+y_world_B = np.array([0, 0, 0, 0])
+
+# A simple learner extrapolates the last observed label.
+y_pred = np.array([y_train_small[-1]] * len(X_test_small))
+
+error_A = np.mean(y_pred != y_world_A)
+error_B = np.mean(y_pred != y_world_B)
+
+print("Training data:", list(zip(X_train_small, y_train_small)))
+print("Predictions on unseen points:", y_pred.tolist())
+print("Test error in world A:", error_A)
+print("Test error in world B:", error_B)
+```
+
+The learner is excellent in world A and terrible in world B. The training data do not distinguish the two worlds. The learner needs an inductive bias.
+
+## Python example 6: learning curves for project diagnosis
+
+Learning curves help diagnose whether more data may help.
+
+```{python}
+#| label: ch28-learning-curve
+#| fig-cap: "Learning curve for a logistic classifier on a nonlinear dataset."
+
+from sklearn.model_selection import learning_curve, StratifiedKFold
+
+model = Pipeline([
+    ("poly", PolynomialFeatures(degree=5, include_bias=False)),
+    ("scale", StandardScaler()),
+    ("clf", LogisticRegression(max_iter=3000, C=1.0))
+])
+
+cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=28)
+train_sizes, train_scores, val_scores = learning_curve(
+    model,
+    X,
+    y,
+    train_sizes=np.linspace(0.1, 1.0, 8),
+    cv=cv,
+    scoring="accuracy"
+)
+
+train_mean = train_scores.mean(axis=1)
+val_mean = val_scores.mean(axis=1)
+
+plt.figure(figsize=(7, 4))
+plt.plot(train_sizes, train_mean, marker="o", label="training accuracy")
+plt.plot(train_sizes, val_mean, marker="o", label="validation accuracy")
+plt.xlabel("training set size")
+plt.ylabel("accuracy")
+plt.title("Learning curves help diagnose data and complexity issues")
+plt.legend()
+plt.grid(True, alpha=0.3)
+plt.show()
+```
+
+## Python example 7: final-project results table
+
+A good project compares models using a consistent validation protocol.
+
+```{python}
+#| label: ch28-project-results-table
+
+import pandas as pd
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.svm import SVC
+
+models = {
+    "logistic_poly_3": Pipeline([
+        ("poly", PolynomialFeatures(degree=3, include_bias=False)),
+        ("scale", StandardScaler()),
+        ("clf", LogisticRegression(max_iter=3000))
+    ]),
+    "random_forest": RandomForestClassifier(n_estimators=150, random_state=28),
+    "rbf_svm": Pipeline([
+        ("scale", StandardScaler()),
+        ("clf", SVC(kernel="rbf", C=3.0, gamma="scale"))
+    ])
+}
+
+rows = []
+for name, model in models.items():
+    model.fit(X_train, y_train)
+    train_acc = accuracy_score(y_train, model.predict(X_train))
+    test_acc = accuracy_score(y_test, model.predict(X_test))
+    rows.append({
+        "model": name,
+        "train_accuracy": train_acc,
+        "test_accuracy": test_acc,
+        "generalization_gap": train_acc - test_acc
+    })
+
+results = pd.DataFrame(rows).sort_values("test_accuracy", ascending=False)
+results
+```
+
+## Python example 8: bootstrap confidence interval for test accuracy
+
+A single test accuracy is not the whole story. A confidence interval communicates uncertainty.
+
+```{python}
+#| label: ch28-bootstrap-test-accuracy
+
+best_model = models[results.iloc[0]["model"]]
+y_pred_test = best_model.predict(X_test)
+correct = (y_pred_test == y_test).astype(float)
+
+B = 2000
+boot_acc = []
+for _ in range(B):
+    idx = rng.integers(0, len(correct), size=len(correct))
+    boot_acc.append(correct[idx].mean())
+
+ci_low, ci_high = np.quantile(boot_acc, [0.025, 0.975])
+
+print("Best model:", results.iloc[0]["model"])
+print("Test accuracy:", round(correct.mean(), 3))
+print("Bootstrap 95% CI:", (round(ci_low, 3), round(ci_high, 3)))
+
+plt.figure(figsize=(7, 4))
+plt.hist(boot_acc, bins=30, edgecolor="black", alpha=0.7)
+plt.axvline(ci_low, linestyle="--", label="2.5%")
+plt.axvline(ci_high, linestyle="--", label="97.5%")
+plt.xlabel("bootstrap test accuracy")
+plt.ylabel("count")
+plt.title("Uncertainty in test accuracy")
+plt.legend()
+plt.show()
+```
+
+## Python example 9: a project README checklist object
+
+The final project should be reproducible. This small Python object can be turned into a Markdown checklist.
+
+```{python}
+#| label: ch28-project-checklist-object
+
+project_checklist = {
+    "problem": [
+        "State the prediction or discovery task.",
+        "Define X, y, and the intended population.",
+        "Explain why the problem matters."
+    ],
+    "data": [
+        "Document the data source.",
+        "Explain preprocessing steps.",
+        "Check leakage risks."
+    ],
+    "models": [
+        "Include at least one simple baseline.",
+        "State each model's inductive bias.",
+        "Use validation data for model selection."
+    ],
+    "evaluation": [
+        "Report appropriate metrics.",
+        "Include uncertainty or repeated-split evidence when possible.",
+        "Discuss errors and limitations."
+    ],
+    "reproducibility": [
+        "Set random seeds where appropriate.",
+        "List package requirements.",
+        "Provide clear instructions to rerun the main notebook."
+    ]
+}
+
+for section, items in project_checklist.items():
+    print(f"\n## {section.title()}")
+    for item in items:
+        print(f"- [ ] {item}")
+```
+
+## AI-assisted learning and project work
+
+AI tools can be useful in this course, but they must be used with verification. Students should not treat AI output as an authority. Instead, use AI as a drafting, debugging, and explanation assistant.
+
+::: {.ai-box}
+**Good AI prompt for theory:**  
+"I am studying PAC learning in a first graduate machine-learning course. Explain the difference between true risk and empirical risk. Then derive the finite-class bound using the union bound. Use zero-one loss and define every symbol."
+
+**Verification rule:**  
+Check that the final bound decreases with $n$, increases with $|\mathcal H|$, and increases when $\delta$ becomes smaller.
+:::
+
+::: {.ai-box}
+**Good AI prompt for project design:**  
+"Here is my dataset description and prediction task. Help me design a validation protocol, a baseline model, two stronger models, and a leakage checklist. Do not write final conclusions until I provide results."
+
+**Verification rule:**  
+Make sure the protocol does not use the test set for feature selection, model selection, hyperparameter tuning, threshold selection, or repeated debugging.
+:::
+
+::: {.ai-box}
+**Good AI prompt for debugging:**  
+"Here is my training loop and the shapes of every tensor. Find possible bugs, especially data leakage, wrong labels, train/eval mode mistakes, missing normalization, or metric mistakes. Explain how I can test each issue with a small example."
+
+**Verification rule:**  
+A debugging suggestion is not accepted until it produces a measurable change or passes a controlled test.
+:::
+
+## Final project structure
+
+A strong final project has the following structure.
+
+### 1. Title and abstract
+
+The abstract should answer:
+
+- What problem was studied?
+- What data were used?
+- What models were compared?
+- What were the main results?
+- What are the limitations?
+
+### 2. Introduction and motivation
+
+Explain the problem in plain language. Then translate it into ML notation:
+
+$$
+\mathcal D=\{(x_i,y_i)\}_{i=1}^n,
+\qquad
+h:\mathcal X\to\mathcal Y.
+$$
+
+### 3. Data description
+
+Include:
+
+- data source;
+- sample size;
+- feature description;
+- label definition;
+- missing data handling;
+- train/validation/test split;
+- ethical or privacy considerations when relevant.
+
+### 4. Methods
+
+For each method, state:
+
+- model class;
+- loss function;
+- optimization or fitting procedure;
+- hyperparameters;
+- why the method is appropriate.
+
+A good methods section connects mathematical notation to code.
+
+### 5. Experiments
+
+Describe the experimental design:
+
+- baseline model;
+- candidate models;
+- validation protocol;
+- metric choices;
+- random seeds or repeated trials;
+- hardware or runtime details if relevant.
+
+### 6. Results
+
+Results should include tables and plots. For classification projects, include at least some of:
+
+- confusion matrix;
+- accuracy, precision, recall, F1;
+- ROC or precision-recall curve;
+- class-wise performance;
+- error examples.
+
+For regression projects, include at least some of:
+
+- RMSE, MAE, $R^2$;
+- residual plots;
+- predicted vs actual plot;
+- error distribution;
+- examples of large errors.
+
+### 7. Discussion and limitations
+
+A strong discussion does not only say which model won. It explains why.
+
+Useful questions:
+
+- Did the model beat the baseline?
+- Is the improvement large enough to matter?
+- Is there evidence of overfitting?
+- Which examples are misclassified or poorly predicted?
+- What assumptions may fail in deployment?
+- What data would improve the model?
+
+### 8. Reproducibility
+
+The repository should include:
+
+```text
+project-root/
+  README.md
+  requirements.txt or environment.yml
+  data/ or data-instructions.md
+  notebooks/
+  src/
+  results/
+  figures/
+  report/
+```
+
+The README should say exactly how to reproduce the main results.
+
+## Communication standards for applied mathematicians
+
+Students in applied mathematics should communicate at three levels.
+
+### Level 1: mathematical clarity
+
+Use notation carefully:
+
+$$
+X\in\mathbb R^{n\times d},
+\qquad
+ y\in\mathcal Y^n,
+\qquad
+\widehat h=\mathcal A(S).
+$$
+
+Define all symbols before using them.
+
+### Level 2: computational clarity
+
+Explain how the math becomes code:
+
+- rows are samples;
+- columns are features;
+- training transforms are fit only on training data;
+- validation data guide choices;
+- test data are reserved for final evaluation.
+
+### Level 3: audience clarity
+
+A project should be understandable to someone who does not know all the math. Explain:
+
+- what the model predicts;
+- what errors mean;
+- why the result matters;
+- when the result should not be trusted.
+
+## Common final-project mistakes
+
+::: {.callout-warning}
+## Mistakes to avoid
+
+1. Reporting only training accuracy.
+2. Trying many models and using the test set to choose the winner.
+3. Normalizing the full dataset before splitting.
+4. Using images from the same subject in both training and test sets.
+5. Ignoring class imbalance.
+6. Reporting accuracy when recall or precision is more relevant.
+7. Using a complex CNN without a simple baseline.
+8. Showing only successful examples.
+9. Failing to explain what the labels mean.
+10. Presenting AI-generated text or code without verification.
+:::
+
+## Mini-project ideas
+
+1. **Image classification with transfer learning.** Compare frozen CNN features with fine-tuning.
+2. **Text classification.** Compare Naive Bayes, logistic regression, and transformer embeddings.
+3. **Tabular prediction.** Compare linear models, random forests, gradient boosting, and neural networks.
+4. **Unsupervised image embeddings.** Use CNN embeddings followed by PCA, $K$-means, GMM, or spectral clustering.
+5. **Sequence modeling.** Compare a baseline, an RNN/LSTM/GRU, and a transformer-style representation when feasible.
+6. **Model reliability.** Study how performance changes under different train/test splits or data shifts.
+
+## Exercises
+
+### Conceptual exercises
+
+1. Define empirical risk and true risk. Why can empirical risk be misleading?
+2. In the finite-class PAC bound, explain the roles of $n$, $|\mathcal H|$, $\varepsilon$, and $\delta$.
+3. Why does the union bound appear in the finite-hypothesis-class argument?
+4. Explain shattering in your own words.
+5. Why is the VC dimension of thresholds on the real line equal to $1$?
+6. Why is the VC dimension of intervals on the real line equal to $2$?
+7. State the No Free Lunch principle. Then explain why it does not mean all algorithms are equally useful in real applications.
+8. Give one inductive bias for CNNs, RNNs, transformers, trees, and SVMs.
+9. Explain why validation data should be used for hyperparameter tuning but test data should not.
+10. Describe how transfer learning changes the effective project workflow for small image datasets.
+
+### Mathematical exercises
+
+1. Starting from
+   $$
+   \Pr\left(R(h)-\widehat R_S(h)>\varepsilon\right)
+   \le \exp(-2n\varepsilon^2),
+   $$
+   derive the finite-class uniform bound using the union bound.
+2. Solve the inequality
+   $$
+   \sqrt{\frac{\log M+\log(1/\delta)}{2n}}\le \varepsilon
+   $$
+   for $n$.
+3. For $M=10^5$, $\delta=0.05$, and $\varepsilon=0.1$, compute the sufficient sample size from the finite-class bound.
+4. Show that intervals on the real line cannot shatter three ordered points by considering the labeling $(1,0,1)$.
+5. Explain why linear classifiers in $\mathbb R^2$ can shatter three non-collinear points but cannot shatter all labelings of four points.
+
+### Coding exercises
+
+1. Modify the threshold ERM example to allow classifiers of the form $\mathbb I\{x<t\}$ as well as $\mathbb I\{x\ge t\}$.
+2. Repeat the generalization-gap simulation with different noise levels in `make_moons`.
+3. Use cross-validation instead of a single train/test split in the polynomial logistic-regression example.
+4. Write a function that counts interval label patterns for $m=1,\ldots,10$ and compares them with $2^m$.
+5. Add confidence intervals to the project-results table using repeated train/test splits.
+6. Create a Markdown README automatically from the checklist object.
+
+## Project connection
+
+This chapter should be used directly when writing the final report.
+
+Every project should include a short section answering the following:
+
+1. What is the input space $\mathcal X$?
+2. What is the output space $\mathcal Y$?
+3. What is the hypothesis class or model family?
+4. What loss function is being optimized?
+5. What metric is being reported?
+6. What baseline is used?
+7. What validation protocol is used?
+8. What assumptions make the model reasonable?
+9. What evidence shows that the result generalizes?
+10. What are the limitations?
+
+A final project is stronger when the reader can see both the mathematical structure and the practical evidence.
+
+## Chapter summary
+
+The main ideas of this chapter are:
+
+- learning means controlling performance on unseen data, not merely fitting training data;
+- true risk is an expectation over an unknown distribution;
+- empirical risk is computable but can be optimistic;
+- PAC learning formalizes accuracy and confidence through $\varepsilon$ and $\delta$;
+- finite hypothesis classes admit a generalization bound involving $\log |\mathcal H|$;
+- VC dimension measures the labeling capacity of infinite hypothesis classes;
+- No Free Lunch says that successful learning requires assumptions or inductive bias;
+- final projects should connect data, model, loss, evaluation, and communication;
+- AI tools can help, but mathematical, computational, and empirical verification are required.
+
+::: {.math-anchor}
+The applied-math view of machine learning is this:
+
+$$
+\text{assumptions} + \text{data} + \text{model class} + \text{evaluation design}
+\quad\Longrightarrow\quad
+\text{credible learning}.
+$$
+:::
+
+## Lab
+
+Lab notebook: [`chapter-28-final-project-portfolio.ipynb`](../labs/chapter-28-final-project-portfolio.ipynb)
+
+The lab asks students to:
+
+1. compute finite-class PAC bounds;
+2. simulate empirical risk minimization;
+3. compare training and test error under changing model complexity;
+4. count label patterns for simple hypothesis classes;
+5. build a final-project results table;
+6. create a reproducibility checklist for their own project.

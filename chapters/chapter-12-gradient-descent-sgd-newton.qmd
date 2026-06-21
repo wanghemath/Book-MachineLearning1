@@ -1,0 +1,1517 @@
+# Gradient Descent, SGD, and Newton's Method
+
+::: {.ml-note}
+**Source lecture-note connection:** This chapter follows the **Section 5 Gradient Descent** lecture notes. The lecture notes begin from Taylor expansion, introduce gradient descent as a way to minimize cost functions when a closed-form solution is unavailable or computationally expensive, then move to stochastic gradient descent, Newton's method, and related descent methods. This chapter expands those notes into a full e-book chapter with theory, visualizations, Python implementation, and AI-assisted verification.
+:::
+
+## Chapter overview
+
+In the previous chapters, we introduced several models:
+
+- linear regression;
+- ridge and LASSO regression;
+- logistic regression;
+- softmax regression;
+- LDA and QDA.
+
+Each model has the same learning structure:
+
+$$
+\text{data} \longrightarrow \text{model} \longrightarrow \text{loss} \longrightarrow \text{optimization} \longrightarrow \text{prediction}.
+$$
+
+For some models, optimization has a closed-form solution. For example, ordinary least squares solves
+
+$$
+\widehat{\theta}
+= \arg\min_{\theta}\|X\theta-y\|_2^2
+$$
+
+by the normal equations
+
+$$
+X^TX\widehat{\theta}=X^Ty.
+$$
+
+But many important models do **not** have a convenient closed-form solution. Logistic regression, softmax regression, neural networks, CNNs, RNNs, transformers, matrix factorization, and many regularized models must be trained by iterative optimization.
+
+This chapter introduces three fundamental optimization methods:
+
+1. **gradient descent**;
+2. **stochastic gradient descent**;
+3. **Newton's method**.
+
+These methods are not just numerical tricks. They are the computational heart of modern machine learning.
+
+::: {.callout-important}
+Training a machine learning model usually means solving an optimization problem. To understand modern ML, students must understand how loss functions are minimized.
+:::
+
+## Learning goals
+
+After studying this chapter, students should be able to:
+
+1. explain why optimization is central to machine learning;
+2. use first-order and second-order Taylor expansions to motivate gradient descent and Newton's method;
+3. compute gradients for least-squares and logistic-regression losses;
+4. implement batch gradient descent from scratch;
+5. explain how step size controls convergence and instability;
+6. explain why feature scaling improves optimization;
+7. distinguish batch gradient descent, stochastic gradient descent, and mini-batch gradient descent;
+8. explain why SGD is noisy but useful for large datasets and neural networks;
+9. derive Newton's method from a local quadratic approximation;
+10. compare gradient descent and Newton's method mathematically and computationally;
+11. identify common optimization pathologies such as divergence, slow convergence, saturation, and ill-conditioning;
+12. use Python to visualize loss surfaces and optimization paths;
+13. use AI tools to check derivative calculations while independently verifying dimensions and numerical behavior.
+
+## Optimization as the training problem
+
+Let
+
+$$
+\mathcal{D}=\{(x_i,y_i):i=1,\dots,n\}
+$$
+
+be a training dataset. A parametric model is a family of functions
+
+$$
+h_\theta(x), \qquad \theta\in\Theta\subseteq\mathbb{R}^p.
+$$
+
+A loss function measures prediction error:
+
+$$
+\ell(h_\theta(x_i),y_i).
+$$
+
+The empirical risk is
+
+$$
+J(\theta)
+=\frac{1}{n}\sum_{i=1}^n \ell(h_\theta(x_i),y_i).
+$$
+
+Training means finding
+
+$$
+\widehat{\theta}
+=\arg\min_{\theta\in\Theta} J(\theta).
+$$
+
+In practice, we often add regularization:
+
+$$
+J_\lambda(\theta)
+=\frac{1}{n}\sum_{i=1}^n \ell(h_\theta(x_i),y_i)+\lambda\Omega(\theta),
+$$
+
+where $\Omega(\theta)$ penalizes model complexity.
+
+For ridge regression,
+
+$$
+\Omega(\theta)=\|\theta\|_2^2.
+$$
+
+For LASSO,
+
+$$
+\Omega(\theta)=\|\theta\|_1.
+$$
+
+For neural networks, $\theta$ may contain millions or billions of weights, and $J(\theta)$ is usually nonconvex. We still train by repeatedly updating parameters in a direction that decreases the loss.
+
+::: {.math-anchor}
+**General optimization problem in ML:**
+$$
+\widehat{\theta}=\arg\min_{\theta}J(\theta).
+$$
+The optimization method determines how we search for $\widehat{\theta}$.
+:::
+
+## Taylor expansion: the local model of a function
+
+Optimization methods are based on local approximations. Suppose $f:\mathbb{R}\to\mathbb{R}$ is smooth. Around a point $a$, Taylor expansion gives
+
+$$
+f(a+s)
+= f(a)+s f'(a)+\frac{1}{2}s^2f''(a)+\frac{1}{3!}s^3f^{(3)}(a)+\cdots.
+$$
+
+The first-order approximation is
+
+$$
+f(a+s)\approx f(a)+s f'(a).
+$$
+
+The second-order approximation is
+
+$$
+f(a+s)\approx f(a)+s f'(a)+\frac{1}{2}s^2f''(a).
+$$
+
+For a differentiable function
+
+$$
+f:\mathbb{R}^p\to\mathbb{R},
+$$
+
+the first-order Taylor approximation near $\theta$ is
+
+$$
+f(\theta+s)
+\approx f(\theta)+\nabla f(\theta)^T s.
+$$
+
+The second-order Taylor approximation is
+
+$$
+f(\theta+s)
+\approx
+f(\theta)+\nabla f(\theta)^Ts+\frac{1}{2}s^T H_f(\theta)s,
+$$
+
+where
+
+$$
+\nabla f(\theta)
+=
+\begin{bmatrix}
+\frac{\partial f}{\partial \theta_1}\\
+\vdots\\
+\frac{\partial f}{\partial \theta_p}
+\end{bmatrix}
+$$
+
+and
+
+$$
+H_f(\theta)
+=
+\begin{bmatrix}
+\frac{\partial^2 f}{\partial \theta_1\partial\theta_1} & \cdots & \frac{\partial^2 f}{\partial \theta_1\partial\theta_p}\\
+\vdots & \ddots & \vdots\\
+\frac{\partial^2 f}{\partial \theta_p\partial\theta_1} & \cdots & \frac{\partial^2 f}{\partial \theta_p\partial\theta_p}
+\end{bmatrix}
+$$
+
+is the Hessian matrix.
+
+::: {.callout-note}
+Gradient descent uses the first-order Taylor approximation. Newton's method uses the second-order Taylor approximation.
+:::
+
+## Interactive example 1: Taylor approximation and local descent
+
+The next visualization shows a function $f(\theta)$, its tangent approximation, and its quadratic approximation near a point $a$. The negative slope direction gives the local descent direction.
+
+::: {.ml-interactive}
+<div id="taylor-descent-plot" style="width:100%;height:520px;"></div>
+<div style="display:grid;grid-template-columns:1fr;gap:0.5rem;align-items:center;">
+  <label>Expansion point a: <span id="taylor-a-value">0.50</span>
+    <input id="taylor-a-slider" type="range" min="-2.5" max="2.5" step="0.05" value="0.50">
+  </label>
+</div>
+<div id="taylor-descent-summary" style="font-weight:600;margin-top:0.5rem;"></div>
+<script>
+(function(){
+  function f(x){ return 0.16*Math.pow(x,4) - 0.7*Math.pow(x,2) + 0.2*x + 1.2 + 0.25*Math.sin(2.2*x); }
+  function fp(x){ return 0.64*Math.pow(x,3) - 1.4*x + 0.2 + 0.55*Math.cos(2.2*x); }
+  function fpp(x){ return 1.92*Math.pow(x,2) - 1.4 - 1.21*Math.sin(2.2*x); }
+  function linspace(a,b,n){ const out=[]; for(let i=0;i<n;i++) out.push(a+(b-a)*i/(n-1)); return out; }
+  function update(){
+    if(typeof Plotly === 'undefined') return;
+    const a = Number(document.getElementById('taylor-a-slider').value);
+    document.getElementById('taylor-a-value').textContent = a.toFixed(2);
+    const xs = linspace(-3,3,250);
+    const ys = xs.map(f);
+    const tangent = xs.map(x => f(a)+fp(a)*(x-a));
+    const quad = xs.map(x => f(a)+fp(a)*(x-a)+0.5*fpp(a)*Math.pow(x-a,2));
+    const step = 0.35;
+    const next = a - step*fp(a);
+    const data = [
+      {x:xs, y:ys, mode:'lines', name:'f(θ)', line:{width:3}},
+      {x:xs, y:tangent, mode:'lines', name:'first-order approximation', line:{dash:'dash'}},
+      {x:xs, y:quad, mode:'lines', name:'second-order approximation', line:{dash:'dot'}},
+      {x:[a], y:[f(a)], mode:'markers', name:'current θ', marker:{size:12}},
+      {x:[next], y:[f(next)], mode:'markers', name:'θ - α f′(θ)', marker:{size:12}},
+      {x:[a,next], y:[f(a),f(next)], mode:'lines', name:'descent step', line:{width:3}}
+    ];
+    const layout = {
+      margin:{l:50,r:20,t:40,b:45},
+      title:'Taylor approximations and one gradient descent step',
+      xaxis:{title:'θ'},
+      yaxis:{title:'f(θ)'},
+      legend:{orientation:'h'}
+    };
+    Plotly.react('taylor-descent-plot', data, layout, {responsive:true});
+    const dir = fp(a)>0 ? 'move left' : (fp(a)<0 ? 'move right' : 'stationary');
+    document.getElementById('taylor-descent-summary').textContent = `f′(a)=${fp(a).toFixed(3)}, f″(a)=${fpp(a).toFixed(3)}. Negative-gradient direction: ${dir}.`;
+  }
+  document.getElementById('taylor-a-slider').addEventListener('input', update);
+  update();
+})();
+</script>
+:::
+
+## Directional derivatives and steepest descent
+
+Let
+
+$$
+f:\mathbb{R}^p\to\mathbb{R}
+$$
+
+be differentiable. The directional derivative of $f$ at $\theta$ in the unit direction $u$ is
+
+$$
+D_u f(\theta)
+=
+\lim_{h\to 0}\frac{f(\theta+hu)-f(\theta)}{h}
+=
+\nabla f(\theta)^Tu.
+$$
+
+By the Cauchy--Schwarz inequality,
+
+$$
+\nabla f(\theta)^Tu
+\le
+\|\nabla f(\theta)\|_2\|u\|_2.
+$$
+
+If $\|u\|_2=1$, then
+
+$$
+\nabla f(\theta)^Tu
+\le
+\|\nabla f(\theta)\|_2.
+$$
+
+The maximum rate of increase occurs at
+
+$$
+u = \frac{\nabla f(\theta)}{\|\nabla f(\theta)\|_2}.
+$$
+
+The maximum rate of decrease occurs at
+
+$$
+u = -\frac{\nabla f(\theta)}{\|\nabla f(\theta)\|_2}.
+$$
+
+Therefore the **negative gradient** points in the direction of steepest local descent.
+
+::: {.math-anchor}
+**Steepest descent direction:**
+$$
+-\nabla J(\theta)
+$$
+is the direction that decreases $J$ fastest to first order under the Euclidean norm.
+:::
+
+## Batch gradient descent
+
+Gradient descent updates parameters by moving opposite the gradient:
+
+$$
+\theta^{(k+1)}
+=
+\theta^{(k)}-\alpha_k\nabla J(\theta^{(k)}),
+$$
+
+where
+
+- $k$ is the iteration number;
+- $\alpha_k>0$ is the learning rate or step size;
+- $\nabla J(\theta^{(k)})$ is the gradient at the current point.
+
+When $\alpha_k=\alpha$ is constant, we write
+
+$$
+\theta^{(k+1)}
+=
+\theta^{(k)}-\alpha\nabla J(\theta^{(k)}).
+$$
+
+### Basic algorithm
+
+Given an initial point $\theta^{(0)}$, repeat:
+
+1. compute the gradient $g^{(k)}=\nabla J(\theta^{(k)})$;
+2. update $\theta^{(k+1)}=\theta^{(k)}-\alpha_k g^{(k)}$;
+3. stop when the loss or gradient is small enough.
+
+::: {.callout-warning}
+A small gradient does not always mean the model is good. It means the optimization algorithm has reached a stationary region. The model still needs validation-set or test-set evaluation.
+:::
+
+## Gradient descent for least squares
+
+For linear regression,
+
+$$
+h_\theta(x_i)=x_i^T\theta.
+$$
+
+Let $X\in\mathbb{R}^{n\times p}$ be the design matrix and $y\in\mathbb{R}^n$ be the response vector. The mean squared error objective is
+
+$$
+J(\theta)=\frac{1}{2n}\|X\theta-y\|_2^2.
+$$
+
+The factor $1/2$ is included to simplify the derivative. Let
+
+$$
+r(\theta)=X\theta-y.
+$$
+
+Then
+
+$$
+J(\theta)=\frac{1}{2n}r(\theta)^Tr(\theta).
+$$
+
+Using differentials,
+
+$$
+dJ
+=\frac{1}{n}r(\theta)^Tdr
+=\frac{1}{n}(X\theta-y)^T X\,d\theta.
+$$
+
+Therefore
+
+$$
+\nabla J(\theta)
+=\frac{1}{n}X^T(X\theta-y).
+$$
+
+The gradient descent update is
+
+$$
+\theta^{(k+1)}
+=
+\theta^{(k)}-
+\alpha\frac{1}{n}X^T(X\theta^{(k)}-y).
+$$
+
+At a minimizer, the gradient is zero:
+
+$$
+X^T(X\widehat\theta-y)=0.
+$$
+
+Thus gradient descent approaches the same normal-equation solution when the problem is well-posed and the step size is appropriate.
+
+### Ridge regression gradient
+
+For ridge regression,
+
+$$
+J_\lambda(\theta)
+=\frac{1}{2n}\|X\theta-y\|_2^2+rac{\lambda}{2}\|\theta\|_2^2.
+$$
+
+Then
+
+$$
+\nabla J_\lambda(\theta)
+=
+\frac{1}{n}X^T(X\theta-y)+\lambda\theta.
+$$
+
+If the intercept is not regularized, we use a diagonal matrix $D$ with $D_{00}=0$ and $D_{jj}=1$ for $j\ge 1$:
+
+$$
+\nabla J_\lambda(\theta)
+=
+\frac{1}{n}X^T(X\theta-y)+\lambda D\theta.
+$$
+
+## Gradient descent for logistic regression
+
+For binary logistic regression,
+
+$$
+p_i(\theta)=P(Y_i=1\mid x_i)=\sigma(x_i^T\theta),
+$$
+
+where
+
+$$
+\sigma(z)=\frac{1}{1+e^{-z}}.
+$$
+
+The average cross-entropy loss is
+
+$$
+J(\theta)
+= -\frac{1}{n}\sum_{i=1}^n
+\left[y_i\log p_i+(1-y_i)\log(1-p_i)\right].
+$$
+
+Let
+
+$$
+p(\theta)=
+\begin{bmatrix}
+p_1(\theta)\\
+\vdots\\
+p_n(\theta)
+\end{bmatrix}.
+$$
+
+Then the gradient is
+
+$$
+\nabla J(\theta)
+=
+\frac{1}{n}X^T(p(\theta)-y).
+$$
+
+This has the same structural form as the least-squares gradient:
+
+$$
+X^T(\text{prediction}-\text{truth}).
+$$
+
+The gradient descent update is
+
+$$
+\theta^{(k+1)}
+=
+\theta^{(k)}-
+\alpha\frac{1}{n}X^T(p(\theta^{(k)})-y).
+$$
+
+::: {.callout-note}
+Many machine learning gradients have the form
+$$
+\text{feature matrix}^T(\text{prediction error}).
+$$
+This pattern appears in linear regression, logistic regression, softmax regression, and the output layers of neural networks.
+:::
+
+## Step size and stability
+
+The learning rate $\alpha$ controls how far the algorithm moves at each step.
+
+If $\alpha$ is too small, convergence is slow. If $\alpha$ is too large, the algorithm may oscillate or diverge.
+
+For a quadratic objective
+
+$$
+J(\theta)=\frac{1}{2}\theta^TA\theta-b^T\theta+c,
+$$
+
+where $A$ is symmetric positive definite, the gradient is
+
+$$
+\nabla J(\theta)=A\theta-b.
+$$
+
+The gradient descent update is
+
+$$
+\theta^{(k+1)}
+=\theta^{(k)}-\alpha(A\theta^{(k)}-b).
+$$
+
+The method converges when
+
+$$
+0<\alpha<\frac{2}{\lambda_{\max}(A)},
+$$
+
+where $\lambda_{\max}(A)$ is the largest eigenvalue of $A$.
+
+The best fixed step size depends on the curvature of the loss surface. Large curvature forces small steps.
+
+## Conditioning and feature scaling
+
+The condition number of a positive definite matrix $A$ is
+
+$$
+\kappa(A)=\frac{\lambda_{\max}(A)}{\lambda_{\min}(A)}.
+$$
+
+For least squares,
+
+$$
+A=\frac{1}{n}X^TX.
+$$
+
+If $X^TX$ has a large condition number, the loss surface has narrow valleys. Gradient descent can zig-zag and converge slowly.
+
+Feature scaling helps because it makes columns of $X$ more comparable in magnitude. Standardization usually transforms a feature $x_j$ into
+
+$$
+z_j=\frac{x_j-\bar{x}_j}{s_j}.
+$$
+
+::: {.callout-important}
+Feature scaling is not only a statistical preprocessing step. It is also an optimization step. Poor scaling can make gradient descent extremely slow.
+:::
+
+## Interactive example 2: conditioning and gradient descent paths
+
+The next visualization shows gradient descent on a quadratic loss. Increase the condition number to see the loss contours become elongated and the path become less direct.
+
+::: {.ml-interactive}
+<div id="conditioning-gd-plot" style="width:100%;height:560px;"></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;align-items:center;">
+  <label>Condition number κ: <span id="conditioning-kappa-value">10</span>
+    <input id="conditioning-kappa-slider" type="range" min="1" max="80" step="1" value="10">
+  </label>
+  <label>Learning rate α: <span id="conditioning-alpha-value">0.12</span>
+    <input id="conditioning-alpha-slider" type="range" min="0.01" max="0.35" step="0.01" value="0.12">
+  </label>
+</div>
+<div id="conditioning-summary" style="font-weight:600;margin-top:0.5rem;"></div>
+<script>
+(function(){
+  function linspace(a,b,n){ const out=[]; for(let i=0;i<n;i++) out.push(a+(b-a)*i/(n-1)); return out; }
+  function quadratic(x,y,kappa){ return 0.5*(x*x + kappa*y*y); }
+  function path(kappa, alpha){
+    let x=3.0, y=2.0;
+    const xs=[x], ys=[y], vals=[quadratic(x,y,kappa)];
+    for(let i=0;i<60;i++){
+      const gx=x;
+      const gy=kappa*y;
+      x = x - alpha*gx;
+      y = y - alpha*gy;
+      xs.push(x); ys.push(y); vals.push(quadratic(x,y,kappa));
+      if(!isFinite(x) || !isFinite(y) || Math.abs(x)>1e4 || Math.abs(y)>1e4) break;
+    }
+    return {xs,ys,vals};
+  }
+  function update(){
+    if(typeof Plotly === 'undefined') return;
+    const kappa = Number(document.getElementById('conditioning-kappa-slider').value);
+    const alpha = Number(document.getElementById('conditioning-alpha-slider').value);
+    document.getElementById('conditioning-kappa-value').textContent = String(kappa);
+    document.getElementById('conditioning-alpha-value').textContent = alpha.toFixed(2);
+    const xs = linspace(-3.5,3.5,140);
+    const ys = linspace(-3.0,3.0,140);
+    const z = ys.map(y => xs.map(x => quadratic(x,y,kappa)));
+    const p = path(kappa, alpha);
+    const data = [
+      {x:xs, y:ys, z:z, type:'contour', contours:{coloring:'lines'}, showscale:false, name:'loss contours'},
+      {x:p.xs, y:p.ys, mode:'lines+markers', name:'gradient descent path', line:{width:3}, marker:{size:5}}
+    ];
+    const stable = alpha < 2/kappa;
+    const layout = {
+      margin:{l:50,r:20,t:40,b:45},
+      title:'Gradient descent on an ill-conditioned quadratic',
+      xaxis:{title:'θ1'},
+      yaxis:{title:'θ2', scaleanchor:'x', scaleratio:1},
+      legend:{orientation:'h'}
+    };
+    Plotly.react('conditioning-gd-plot', data, layout, {responsive:true});
+    document.getElementById('conditioning-summary').textContent = `Stability guide for this diagonal quadratic: α < 2/κ = ${(2/kappa).toFixed(3)}. Current α is ${stable ? 'within' : 'outside'} this bound.`;
+  }
+  document.getElementById('conditioning-kappa-slider').addEventListener('input', update);
+  document.getElementById('conditioning-alpha-slider').addEventListener('input', update);
+  update();
+})();
+</script>
+:::
+
+## Stochastic gradient descent
+
+For large datasets, computing the full gradient
+
+$$
+\nabla J(\theta)
+=\frac{1}{n}\sum_{i=1}^n \nabla \ell_i(\theta)
+$$
+
+may be expensive. Here
+
+$$
+\ell_i(\theta)=\ell(h_\theta(x_i),y_i).
+$$
+
+Stochastic gradient descent uses one randomly selected data point at a time:
+
+$$
+\theta^{(k+1)}
+=\theta^{(k)}-\alpha_k \nabla \ell_{i_k}(\theta^{(k)}),
+$$
+
+where $i_k$ is sampled from $\{1,\dots,n\}$.
+
+The stochastic gradient is unbiased:
+
+$$
+\mathbb{E}_{i_k}\left[\nabla \ell_{i_k}(\theta)\right]
+=\frac{1}{n}\sum_{i=1}^n \nabla \ell_i(\theta)
+=\nabla J(\theta),
+$$
+
+if $i_k$ is sampled uniformly.
+
+The advantage is that each update is cheap. The disadvantage is that the update direction is noisy.
+
+## Mini-batch gradient descent
+
+Modern ML usually uses mini-batches. Let
+
+$$
+B_k\subseteq\{1,\dots,n\}
+$$
+
+be a mini-batch of size $m$. The mini-batch objective is
+
+$$
+J_{B_k}(\theta)=\frac{1}{m}\sum_{i\in B_k}\ell_i(\theta).
+$$
+
+The mini-batch gradient is
+
+$$
+g_{B_k}(\theta)=\frac{1}{m}\sum_{i\in B_k}\nabla\ell_i(\theta).
+$$
+
+The update is
+
+$$
+\theta^{(k+1)}=\theta^{(k)}-\alpha_k g_{B_k}(\theta^{(k)}).
+$$
+
+Special cases:
+
+| Method | Batch size | Gradient cost | Noise level | Typical use |
+|---|---:|---:|---:|---|
+| Batch GD | $n$ | high | none | small/medium convex problems |
+| SGD | $1$ | very low | high | online learning, theory, large data |
+| Mini-batch GD | $m$ | medium | medium | neural networks, CNNs, deep learning |
+
+## Epochs and shuffling
+
+An **epoch** is one full pass through the training dataset. In mini-batch training, one epoch consists of approximately
+
+$$
+\left\lceil \frac{n}{m}\right\rceil
+$$
+
+updates.
+
+A typical SGD training loop is:
+
+1. shuffle the training data;
+2. split the data into mini-batches;
+3. update parameters using each mini-batch;
+4. evaluate training and validation loss;
+5. repeat for several epochs.
+
+::: {.callout-warning}
+Do not evaluate final performance on the test set after every epoch and then choose the best test-set epoch. That leaks test-set information into model selection. Use a validation set for tuning.
+:::
+
+## Learning-rate schedules
+
+SGD usually needs a learning-rate schedule. Common choices include:
+
+### Constant learning rate
+
+$$
+\alpha_k=\alpha.
+$$
+
+This is simple but may not converge exactly because stochastic noise remains.
+
+### Step decay
+
+$$
+\alpha_k=\alpha_0\gamma^{\lfloor k/s\rfloor},
+\qquad 0<\gamma<1.
+$$
+
+The learning rate drops every $s$ iterations or epochs.
+
+### Inverse-time decay
+
+$$
+\alpha_k=\frac{\alpha_0}{1+ck}.
+$$
+
+This gradually reduces the learning rate.
+
+### Square-root decay
+
+$$
+\alpha_k=\frac{\alpha_0}{\sqrt{k+1}}.
+$$
+
+This is common in stochastic approximation theory.
+
+In deep learning, learning-rate schedules often matter as much as model architecture.
+
+## Interactive example 3: batch size and noisy descent
+
+The following visualization simulates gradient descent with noisy gradient estimates. Smaller batch sizes produce noisier paths. Larger batch sizes produce smoother paths but require more computation per update.
+
+::: {.ml-interactive}
+<div id="sgd-noise-plot" style="width:100%;height:560px;"></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;align-items:center;">
+  <label>Batch size proxy: <span id="sgd-batch-value">8</span>
+    <input id="sgd-batch-slider" type="range" min="1" max="128" step="1" value="8">
+  </label>
+  <label>Learning rate α: <span id="sgd-alpha-value">0.12</span>
+    <input id="sgd-alpha-slider" type="range" min="0.02" max="0.30" step="0.01" value="0.12">
+  </label>
+</div>
+<div id="sgd-noise-summary" style="font-weight:600;margin-top:0.5rem;"></div>
+<script>
+(function(){
+  function linspace(a,b,n){ const out=[]; for(let i=0;i<n;i++) out.push(a+(b-a)*i/(n-1)); return out; }
+  function rand(seed){ const x=Math.sin(seed*12.9898)*43758.5453; return x-Math.floor(x); }
+  function normal(seed){ const u=Math.max(rand(seed),1e-9), v=Math.max(rand(seed+37),1e-9); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+  function loss(x,y){ return 0.5*((x-1.2)*(x-1.2)+0.35*(y+0.8)*(y+0.8)); }
+  function path(batch, alpha){
+    let x=-2.7, y=2.2;
+    const xs=[x], ys=[y], vals=[loss(x,y)];
+    const noiseScale = 0.9/Math.sqrt(batch);
+    for(let k=0;k<80;k++){
+      const gx=(x-1.2) + noiseScale*normal(10*k+1);
+      const gy=0.35*(y+0.8) + noiseScale*normal(10*k+2);
+      x -= alpha*gx;
+      y -= alpha*gy;
+      xs.push(x); ys.push(y); vals.push(loss(x,y));
+    }
+    return {xs,ys,vals};
+  }
+  function update(){
+    if(typeof Plotly === 'undefined') return;
+    const batch = Number(document.getElementById('sgd-batch-slider').value);
+    const alpha = Number(document.getElementById('sgd-alpha-slider').value);
+    document.getElementById('sgd-batch-value').textContent = String(batch);
+    document.getElementById('sgd-alpha-value').textContent = alpha.toFixed(2);
+    const xs = linspace(-3.2,3.2,140);
+    const ys = linspace(-2.8,2.8,140);
+    const z = ys.map(y => xs.map(x => loss(x,y)));
+    const p = path(batch, alpha);
+    const data = [
+      {x:xs, y:ys, z:z, type:'contour', contours:{coloring:'lines'}, showscale:false, name:'loss contours'},
+      {x:p.xs, y:p.ys, mode:'lines+markers', name:'noisy mini-batch path', line:{width:3}, marker:{size:4}},
+      {x:[1.2], y:[-0.8], mode:'markers', name:'minimum', marker:{size:12}}
+    ];
+    const layout = {
+      margin:{l:50,r:20,t:40,b:45},
+      title:'Mini-batch size controls gradient noise',
+      xaxis:{title:'θ1'},
+      yaxis:{title:'θ2', scaleanchor:'x', scaleratio:1},
+      legend:{orientation:'h'}
+    };
+    Plotly.react('sgd-noise-plot', data, layout, {responsive:true});
+    document.getElementById('sgd-noise-summary').textContent = `Approximate gradient-noise scale is proportional to 1/sqrt(batch size) = ${(1/Math.sqrt(batch)).toFixed(3)}.`;
+  }
+  document.getElementById('sgd-batch-slider').addEventListener('input', update);
+  document.getElementById('sgd-alpha-slider').addEventListener('input', update);
+  update();
+})();
+</script>
+:::
+
+## Newton's method
+
+Gradient descent uses only first-order information. Newton's method uses second-order information.
+
+Starting from the second-order Taylor approximation of $J$ near $\theta$,
+
+$$
+J(\theta+s)
+\approx
+J(\theta)+\nabla J(\theta)^Ts+\frac{1}{2}s^T H_J(\theta)s.
+$$
+
+To minimize the quadratic approximation with respect to $s$, take the gradient with respect to $s$:
+
+$$
+\nabla_s\left[J(\theta)+\nabla J(\theta)^Ts+\frac{1}{2}s^TH_J(\theta)s\right]
+=
+\nabla J(\theta)+H_J(\theta)s.
+$$
+
+Set this to zero:
+
+$$
+\nabla J(\theta)+H_J(\theta)s=0.
+$$
+
+If $H_J(\theta)$ is invertible, then
+
+$$
+s=-H_J(\theta)^{-1}\nabla J(\theta).
+$$
+
+Thus Newton's update is
+
+$$
+\theta^{(k+1)}
+=
+\theta^{(k)}-H_J(\theta^{(k)})^{-1}\nabla J(\theta^{(k)}).
+$$
+
+In computation, we usually do not form the inverse explicitly. Instead, solve the linear system
+
+$$
+H_J(\theta^{(k)})s^{(k)}=-\nabla J(\theta^{(k)}),
+$$
+
+then set
+
+$$
+\theta^{(k+1)}=\theta^{(k)}+s^{(k)}.
+$$
+
+::: {.callout-important}
+Never compute a matrix inverse just to multiply by a vector. Solve a linear system instead.
+:::
+
+## Newton's method for least squares
+
+For least squares,
+
+$$
+J(\theta)=\frac{1}{2n}\|X\theta-y\|_2^2.
+$$
+
+We already found
+
+$$
+\nabla J(\theta)=\frac{1}{n}X^T(X\theta-y).
+$$
+
+The Hessian is
+
+$$
+H_J(\theta)=\frac{1}{n}X^TX.
+$$
+
+Newton's update is
+
+$$
+\theta^{(k+1)}
+=\theta^{(k)}-
+\left(\frac{1}{n}X^TX\right)^{-1}
+\left(\frac{1}{n}X^T(X\theta^{(k)}-y)\right).
+$$
+
+If $X^TX$ is invertible, this simplifies to
+
+$$
+\theta^{(k+1)}=(X^TX)^{-1}X^Ty.
+$$
+
+So Newton's method solves ordinary least squares in one step because the objective is exactly quadratic.
+
+## Newton's method for logistic regression
+
+For logistic regression,
+
+$$
+J(\theta)
+= -\frac{1}{n}\sum_{i=1}^n
+\left[y_i\log p_i+(1-y_i)\log(1-p_i)\right],
+$$
+
+where
+
+$$
+p_i=\sigma(x_i^T\theta).
+$$
+
+The gradient is
+
+$$
+\nabla J(\theta)=\frac{1}{n}X^T(p-y).
+$$
+
+The Hessian is
+
+$$
+H_J(\theta)=\frac{1}{n}X^T W X,
+$$
+
+where
+
+$$
+W=\operatorname{diag}(p_1(1-p_1),\dots,p_n(1-p_n)).
+$$
+
+The Newton step solves
+
+$$
+\left(\frac{1}{n}X^T W X\right)s
+=-\frac{1}{n}X^T(p-y).
+$$
+
+Then
+
+$$
+\theta^{(k+1)}=\theta^{(k)}+s.
+$$
+
+This is closely related to **iteratively reweighted least squares**.
+
+## Damped Newton method
+
+Pure Newton steps can be too aggressive, especially when the current point is far from the optimum or when the Hessian is nearly singular. A damped Newton update is
+
+$$
+\theta^{(k+1)}
+=\theta^{(k)}+eta_k s^{(k)},
+$$
+
+where
+
+$$
+H_J(\theta^{(k)})s^{(k)}=-\nabla J(\theta^{(k)})
+$$
+
+and
+
+$$
+0<\beta_k\le 1.
+$$
+
+The scalar $\beta_k$ may be chosen by line search.
+
+## Gradient descent vs Newton's method
+
+| Method | Uses gradient? | Uses Hessian? | Cost per step | Typical strength | Typical weakness |
+|---|---:|---:|---:|---|---|
+| Gradient descent | yes | no | low | simple, scalable | may be slow |
+| SGD | noisy gradient | no | very low | large data, neural networks | noisy, needs tuning |
+| Mini-batch SGD | noisy batch gradient | no | medium | deep learning standard | needs schedules/tuning |
+| Newton | yes | yes | high | fast near optimum | Hessian expensive/singular |
+| Damped Newton | yes | yes | high | more stable than pure Newton | still expensive |
+
+For modern neural networks, the parameter dimension $p$ may be enormous. The Hessian is a $p\times p$ matrix, which is usually impossible to store or invert. This is one reason first-order methods dominate deep learning.
+
+## Convexity and convergence intuition
+
+A function $J:\mathbb{R}^p\to\mathbb{R}$ is convex if
+
+$$
+J((1-t)\theta+t\eta)
+\le
+(1-t)J(\theta)+tJ(\eta)
+$$
+
+for all $\theta,\eta$ and $0\le t\le 1$.
+
+If $J$ is differentiable and convex, then
+
+$$
+J(\eta)\ge J(\theta)+\nabla J(\theta)^T(\eta-\theta).
+$$
+
+For a convex differentiable objective, any local minimum is a global minimum. Linear regression, ridge regression, logistic regression, and softmax regression are convex optimization problems. Neural networks are usually nonconvex.
+
+If $J$ is $L$-smooth, meaning
+
+$$
+\|\nabla J(\theta)-\nabla J(\eta)\|_2
+\le L\|\theta-\eta\|_2,
+$$
+
+then gradient descent with
+
+$$
+0<\alpha\le \frac{1}{L}
+$$
+
+has a guaranteed descent property for convex objectives.
+
+If $J$ is also $\mu$-strongly convex, then gradient descent converges linearly with a rate controlled by
+
+$$
+\kappa=\frac{L}{\mu}.
+$$
+
+Large $\kappa$ means slow convergence.
+
+::: {.callout-note}
+In applied machine learning, convergence theory gives guidance, but students should also inspect learning curves, validation performance, parameter scales, and gradient norms.
+:::
+
+## Practical optimization recipe
+
+For labs and projects, use this checklist.
+
+### Before training
+
+1. Split train/validation/test data.
+2. Scale numerical features using training data only.
+3. Choose a baseline model.
+4. Write the objective function clearly.
+5. Check dimensions of $X$, $y$, and $\theta$.
+6. Start with a simple model before adding complexity.
+
+### During training
+
+1. Track training loss.
+2. Track validation loss or validation metric.
+3. Check whether the loss decreases.
+4. Try several learning rates.
+5. Watch for divergence or `NaN` values.
+6. Use mini-batches for large datasets.
+7. Use early stopping if validation loss worsens.
+
+### After training
+
+1. Compare against a baseline.
+2. Evaluate on the test set once at the end.
+3. Inspect residuals or errors.
+4. Record hyperparameters.
+5. Save code and random seeds.
+6. Explain the optimization method in the report.
+
+## Python example 1: gradient descent for linear regression
+
+```{python}
+import numpy as np
+
+rng = np.random.default_rng(7243)
+
+# Synthetic linear regression data
+n = 120
+x = rng.uniform(0, 10, size=n)
+y = 3.0 + 2.0 * x + rng.normal(0, 2.0, size=n)
+
+# Design matrix with intercept column
+X = np.column_stack([np.ones(n), x])
+
+# Mean squared objective: J(theta)=1/(2n)||X theta - y||^2
+def mse_objective(theta, X, y):
+    r = X @ theta - y
+    return 0.5 * np.mean(r**2)
+
+def mse_gradient(theta, X, y):
+    n = X.shape[0]
+    return (X.T @ (X @ theta - y)) / n
+
+def gradient_descent(theta0, X, y, alpha=0.01, steps=1000):
+    theta = theta0.astype(float).copy()
+    history = []
+    for k in range(steps):
+        grad = mse_gradient(theta, X, y)
+        theta -= alpha * grad
+        if k % 20 == 0:
+            history.append(mse_objective(theta, X, y))
+    return theta, np.array(history)
+
+theta0 = np.zeros(2)
+theta_gd, hist = gradient_descent(theta0, X, y, alpha=0.01, steps=2000)
+
+# Closed-form solution for comparison
+theta_closed = np.linalg.lstsq(X, y, rcond=None)[0]
+
+theta_gd, theta_closed, hist[-1]
+```
+
+The gradient descent estimate should be close to the closed-form least-squares estimate. If it is not, check the learning rate and number of iterations.
+
+## Python example 2: feature scaling and convergence
+
+```{python}
+from sklearn.preprocessing import StandardScaler
+
+rng = np.random.default_rng(7243)
+n = 200
+x1 = rng.normal(0, 1, size=n)
+x2 = rng.normal(0, 100, size=n)  # badly scaled feature
+noise = rng.normal(0, 1, size=n)
+y = 1.0 + 2.0 * x1 - 0.04 * x2 + noise
+
+X_raw = np.column_stack([np.ones(n), x1, x2])
+
+scaler = StandardScaler()
+Xs_features = scaler.fit_transform(np.column_stack([x1, x2]))
+X_scaled = np.column_stack([np.ones(n), Xs_features])
+
+def run_gd(X, y, alpha, steps=400):
+    theta = np.zeros(X.shape[1])
+    losses = []
+    for k in range(steps):
+        theta -= alpha * mse_gradient(theta, X, y)
+        losses.append(mse_objective(theta, X, y))
+    return theta, np.array(losses)
+
+# The same alpha may be unstable for raw features but stable for scaled features.
+theta_scaled, losses_scaled = run_gd(X_scaled, y, alpha=0.05, steps=400)
+theta_raw, losses_raw = run_gd(X_raw, y, alpha=0.00005, steps=400)
+
+losses_scaled[:3], losses_scaled[-1], losses_raw[-1]
+```
+
+Scaling changes the geometry of the loss surface and often allows a much larger stable learning rate.
+
+## Python example 3: logistic regression gradient descent
+
+```{python}
+def sigmoid(z):
+    # numerically safer than 1/(1+exp(-z)) for very large/small z
+    z = np.clip(z, -40, 40)
+    return 1.0 / (1.0 + np.exp(-z))
+
+def logistic_loss(theta, X, y):
+    z = X @ theta
+    p = sigmoid(z)
+    eps = 1e-12
+    return -np.mean(y * np.log(p + eps) + (1 - y) * np.log(1 - p + eps))
+
+def logistic_gradient(theta, X, y):
+    p = sigmoid(X @ theta)
+    return X.T @ (p - y) / X.shape[0]
+
+# Synthetic binary classification data
+rng = np.random.default_rng(7243)
+n = 300
+X2 = rng.normal(size=(n, 2))
+true_theta = np.array([-0.3, 1.4, -1.1])
+X_design = np.column_stack([np.ones(n), X2])
+prob = sigmoid(X_design @ true_theta)
+y_bin = rng.binomial(1, prob)
+
+# Train logistic regression by gradient descent
+theta = np.zeros(3)
+losses = []
+alpha = 0.2
+for k in range(1000):
+    theta -= alpha * logistic_gradient(theta, X_design, y_bin)
+    if k % 10 == 0:
+        losses.append(logistic_loss(theta, X_design, y_bin))
+
+theta, losses[0], losses[-1]
+```
+
+## Python example 4: mini-batch SGD
+
+```{python}
+def minibatch_sgd_logistic(X, y, alpha=0.1, batch_size=32, epochs=50, seed=0):
+    rng = np.random.default_rng(seed)
+    n, p = X.shape
+    theta = np.zeros(p)
+    history = []
+
+    for epoch in range(epochs):
+        order = rng.permutation(n)
+        X_shuffled = X[order]
+        y_shuffled = y[order]
+
+        for start in range(0, n, batch_size):
+            stop = start + batch_size
+            Xb = X_shuffled[start:stop]
+            yb = y_shuffled[start:stop]
+            theta -= alpha * logistic_gradient(theta, Xb, yb)
+
+        history.append(logistic_loss(theta, X, y))
+
+    return theta, np.array(history)
+
+theta_sgd, sgd_history = minibatch_sgd_logistic(
+    X_design, y_bin, alpha=0.1, batch_size=32, epochs=80, seed=7243
+)
+
+theta_sgd, sgd_history[0], sgd_history[-1]
+```
+
+The loss may not decrease perfectly at every mini-batch update, but it should decrease over epochs if the learning rate is reasonable.
+
+## Python example 5: Newton's method for logistic regression
+
+```{python}
+def logistic_hessian(theta, X):
+    p = sigmoid(X @ theta)
+    w = p * (1 - p)
+    # X.T @ diag(w) @ X without forming diag(w)
+    return (X.T * w) @ X / X.shape[0]
+
+def newton_logistic(X, y, steps=10, damping=1.0, ridge=1e-6):
+    p_dim = X.shape[1]
+    theta = np.zeros(p_dim)
+    history = []
+
+    for k in range(steps):
+        grad = logistic_gradient(theta, X, y)
+        H = logistic_hessian(theta, X)
+        H_reg = H + ridge * np.eye(p_dim)
+        step = np.linalg.solve(H_reg, -grad)
+        theta = theta + damping * step
+        history.append(logistic_loss(theta, X, y))
+
+    return theta, np.array(history)
+
+theta_newton, newton_history = newton_logistic(
+    X_design, y_bin, steps=12, damping=1.0, ridge=1e-5
+)
+
+theta_newton, newton_history
+```
+
+Newton's method often requires fewer iterations than gradient descent, but each iteration is more expensive because it forms and solves a Hessian system.
+
+## Python example 6: gradient checking
+
+Gradient checking is a powerful debugging tool. For a scalar objective $J(\theta)$, the centered finite-difference approximation is
+
+$$
+\frac{\partial J}{\partial \theta_j}
+\approx
+\frac{J(\theta+h e_j)-J(\theta-h e_j)}{2h}.
+$$
+
+```{python}
+def finite_difference_gradient(f, theta, h=1e-5):
+    theta = theta.astype(float)
+    grad = np.zeros_like(theta)
+    for j in range(theta.size):
+        step = np.zeros_like(theta)
+        step[j] = h
+        grad[j] = (f(theta + step) - f(theta - step)) / (2 * h)
+    return grad
+
+test_theta = np.array([0.2, -0.1, 0.3])
+analytic = logistic_gradient(test_theta, X_design, y_bin)
+numeric = finite_difference_gradient(
+    lambda th: logistic_loss(th, X_design, y_bin),
+    test_theta
+)
+
+np.column_stack([analytic, numeric, analytic - numeric])
+```
+
+If the analytic and numerical gradients disagree, there is likely a derivative or implementation error.
+
+::: {.callout-warning}
+Finite differences are useful for checking gradients, but they are too slow and numerically fragile for training large models. Backpropagation and automatic differentiation compute exact derivatives of the implemented computational graph much more efficiently.
+:::
+
+## Common mistakes
+
+### Mistake 1: using the wrong sign
+
+Gradient descent subtracts the gradient:
+
+$$
+\theta\leftarrow \theta-\alpha\nabla J(\theta).
+$$
+
+Adding the gradient performs gradient ascent.
+
+### Mistake 2: using a learning rate that is too large
+
+Symptoms include:
+
+- loss increases;
+- loss oscillates wildly;
+- parameters become extremely large;
+- computations produce `NaN` or `inf`.
+
+### Mistake 3: not scaling features
+
+If one feature is measured in dollars and another in years, their scales may differ by orders of magnitude. Gradient descent can become slow or unstable.
+
+### Mistake 4: confusing iterations and epochs
+
+An iteration is one parameter update. An epoch is one pass through the full training dataset.
+
+### Mistake 5: reporting only training loss
+
+Optimization minimizes training loss. Machine learning requires generalization. Always report validation or test performance.
+
+### Mistake 6: computing matrix inverses unnecessarily
+
+Use `np.linalg.solve(A,b)` rather than `np.linalg.inv(A) @ b`.
+
+## AI-assisted learning box
+
+::: {.ai-box}
+**Good AI prompt for derivative checking:**
+
+"I am deriving gradient descent for the objective
+$$
+J(\theta)=\frac{1}{2n}\|X\theta-y\|_2^2.
+$$
+Please derive the gradient using differentials, show the dimensions of every term, and give a NumPy finite-difference check. Do not skip the dimension check."
+
+**Good AI prompt for debugging optimization:**
+
+"My logistic-regression gradient descent loss becomes NaN after 20 iterations. Here are my update rule, learning rate, feature scales, and loss function. Diagnose possible causes and suggest tests. Separate mathematical issues from coding issues."
+
+**Verification rule:**
+
+Do not trust an AI-generated gradient until you have checked:
+
+1. the shape of the gradient equals the shape of the parameter vector;
+2. the update decreases the loss for a very small learning rate;
+3. a finite-difference gradient check agrees on a small example;
+4. the implementation matches the mathematical objective actually used in code.
+:::
+
+## AI component: using an AI tutor without losing mathematical control
+
+AI tools are helpful for optimization because they can quickly produce derivative calculations and code. But optimization is also where small errors can silently break a project.
+
+Use AI tools for:
+
+- checking algebra;
+- explaining why a loss is convex;
+- generating a finite-difference test;
+- comparing GD, SGD, and Newton's method;
+- suggesting diagnostic plots;
+- explaining an error message.
+
+Do not use AI tools as a substitute for:
+
+- verifying shapes;
+- running numerical tests;
+- plotting the loss curve;
+- checking train/validation/test separation;
+- understanding whether the objective matches the scientific question.
+
+For every AI-generated optimization answer, ask:
+
+1. What is the objective function?
+2. What is the parameter vector?
+3. What is the gradient?
+4. What is the update rule?
+5. What can go wrong numerically?
+6. How can I test the implementation on a small example?
+
+## Exercises
+
+### Conceptual exercises
+
+1. Explain why the negative gradient is the direction of steepest local descent.
+2. Why can gradient descent be slow on ill-conditioned quadratic objectives?
+3. What is the difference between an iteration and an epoch?
+4. Explain why mini-batch gradients are noisy but useful.
+5. Why is Newton's method usually not used directly for large neural networks?
+6. Why should features be scaled before using gradient descent?
+7. Explain why a model with low training loss may still perform poorly on new data.
+8. What is the difference between gradient checking and backpropagation?
+
+### Derivation exercises
+
+1. Let
+   $$
+   J(\theta)=\frac{1}{2}\|A\theta-b\|_2^2.
+   $$
+   Derive $\nabla J(\theta)$.
+
+2. Let
+   $$
+   J(\theta)=\frac{1}{2n}\|X\theta-y\|_2^2+rac{\lambda}{2}\|\theta\|_2^2.
+   $$
+   Derive $\nabla J(\theta)$ and $H_J(\theta)$.
+
+3. For logistic regression, show that
+   $$
+   \nabla J(\theta)=\frac{1}{n}X^T(p-y).
+   $$
+
+4. For logistic regression, show that
+   $$
+   H_J(\theta)=\frac{1}{n}X^TWX,
+   $$
+   where $W=\operatorname{diag}(p_i(1-p_i))$.
+
+5. For the quadratic objective
+   $$
+   J(\theta)=\frac{1}{2}\theta^TA\theta-b^T\theta+c,
+   $$
+   derive the Newton update and show that it reaches the minimizer in one step if $A$ is positive definite.
+
+### Coding exercises
+
+1. Implement gradient descent for linear regression and compare with `np.linalg.lstsq`.
+2. Simulate two features with very different scales and compare convergence before and after standardization.
+3. Implement logistic regression using batch gradient descent.
+4. Implement mini-batch SGD for logistic regression.
+5. Plot training loss over epochs for several learning rates.
+6. Implement Newton's method for logistic regression and compare the number of iterations with gradient descent.
+7. Write a finite-difference gradient checker for a loss of your choice.
+8. Create a visualization of a two-dimensional loss surface and an optimization path.
+
+### Project exercises
+
+1. For your final project, identify the loss function being optimized.
+2. Identify which optimizer you plan to use.
+3. Record at least three hyperparameters related to optimization, such as learning rate, batch size, epochs, momentum, or weight decay.
+4. Create a learning curve plot showing training and validation behavior.
+5. Write a paragraph explaining how you know training did not simply overfit the data.
+
+## Project connection
+
+This chapter is directly connected to every final project using neural networks or CNNs.
+
+A CNN project is not only an architecture problem. It is also an optimization problem. Students must decide:
+
+- Which loss function should be used?
+- Which optimizer should be used?
+- What batch size is feasible?
+- What learning rate is stable?
+- Should the learning rate decay?
+- Should early stopping be used?
+- How should validation performance be monitored?
+
+For image classification, a typical training objective is cross-entropy:
+
+$$
+J(\Theta)= -\frac{1}{n}\sum_{i=1}^n\sum_{k=1}^K
+\mathbb{I}(y_i=k)\log p_{ik}(\Theta).
+$$
+
+The optimizer may be mini-batch SGD, SGD with momentum, RMSProp, Adam, or another first-order method. Even when a software library handles automatic differentiation, students should still understand the basic gradient descent idea:
+
+$$
+\Theta^{(k+1)}=\Theta^{(k)}-\alpha_k\nabla J_{B_k}(\Theta^{(k)}).
+$$
+
+This is the bridge from linear models to neural networks.
+
+## Chapter summary
+
+Optimization turns a model class into a trained model.
+
+The central update rule of gradient descent is
+
+$$
+\theta^{(k+1)}=\theta^{(k)}-\alpha_k\nabla J(\theta^{(k)}).
+$$
+
+For least squares,
+
+$$
+\nabla J(\theta)=\frac{1}{n}X^T(X\theta-y).
+$$
+
+For logistic regression,
+
+$$
+\nabla J(\theta)=\frac{1}{n}X^T(p-y).
+$$
+
+SGD replaces the full gradient with a noisy gradient from one sample or a mini-batch:
+
+$$
+\theta^{(k+1)}=\theta^{(k)}-\alpha_k g_{B_k}(\theta^{(k)}).
+$$
+
+Newton's method uses second-order information:
+
+$$
+\theta^{(k+1)}
+=\theta^{(k)}-H_J(\theta^{(k)})^{-1}\nabla J(\theta^{(k)}).
+$$
+
+Gradient descent is simple and scalable. SGD is the foundation of deep learning. Newton's method is powerful for smaller smooth problems but expensive in high dimensions.
+
+The next chapter studies resampling, cross-validation, bootstrap, and the bias--variance tradeoff. That chapter answers a different but equally important question: once we have trained a model, how do we estimate whether it will generalize?

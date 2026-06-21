@@ -1,0 +1,1408 @@
+# Recurrent Neural Networks, LSTM, GRU, and Sequence Models
+
+::: {.ml-note}
+**Source lecture-note connection:** This chapter follows **Section 12 Recurrent Neural Network**. The lecture notes introduce recurrent neural networks, computational graphs and backpropagation through time, sequence applications, long short-term memory networks, gated recurrent units, and the connection from RNNs to attention and transformers. This chapter expands those ideas into a textbook-style treatment with mathematical notation, interactive HTML demonstrations, Python examples, AI-assisted study prompts, and final-project guidance.
+:::
+
+## Chapter overview
+
+The previous chapters studied neural networks for fixed-size inputs. A feedforward network maps a vector to a vector,
+
+$$
+h_\Theta:\mathbb{R}^d\to\mathbb{R}^K,
+$$
+
+and a CNN maps an image tensor to a class probability vector. Many important data sets are not naturally fixed-size vectors or images. They are **sequences**:
+
+- a sentence is a sequence of words or tokens;
+- a time series is a sequence of measurements;
+- a video is a sequence of frames;
+- a patient's record is a sequence of visits;
+- a stock path is a sequence of prices and covariates;
+- a DNA string is a sequence of symbols;
+- a generated text sample is a sequence of predicted characters or tokens.
+
+A recurrent neural network is designed for this kind of data. The essential idea is that the model maintains a **hidden state** that changes over time. At each step $t$, the model reads a new input $x_t$, updates its memory $h_t$, and possibly produces an output $\widehat y_t$.
+
+A simple recurrent model has the form
+
+$$
+h_t = \phi(W_{hh}h_{t-1}+W_{xh}x_t+b_h),
+\qquad
+\widehat y_t = g(W_{hy}h_t+b_y).
+$$
+
+The same matrices $W_{hh}$, $W_{xh}$, and $W_{hy}$ are reused at every time step. This **parameter sharing over time** is the central structural assumption of RNNs.
+
+::: {.math-anchor}
+An RNN is a neural network version of a discrete-time dynamical system. The state $h_t$ summarizes information from the past, and the recurrence rule updates that state when new information arrives.
+:::
+
+Vanilla RNNs are mathematically elegant, but they are difficult to train on long sequences because gradients can vanish or explode. Long short-term memory networks (LSTMs) and gated recurrent units (GRUs) modify the recurrence using gates and additive memory updates. These architectures were designed to make long-range dependencies easier to learn.
+
+This chapter gives students enough sequence-modeling theory and code to build a first RNN/LSTM/GRU project before moving to transformers in Chapter 19.
+
+## Learning goals
+
+After studying this chapter, students should be able to:
+
+1. identify sequence-learning problems and distinguish them from fixed-vector problems;
+2. write the mathematical recurrence for a vanilla RNN;
+3. explain hidden states, outputs, parameter sharing, and unrolling through time;
+4. distinguish many-to-one, one-to-many, many-to-many, and sequence-to-sequence architectures;
+5. define sequence losses for classification, forecasting, and language modeling;
+6. derive the basic structure of backpropagation through time;
+7. explain why repeated Jacobian products can cause vanishing and exploding gradients;
+8. use gradient clipping to control exploding gradients;
+9. write the LSTM gate equations and interpret the cell state;
+10. write the GRU gate equations and compare GRUs with LSTMs;
+11. explain embeddings, padding, masking, and variable-length batches;
+12. train simple RNN/LSTM/GRU models in Python;
+13. use AI tools to debug sequence models while independently checking shapes, sequence lengths, hidden states, and data leakage.
+
+## Motivating problem: predicting from sequences
+
+Suppose a student wants to classify short text reviews as positive or negative. A review is not a single vector at first. It is a sequence of tokens,
+
+$$
+(x_1,x_2,\ldots,x_T),
+$$
+
+where each $x_t$ may be a word, subword token, character, or embedding vector. The target is a label
+
+$$
+y\in\{0,1\}.
+$$
+
+This is a **many-to-one** problem: many input steps, one output label. A recurrent classifier processes the input one step at a time,
+
+$$
+h_1=f_\Theta(h_0,x_1),\quad
+h_2=f_\Theta(h_1,x_2),\quad
+\ldots,\quad
+h_T=f_\Theta(h_{T-1},x_T),
+$$
+
+and then uses the final hidden state to predict the label:
+
+$$
+P_\Theta(Y=1\mid x_1,\ldots,x_T)=\sigma(w^Th_T+b).
+$$
+
+The binary cross-entropy loss for one sequence is
+
+$$
+\ell(\Theta)
+=
+-y\log p_\Theta-(1-y)\log(1-p_\Theta),
+$$
+
+where
+
+$$
+p_\Theta=P_\Theta(Y=1\mid x_1,\ldots,x_T).
+$$
+
+A time-series forecasting problem looks similar but has different targets. Given observations
+
+$$
+x_1,x_2,\ldots,x_T,
+$$
+
+we may want to predict
+
+$$
+x_{T+1}
+$$
+
+or a future block
+
+$$
+(x_{T+1},\ldots,x_{T+H}).
+$$
+
+A language model is another sequence problem. Given characters or tokens
+
+$$
+x_1,x_2,\ldots,x_t,
+$$
+
+it predicts a probability distribution for the next token:
+
+$$
+P_\Theta(x_{t+1}\mid x_1,\ldots,x_t).
+$$
+
+These examples share the same central issue: the model must use information from earlier time steps when making later predictions.
+
+## Sequence notation
+
+Let a single input sequence be
+
+$$
+X=(x_1,x_2,\ldots,x_T),
+\qquad x_t\in\mathbb{R}^{d_x}.
+$$
+
+The length $T$ may vary from one example to another. In a mini-batch, we often write
+
+$$
+X\in\mathbb{R}^{B\times T\times d_x},
+$$
+
+where
+
+- $B$ is the batch size;
+- $T$ is the maximum sequence length in the batch;
+- $d_x$ is the input dimension at each time step.
+
+For text, raw tokens are usually integers first:
+
+$$
+z_t\in\{1,2,\ldots,V\},
+$$
+
+where $V$ is the vocabulary size. An embedding matrix
+
+$$
+E\in\mathbb{R}^{V\times d_e}
+$$
+
+maps token $z_t$ to a dense vector
+
+$$
+x_t=E_{z_t}\in\mathbb{R}^{d_e}.
+$$
+
+The hidden state has dimension $d_h$:
+
+$$
+h_t\in\mathbb{R}^{d_h}.
+$$
+
+For a vanilla RNN,
+
+$$
+W_{xh}\in\mathbb{R}^{d_h\times d_x},
+\qquad
+W_{hh}\in\mathbb{R}^{d_h\times d_h},
+\qquad
+b_h\in\mathbb{R}^{d_h}.
+$$
+
+The output dimension depends on the task. For $K$-class classification,
+
+$$
+W_{hy}\in\mathbb{R}^{K\times d_h},
+\qquad
+b_y\in\mathbb{R}^{K}.
+$$
+
+Then
+
+$$
+o_t=W_{hy}h_t+b_y\in\mathbb{R}^K,
+\qquad
+\widehat p_t=\operatorname{softmax}(o_t)\in\mathbb{R}^K.
+$$
+
+Shape checking is one of the most important habits in sequence modeling.
+
+::: {.callout-tip}
+## Shape habit
+
+Before debugging a sequence model, write down the expected shapes of
+
+$$
+X,\quad h_t,\quad W_{xh},\quad W_{hh},\quad W_{hy},\quad o_t,\quad \widehat p_t.
+$$
+
+Many RNN bugs are not conceptual; they are dimension, padding, or batch-ordering mistakes.
+:::
+
+## Four common sequence architectures
+
+RNNs can be arranged in several input-output patterns.
+
+### One-to-many
+
+A fixed input produces a sequence of outputs. For example, an image feature vector may initialize a model that generates a caption one word at a time.
+
+$$
+z\mapsto (\widehat y_1,\widehat y_2,\ldots,\widehat y_T).
+$$
+
+### Many-to-one
+
+A sequence produces one output. Examples include sentiment classification, activity recognition, and sequence-level diagnosis.
+
+$$
+(x_1,\ldots,x_T)\mapsto \widehat y.
+$$
+
+A typical model uses the final hidden state:
+
+$$
+\widehat y=g(W h_T+b).
+$$
+
+### Many-to-many, aligned
+
+A sequence produces an output at every time step. Examples include part-of-speech tagging, frame-level video classification, and time-series denoising.
+
+$$
+(x_1,\ldots,x_T)\mapsto (\widehat y_1,\ldots,\widehat y_T).
+$$
+
+The loss may sum over all time steps:
+
+$$
+J(\Theta)=\frac{1}{n}\sum_{i=1}^n\sum_{t=1}^{T_i}\ell(\widehat y_{it},y_{it}).
+$$
+
+### Sequence-to-sequence
+
+An input sequence produces an output sequence of possibly different length. Machine translation is the classical example:
+
+$$
+(x_1,\ldots,x_T)\mapsto (\widehat y_1,\ldots,\widehat y_S).
+$$
+
+The older RNN approach uses an **encoder** RNN to summarize the input and a **decoder** RNN to generate the output. Attention and transformers improve this idea by allowing more direct access to input positions.
+
+## Vanilla RNN model
+
+A vanilla RNN uses a recurrence of the form
+
+$$
+h_t=\phi(a_t),
+\qquad
+a_t=W_{hh}h_{t-1}+W_{xh}x_t+b_h.
+$$
+
+The activation function $\phi$ is often $\tanh$, applied componentwise:
+
+$$
+\tanh(z)=\frac{e^z-e^{-z}}{e^z+e^{-z}}.
+$$
+
+For classification at every time step,
+
+$$
+o_t=W_{hy}h_t+b_y,
+\qquad
+\widehat p_t=\operatorname{softmax}(o_t).
+$$
+
+For a many-to-one classifier, we may only use the final hidden state:
+
+$$
+o=W_{hy}h_T+b_y,
+\qquad
+\widehat p=\operatorname{softmax}(o).
+$$
+
+For a regression or forecasting task, the output activation may be linear:
+
+$$
+\widehat y_t=W_{hy}h_t+b_y.
+$$
+
+### Parameter sharing
+
+The same recurrence is used at each time step:
+
+$$
+h_1=f_\Theta(h_0,x_1),\quad
+h_2=f_\Theta(h_1,x_2),\quad
+\ldots,\quad
+h_T=f_\Theta(h_{T-1},x_T).
+$$
+
+This means the number of parameters does not grow with $T$. If the hidden size is $d_h$ and input dimension is $d_x$, the recurrent layer has
+
+$$
+d_h d_x+d_h^2+d_h
+$$
+
+parameters. The $d_h^2$ term comes from $W_{hh}$, the matrix that carries information from one hidden state to the next.
+
+### RNNs as dynamical systems
+
+A vanilla RNN can be viewed as a nonlinear state-space model:
+
+$$
+h_t=F_\Theta(h_{t-1},x_t),
+\qquad
+\widehat y_t=G_\Theta(h_t).
+$$
+
+The hidden state is not directly observed. It is learned because it helps reduce prediction loss. In this sense, the hidden state acts like a learned summary statistic of the past.
+
+::: {.math-anchor}
+A good hidden state should contain information from the past that is useful for the future. It should not simply memorize everything.
+:::
+
+## Interactive example 1: hidden-state recurrence
+
+The following interactive demonstration shows a one-dimensional RNN-like recurrence
+
+$$
+h_t=\tanh(a h_{t-1}+b x_t).
+$$
+
+Changing the recurrent weight $a$ changes how strongly the hidden state remembers the past. Changing the input scale $b$ changes how strongly the current input affects the state.
+
+::: {.ml-interactive}
+<div id="rnn-hidden-state-demo" style="width:100%;max-width:900px;height:470px;"></div>
+<div style="max-width:900px;display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:0.5rem;">
+  <label>Recurrent weight a: <span id="rnn-a-val">0.80</span><br>
+    <input id="rnn-a-slider" type="range" min="-1.5" max="1.5" step="0.05" value="0.80" style="width:100%;">
+  </label>
+  <label>Input weight b: <span id="rnn-b-val">1.00</span><br>
+    <input id="rnn-b-slider" type="range" min="0" max="2.5" step="0.05" value="1.00" style="width:100%;">
+  </label>
+</div>
+<script>
+(function(){
+  function compute(a,b){
+    const T=40;
+    const t=[], x=[], h=[];
+    let prev=0;
+    for(let i=0;i<T;i++){
+      t.push(i+1);
+      const xi = (i===4 ? 1.5 : 0) + 0.35*Math.sin(0.55*i) + 0.15*Math.cos(0.18*i);
+      x.push(xi);
+      const hi = Math.tanh(a*prev + b*xi);
+      h.push(hi);
+      prev=hi;
+    }
+    return {t,x,h};
+  }
+  function draw(){
+    const a=parseFloat(document.getElementById('rnn-a-slider').value);
+    const b=parseFloat(document.getElementById('rnn-b-slider').value);
+    document.getElementById('rnn-a-val').textContent=a.toFixed(2);
+    document.getElementById('rnn-b-val').textContent=b.toFixed(2);
+    const d=compute(a,b);
+    const traces=[
+      {x:d.t,y:d.x,mode:'lines+markers',name:'input x_t'},
+      {x:d.t,y:d.h,mode:'lines+markers',name:'hidden state h_t'}
+    ];
+    const layout={
+      title:'One-dimensional recurrent hidden state',
+      xaxis:{title:'time step t'},
+      yaxis:{title:'value',range:[-1.8,1.8]},
+      margin:{l:50,r:20,t:55,b:50},
+      legend:{orientation:'h'}
+    };
+    Plotly.react('rnn-hidden-state-demo',traces,layout,{responsive:true});
+  }
+  document.getElementById('rnn-a-slider').addEventListener('input',draw);
+  document.getElementById('rnn-b-slider').addEventListener('input',draw);
+  draw();
+})();
+</script>
+:::
+
+## Loss functions for sequences
+
+The loss depends on the task.
+
+### Many-to-one classification
+
+For $K$ classes, one sequence has label $y\in\{1,\ldots,K\}$. The model predicts
+
+$$
+\widehat p=\operatorname{softmax}(W h_T+b).
+$$
+
+The cross-entropy loss is
+
+$$
+\ell(\Theta)=-\log \widehat p_y.
+$$
+
+For $n$ training sequences,
+
+$$
+J(\Theta)=\frac{1}{n}\sum_{i=1}^n -\log \widehat p_{i,y_i}.
+$$
+
+### Many-to-many classification
+
+For sequence labeling, each time step has a label $y_t$. The loss is
+
+$$
+\ell(\Theta)=-\sum_{t=1}^T \log \widehat p_{t,y_t}.
+$$
+
+For variable-length sequences, the sum should only include real tokens, not padding tokens. If $m_t\in\{0,1\}$ is a mask indicating whether time step $t$ is real, then
+
+$$
+\ell(\Theta)=-\sum_{t=1}^T m_t\log \widehat p_{t,y_t}.
+$$
+
+### Time-series forecasting
+
+For real-valued targets, we may use squared error:
+
+$$
+\ell(\Theta)=\sum_{t=1}^T \|\widehat y_t-y_t\|_2^2.
+$$
+
+For one-step-ahead forecasting,
+
+$$
+\widehat y_t\approx x_{t+1}.
+$$
+
+The model learns a nonlinear autoregressive rule:
+
+$$
+P(x_{t+1}\mid x_1,\ldots,x_t).
+$$
+
+## Character-level language model
+
+A character-level language model predicts the next character from previous characters. Suppose the vocabulary is
+
+$$
+\mathcal{V}=\{h,e,l,o\}.
+$$
+
+Each character can be represented by a one-hot vector in $\mathbb{R}^4$. For the word "hello", the input-output training pairs are
+
+$$
+h\to e,\qquad e\to l,\qquad l\to l,\qquad l\to o.
+$$
+
+A recurrent model reads the characters sequentially and predicts the next one:
+
+$$
+P_\Theta(x_{t+1}\mid x_1,\ldots,x_t)=\operatorname{softmax}(W_{hy}h_t+b_y).
+$$
+
+The sequence cross-entropy loss is
+
+$$
+J(\Theta)=
+-\sum_{t=1}^{T-1}\log P_\Theta(x_{t+1}\mid x_1,\ldots,x_t).
+$$
+
+At test time, the model can generate a sequence by sampling one character at a time and feeding the generated character back into the model.
+
+::: {.callout-warning}
+## Generation is not the same as understanding
+
+A language model can generate plausible-looking text by learning statistical sequence patterns. Plausibility does not guarantee correctness. For mathematical or scientific writing, generated text must be verified line by line.
+:::
+
+## Backpropagation through time
+
+To train an RNN, we unroll it over time and apply backpropagation to the unrolled computational graph. This is called **backpropagation through time** (BPTT).
+
+Consider a simple recurrence
+
+$$
+h_t=\phi(W_{hh}h_{t-1}+W_{xh}x_t+b_h).
+$$
+
+Suppose the total loss is
+
+$$
+L=\sum_{t=1}^T L_t.
+$$
+
+The parameter $W_{hh}$ affects every hidden state after it is used. Therefore,
+
+$$
+\frac{\partial L}{\partial W_{hh}}
+=
+\sum_{t=1}^T \frac{\partial L_t}{\partial W_{hh}}.
+$$
+
+For long-range effects, the chain rule contains products of Jacobians. For example, the effect of $h_s$ on $h_t$ for $s<t$ involves
+
+$$
+\frac{\partial h_t}{\partial h_s}
+=
+\frac{\partial h_t}{\partial h_{t-1}}
+\frac{\partial h_{t-1}}{\partial h_{t-2}}
+\cdots
+\frac{\partial h_{s+1}}{\partial h_s}.
+$$
+
+For a vanilla RNN,
+
+$$
+\frac{\partial h_t}{\partial h_{t-1}}
+=
+\operatorname{diag}(\phi'(a_t))W_{hh}.
+$$
+
+Thus long-range gradients contain repeated products of matrices similar to $W_{hh}$. If these products shrink rapidly, gradients vanish. If they grow rapidly, gradients explode.
+
+### Vanishing and exploding gradients
+
+In a simplified linear recurrence
+
+$$
+h_t=Ah_{t-1},
+$$
+
+we get
+
+$$
+h_T=A^T h_0.
+$$
+
+Gradient flow through time also involves powers of $A$. If the largest singular value of $A$ is less than one, repeated multiplication tends to shrink vectors. If it is greater than one, repeated multiplication can amplify vectors.
+
+This is the core mathematical reason vanilla RNNs have difficulty learning long-distance dependencies.
+
+::: {.math-anchor}
+Vanishing and exploding gradients in RNNs are not mysterious. They come from repeated chain-rule multiplication through time.
+:::
+
+### Truncated BPTT
+
+For very long sequences, full BPTT is expensive. A common practical approximation is **truncated BPTT**. The model carries the hidden state forward through a long sequence, but it only backpropagates through a shorter window of length $\tau$.
+
+This reduces memory and computation. It also limits how far a single gradient update can directly credit earlier time steps.
+
+## Interactive example 2: gradient products through time
+
+This interactive example plots the simplified gradient scale
+
+$$
+\rho^k,
+$$
+
+where $k$ is the number of time steps between cause and effect and $\rho$ represents a typical recurrent Jacobian scale. When $\rho<1$, the signal decays. When $\rho>1$, it explodes.
+
+::: {.ml-interactive}
+<div id="rnn-gradient-flow-demo" style="width:100%;max-width:900px;height:460px;"></div>
+<div style="max-width:900px;display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:0.5rem;">
+  <label>Jacobian scale rho: <span id="rho-val">0.90</span><br>
+    <input id="rho-slider" type="range" min="0.50" max="1.50" step="0.01" value="0.90" style="width:100%;">
+  </label>
+  <label>Time horizon T: <span id="T-val">40</span><br>
+    <input id="T-slider" type="range" min="5" max="100" step="1" value="40" style="width:100%;">
+  </label>
+</div>
+<script>
+(function(){
+  function draw(){
+    const rho=parseFloat(document.getElementById('rho-slider').value);
+    const T=parseInt(document.getElementById('T-slider').value);
+    document.getElementById('rho-val').textContent=rho.toFixed(2);
+    document.getElementById('T-val').textContent=T.toString();
+    const k=[], scale=[];
+    for(let i=0;i<=T;i++){
+      k.push(i);
+      scale.push(Math.pow(rho,i));
+    }
+    const trace={x:k,y:scale,mode:'lines+markers',name:'rho^k'};
+    const layout={
+      title:'Simplified RNN gradient scale through time',
+      xaxis:{title:'number of time steps k'},
+      yaxis:{title:'gradient scale rho^k',type:'log',autorange:true},
+      margin:{l:65,r:20,t:55,b:50}
+    };
+    Plotly.react('rnn-gradient-flow-demo',[trace],layout,{responsive:true});
+  }
+  document.getElementById('rho-slider').addEventListener('input',draw);
+  document.getElementById('T-slider').addEventListener('input',draw);
+  draw();
+})();
+</script>
+:::
+
+## Gradient clipping
+
+Exploding gradients can be controlled by clipping. If the gradient vector is $g$ and the threshold is $c>0$, global norm clipping replaces $g$ by
+
+$$
+\widetilde g
+=
+\begin{cases}
+g, & \|g\|_2\le c,\\[4pt]
+\dfrac{c}{\|g\|_2}g, & \|g\|_2>c.
+\end{cases}
+$$
+
+Gradient clipping does not solve vanishing gradients, but it often prevents unstable updates.
+
+In PyTorch, the common pattern is:
+
+```python
+loss.backward()
+torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+optimizer.step()
+```
+
+## LSTM: long short-term memory
+
+The LSTM architecture was designed to make it easier for recurrent networks to store and retrieve information over long time intervals. It introduces a second state vector, the **cell state** $c_t$, in addition to the hidden state $h_t$.
+
+A common LSTM cell is defined by the equations
+
+$$
+\begin{aligned}
+f_t &= \sigma(W_f x_t+U_f h_{t-1}+b_f),\\
+i_t &= \sigma(W_i x_t+U_i h_{t-1}+b_i),\\
+g_t &= \tanh(W_g x_t+U_g h_{t-1}+b_g),\\
+o_t &= \sigma(W_o x_t+U_o h_{t-1}+b_o),\\
+c_t &= f_t\odot c_{t-1}+i_t\odot g_t,\\
+h_t &= o_t\odot \tanh(c_t).
+\end{aligned}
+$$
+
+Here $\odot$ means componentwise multiplication.
+
+The gates have intuitive roles:
+
+- $f_t$ is the **forget gate**: how much old memory to keep;
+- $i_t$ is the **input gate**: how much new information to write;
+- $g_t$ is the candidate memory content;
+- $o_t$ is the **output gate**: how much of the cell state to reveal.
+
+The key additive update is
+
+$$
+c_t=f_t\odot c_{t-1}+i_t\odot g_t.
+$$
+
+This gives gradients a more direct path through time than the vanilla RNN recurrence. If a component of $f_t$ is close to $1$ and the corresponding input update is small, that component of the cell state can preserve information for many steps.
+
+::: {.callout-tip}
+## LSTM intuition
+
+A vanilla RNN repeatedly rewrites its hidden state. An LSTM has a more explicit memory channel. The gates learn when to forget, when to write, and when to reveal information.
+:::
+
+### LSTM parameter count
+
+If $x_t\in\mathbb{R}^{d_x}$ and $h_t,c_t\in\mathbb{R}^{d_h}$, then each gate has parameters
+
+$$
+W\in\mathbb{R}^{d_h\times d_x},
+\qquad
+U\in\mathbb{R}^{d_h\times d_h},
+\qquad
+b\in\mathbb{R}^{d_h}.
+$$
+
+There are four gates, so an LSTM layer has
+
+$$
+4(d_h d_x+d_h^2+d_h)
+$$
+
+parameters. This is roughly four times the number of parameters in a vanilla RNN layer with the same input and hidden dimensions.
+
+## Interactive example 3: LSTM cell memory
+
+The following demonstration shows a simplified scalar LSTM memory update
+
+$$
+c_t=f c_{t-1}+ i g.
+$$
+
+The forget gate $f$ controls memory retention. The input gate $i$ and candidate value $g$ control new writing.
+
+::: {.ml-interactive}
+<div id="lstm-memory-demo" style="width:100%;max-width:900px;height:450px;"></div>
+<div style="max-width:900px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem;margin-top:0.5rem;">
+  <label>forget f: <span id="f-val">0.85</span><br>
+    <input id="f-slider" type="range" min="0" max="1" step="0.01" value="0.85" style="width:100%;">
+  </label>
+  <label>input i: <span id="i-val">0.25</span><br>
+    <input id="i-slider" type="range" min="0" max="1" step="0.01" value="0.25" style="width:100%;">
+  </label>
+  <label>candidate g: <span id="g-val">0.60</span><br>
+    <input id="g-slider" type="range" min="-1" max="1" step="0.01" value="0.60" style="width:100%;">
+  </label>
+</div>
+<script>
+(function(){
+  function draw(){
+    const f=parseFloat(document.getElementById('f-slider').value);
+    const i=parseFloat(document.getElementById('i-slider').value);
+    const g=parseFloat(document.getElementById('g-slider').value);
+    document.getElementById('f-val').textContent=f.toFixed(2);
+    document.getElementById('i-val').textContent=i.toFixed(2);
+    document.getElementById('g-val').textContent=g.toFixed(2);
+    const T=35, t=[], c=[];
+    let current=0;
+    for(let k=0;k<T;k++){
+      t.push(k+1);
+      const pulse = (k<10 ? g : (k<22 ? -0.25*g : 0.15*g));
+      current = f*current + i*pulse;
+      c.push(current);
+    }
+    const trace={x:t,y:c,mode:'lines+markers',name:'cell state c_t'};
+    const layout={
+      title:'Simplified LSTM memory update',
+      xaxis:{title:'time step t'},
+      yaxis:{title:'cell state c_t'},
+      margin:{l:55,r:20,t:55,b:50}
+    };
+    Plotly.react('lstm-memory-demo',[trace],layout,{responsive:true});
+  }
+  ['f-slider','i-slider','g-slider'].forEach(id => document.getElementById(id).addEventListener('input',draw));
+  draw();
+})();
+</script>
+:::
+
+## GRU: gated recurrent unit
+
+A gated recurrent unit is a simpler gated recurrent architecture. It has no separate cell state $c_t$. Instead, it directly updates the hidden state using reset and update gates.
+
+One common GRU formulation is
+
+$$
+\begin{aligned}
+z_t &= \sigma(W_z x_t+U_z h_{t-1}+b_z),\\
+r_t &= \sigma(W_r x_t+U_r h_{t-1}+b_r),\\
+\widetilde h_t &= \tanh(W_h x_t+U_h(r_t\odot h_{t-1})+b_h),\\
+h_t &= (1-z_t)\odot h_{t-1}+z_t\odot \widetilde h_t.
+\end{aligned}
+$$
+
+Here
+
+- $z_t$ is the update gate;
+- $r_t$ is the reset gate;
+- $\widetilde h_t$ is the candidate hidden state.
+
+Some software and papers use the equivalent convention
+
+$$
+h_t=z_t\odot h_{t-1}+(1-z_t)\odot \widetilde h_t.
+$$
+
+The interpretation of $z_t$ changes depending on the convention, so always check the definition.
+
+### GRU parameter count
+
+A GRU has three sets of gate-like parameters, so its parameter count is
+
+$$
+3(d_h d_x+d_h^2+d_h).
+$$
+
+Thus a GRU is usually smaller and faster than an LSTM with the same hidden dimension.
+
+### LSTM vs GRU
+
+Both architectures improve gradient flow using gates and additive interactions. In practice:
+
+- LSTMs are more expressive and have a separate memory cell;
+- GRUs are simpler and often train faster;
+- either can work well for moderate sequence projects;
+- performance depends on data size, sequence length, optimization, and hyperparameters.
+
+For a first class project, a good strategy is to try a simple baseline, then a GRU or LSTM, and compare validation performance honestly.
+
+## Embeddings, padding, and masking
+
+Text and categorical sequences usually begin as integer tokens. A neural network cannot directly use token IDs as ordered numerical measurements. The token ID $573$ is not "larger" than token ID $12$ in a meaningful metric sense. Instead, use an embedding matrix
+
+$$
+E\in\mathbb{R}^{V\times d_e}.
+$$
+
+Token $z_t$ is mapped to
+
+$$
+x_t=E[z_t].
+$$
+
+The embedding vectors are learned during training unless pretrained embeddings are used.
+
+### Variable-length sequences
+
+In a mini-batch, sequences must be represented in a rectangular tensor. If sequence lengths differ, we pad shorter sequences.
+
+For example:
+
+```text
+sequence 1: [12, 41, 7, 9, 5]
+sequence 2: [33, 2, 8]
+sequence 3: [19, 4, 6, 10]
+```
+
+may become
+
+```text
+[12, 41,  7,  9, 5]
+[33,  2,  8,  0, 0]
+[19,  4,  6, 10, 0]
+```
+
+where $0$ is a padding token. A mask identifies real positions:
+
+$$
+m_{it}=\begin{cases}
+1, & \text{real token},\\
+0, & \text{padding token}.
+\end{cases}
+$$
+
+Losses and metrics should not count padded positions.
+
+::: {.callout-warning}
+## Common sequence-data leakage
+
+When creating time-series train/test splits, do not randomly shuffle individual time points if the goal is future prediction. Training on future observations and testing on earlier observations creates leakage. For forecasting, split by time.
+:::
+
+## Bidirectional and stacked RNNs
+
+A bidirectional RNN processes a sequence in both directions:
+
+$$
+\overrightarrow h_t=f(\overrightarrow h_{t-1},x_t),
+\qquad
+\overleftarrow h_t=f(\overleftarrow h_{t+1},x_t).
+$$
+
+The representation at time $t$ is often concatenated:
+
+$$
+h_t=[\overrightarrow h_t;\overleftarrow h_t].
+$$
+
+Bidirectional models are useful when the entire input sequence is available, such as sentiment classification or sequence tagging. They are not appropriate for real-time future forecasting if they use future information unavailable at prediction time.
+
+Stacked RNNs use multiple recurrent layers:
+
+$$
+h_t^{(1)}=f^{(1)}(h_{t-1}^{(1)},x_t),
+$$
+
+$$
+h_t^{(2)}=f^{(2)}(h_{t-1}^{(2)},h_t^{(1)}),
+$$
+
+and so on. Stacking increases capacity but also increases training difficulty and overfitting risk.
+
+## RNNs, CNNs, and transformers
+
+RNNs are not the only way to model sequences.
+
+A one-dimensional CNN can process sequences using local windows. It is often faster than an RNN because convolution can be parallelized across time.
+
+A transformer uses attention rather than recurrence. Attention allows a model to compare positions directly, which often makes long-range dependencies easier to learn. Chapter 19 studies attention and transformers.
+
+Still, RNNs remain important for this course because they teach three essential ideas:
+
+1. hidden state as learned memory;
+2. parameter sharing over time;
+3. gradient flow through long computational graphs.
+
+These ideas also help students understand modern sequence architectures.
+
+## Python example 1: vanilla RNN forward pass from scratch
+
+The following code implements one forward pass of a vanilla RNN using NumPy.
+
+```{python}
+import numpy as np
+
+rng = np.random.default_rng(0)
+
+T = 6       # sequence length
+Dx = 4      # input dimension
+Dh = 5      # hidden dimension
+K = 3       # output dimension
+
+X = rng.normal(size=(T, Dx))
+
+W_xh = rng.normal(scale=0.2, size=(Dh, Dx))
+W_hh = rng.normal(scale=0.2, size=(Dh, Dh))
+b_h = np.zeros(Dh)
+
+W_hy = rng.normal(scale=0.2, size=(K, Dh))
+b_y = np.zeros(K)
+
+h = np.zeros((T + 1, Dh))
+logits = np.zeros((T, K))
+
+for t in range(T):
+    a_t = W_xh @ X[t] + W_hh @ h[t] + b_h
+    h[t + 1] = np.tanh(a_t)
+    logits[t] = W_hy @ h[t + 1] + b_y
+
+print("X shape:", X.shape)
+print("hidden states shape:", h.shape)
+print("logits shape:", logits.shape)
+print("last hidden state:", h[-1])
+```
+
+Notice that the same matrices are reused for every $t$.
+
+## Python example 2: character-level data preparation
+
+This example converts a short text into next-character prediction pairs.
+
+```{python}
+text = "hello recurrent neural networks"
+chars = sorted(set(text))
+char_to_id = {ch: i for i, ch in enumerate(chars)}
+id_to_char = {i: ch for ch, i in char_to_id.items()}
+
+ids = np.array([char_to_id[ch] for ch in text], dtype=np.int64)
+
+X_ids = ids[:-1]
+y_ids = ids[1:]
+
+print("vocabulary:", chars)
+print("input ids:", X_ids[:10])
+print("target ids:", y_ids[:10])
+print("first pairs:")
+for a, b in zip(X_ids[:8], y_ids[:8]):
+    print(id_to_char[a], "->", id_to_char[b])
+```
+
+For a real language model, the model learns
+
+$$
+P(x_{t+1}\mid x_1,\ldots,x_t).
+$$
+
+## Python example 3: visualizing vanishing and exploding gradients
+
+This simplified example studies powers of a scalar $\rho$.
+
+```{python}
+import matplotlib.pyplot as plt
+
+ks = np.arange(0, 60)
+for rho in [0.8, 0.95, 1.0, 1.05, 1.2]:
+    plt.plot(ks, rho ** ks, label=f"rho={rho}")
+
+plt.yscale("log")
+plt.xlabel("number of time steps k")
+plt.ylabel("rho^k")
+plt.title("Simplified gradient scale through time")
+plt.legend()
+plt.show()
+```
+
+This plot is not a full RNN gradient calculation, but it captures the essential repeated-multiplication phenomenon.
+
+## Python example 4: simple sequence classification with PyTorch
+
+The next example creates a synthetic classification problem. A sequence receives label $1$ if its average value is positive and label $0$ otherwise. This is deliberately simple so that students can focus on shapes and training.
+
+```{python}
+# This cell requires PyTorch.
+try:
+    import torch
+    from torch import nn
+    from torch.utils.data import DataLoader, TensorDataset
+
+    torch.manual_seed(0)
+
+    n = 800
+    T = 20
+    Dx = 1
+
+    X = torch.randn(n, T, Dx)
+    y = (X.mean(dim=1).squeeze() > 0).long()
+
+    train_ds = TensorDataset(X[:600], y[:600])
+    val_ds = TensorDataset(X[600:], y[600:])
+    train_loader = DataLoader(train_ds, batch_size=64, shuffle=True)
+    val_loader = DataLoader(val_ds, batch_size=128)
+
+    class RNNClassifier(nn.Module):
+        def __init__(self, input_size=1, hidden_size=16, num_classes=2):
+            super().__init__()
+            self.rnn = nn.RNN(input_size, hidden_size, batch_first=True)
+            self.fc = nn.Linear(hidden_size, num_classes)
+
+        def forward(self, x):
+            out, h_n = self.rnn(x)
+            last_hidden = h_n[-1]
+            logits = self.fc(last_hidden)
+            return logits
+
+    model = RNNClassifier()
+    optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
+    loss_fn = nn.CrossEntropyLoss()
+
+    for epoch in range(8):
+        model.train()
+        for xb, yb in train_loader:
+            optimizer.zero_grad()
+            logits = model(xb)
+            loss = loss_fn(logits, yb)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+            optimizer.step()
+
+        model.eval()
+        correct = 0
+        total = 0
+        with torch.no_grad():
+            for xb, yb in val_loader:
+                pred = model(xb).argmax(dim=1)
+                correct += (pred == yb).sum().item()
+                total += len(yb)
+        print(f"epoch {epoch+1}: validation accuracy = {correct / total:.3f}")
+
+except ImportError:
+    print("PyTorch is not installed in this environment.")
+```
+
+Important shape convention:
+
+$$
+X\in\mathbb{R}^{B\times T\times d_x}
+$$
+
+because `batch_first=True`.
+
+## Python example 5: LSTM for one-step time-series forecasting
+
+This example prepares sliding windows for a noisy sine wave. The input is a window of length $T$, and the target is the next value.
+
+```{python}
+try:
+    import torch
+    from torch import nn
+    from torch.utils.data import DataLoader, TensorDataset
+
+    torch.manual_seed(1)
+
+    t = torch.linspace(0, 80, 1200)
+    series = torch.sin(t) + 0.2 * torch.sin(3 * t) + 0.1 * torch.randn_like(t)
+
+    window = 30
+    X_list = []
+    y_list = []
+    for i in range(len(series) - window):
+        X_list.append(series[i:i + window].unsqueeze(-1))
+        y_list.append(series[i + window])
+
+    X_seq = torch.stack(X_list)
+    y_seq = torch.stack(y_list).unsqueeze(-1)
+
+    split = 900
+    train_ds = TensorDataset(X_seq[:split], y_seq[:split])
+    val_ds = TensorDataset(X_seq[split:], y_seq[split:])
+
+    train_loader = DataLoader(train_ds, batch_size=64, shuffle=True)
+    val_loader = DataLoader(val_ds, batch_size=128)
+
+    class LSTMForecaster(nn.Module):
+        def __init__(self, hidden_size=32):
+            super().__init__()
+            self.lstm = nn.LSTM(input_size=1, hidden_size=hidden_size, batch_first=True)
+            self.fc = nn.Linear(hidden_size, 1)
+
+        def forward(self, x):
+            out, (h_n, c_n) = self.lstm(x)
+            return self.fc(h_n[-1])
+
+    model = LSTMForecaster()
+    optimizer = torch.optim.Adam(model.parameters(), lr=0.005)
+    loss_fn = nn.MSELoss()
+
+    for epoch in range(6):
+        model.train()
+        train_loss = 0.0
+        for xb, yb in train_loader:
+            optimizer.zero_grad()
+            pred = model(xb)
+            loss = loss_fn(pred, yb)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+            optimizer.step()
+            train_loss += loss.item() * len(xb)
+        train_loss /= len(train_ds)
+
+        model.eval()
+        val_loss = 0.0
+        with torch.no_grad():
+            for xb, yb in val_loader:
+                val_loss += loss_fn(model(xb), yb).item() * len(xb)
+        val_loss /= len(val_ds)
+        print(f"epoch {epoch+1}: train MSE={train_loss:.4f}, val MSE={val_loss:.4f}")
+
+except ImportError:
+    print("PyTorch is not installed in this environment.")
+```
+
+For real forecasting projects, use time-ordered splits rather than random splits.
+
+## Python example 6: GRU classifier template
+
+A GRU can often replace an LSTM with fewer parameters.
+
+```{python}
+try:
+    import torch
+    from torch import nn
+
+    class GRUClassifier(nn.Module):
+        def __init__(self, vocab_size, embed_dim, hidden_size, num_classes, padding_idx=0):
+            super().__init__()
+            self.embedding = nn.Embedding(vocab_size, embed_dim, padding_idx=padding_idx)
+            self.gru = nn.GRU(embed_dim, hidden_size, batch_first=True)
+            self.fc = nn.Linear(hidden_size, num_classes)
+
+        def forward(self, token_ids):
+            # token_ids shape: (batch, time)
+            x = self.embedding(token_ids)
+            # x shape: (batch, time, embed_dim)
+            out, h_n = self.gru(x)
+            last_hidden = h_n[-1]
+            logits = self.fc(last_hidden)
+            return logits
+
+    demo_model = GRUClassifier(vocab_size=1000, embed_dim=32, hidden_size=64, num_classes=2)
+    demo_tokens = torch.randint(1, 1000, (4, 12))
+    demo_logits = demo_model(demo_tokens)
+    print("logits shape:", demo_logits.shape)
+
+except ImportError:
+    print("PyTorch is not installed in this environment.")
+```
+
+For padded text batches, this simple version uses the final time step after padding, which may not be the final real token. The next example addresses this issue.
+
+## Python example 7: packed variable-length sequences
+
+PyTorch supports packed sequences so the RNN does not treat padding as real data.
+
+```{python}
+try:
+    import torch
+    from torch import nn
+    from torch.nn.utils.rnn import pad_sequence, pack_padded_sequence
+
+    sequences = [
+        torch.tensor([5, 2, 9, 4]),
+        torch.tensor([3, 8]),
+        torch.tensor([7, 6, 1])
+    ]
+
+    lengths = torch.tensor([len(s) for s in sequences])
+    padded = pad_sequence(sequences, batch_first=True, padding_value=0)
+
+    embedding = nn.Embedding(num_embeddings=10, embedding_dim=6, padding_idx=0)
+    gru = nn.GRU(input_size=6, hidden_size=8, batch_first=True)
+
+    x = embedding(padded)
+    packed = pack_padded_sequence(x, lengths.cpu(), batch_first=True, enforce_sorted=False)
+    packed_out, h_n = gru(packed)
+
+    print("padded token shape:", padded.shape)
+    print("final hidden shape:", h_n.shape)
+
+except ImportError:
+    print("PyTorch is not installed in this environment.")
+```
+
+This is important when sequence lengths vary substantially.
+
+## Python example 8: manual LSTM-cell equations in NumPy
+
+This example implements one scalar-vector LSTM step to show the gates directly.
+
+```{python}
+def sigmoid(z):
+    return 1 / (1 + np.exp(-z))
+
+rng = np.random.default_rng(4)
+Dx = 3
+Dh = 4
+
+x_t = rng.normal(size=Dx)
+h_prev = rng.normal(size=Dh)
+c_prev = rng.normal(size=Dh)
+
+def gate_params():
+    W = rng.normal(scale=0.3, size=(Dh, Dx))
+    U = rng.normal(scale=0.3, size=(Dh, Dh))
+    b = np.zeros(Dh)
+    return W, U, b
+
+Wf, Uf, bf = gate_params()
+Wi, Ui, bi = gate_params()
+Wg, Ug, bg = gate_params()
+Wo, Uo, bo = gate_params()
+
+f = sigmoid(Wf @ x_t + Uf @ h_prev + bf)
+i = sigmoid(Wi @ x_t + Ui @ h_prev + bi)
+g = np.tanh(Wg @ x_t + Ug @ h_prev + bg)
+o = sigmoid(Wo @ x_t + Uo @ h_prev + bo)
+
+c_t = f * c_prev + i * g
+h_t = o * np.tanh(c_t)
+
+print("forget gate:", f)
+print("input gate:", i)
+print("candidate:", g)
+print("output gate:", o)
+print("new cell state:", c_t)
+print("new hidden state:", h_t)
+```
+
+This code is not an efficient LSTM implementation. It is for mathematical understanding.
+
+## AI-assisted learning: good and bad prompts
+
+::: {.ai-box}
+**Weak prompt:**  
+"Explain RNNs."
+
+**Better prompt:**  
+"I am studying vanilla RNNs for a graduate applied mathematics machine-learning course. Explain the recurrence $h_t=\tanh(W_{hh}h_{t-1}+W_{xh}x_t+b_h)$, identify the dimensions of each term when $x_t\in\mathbb{R}^{d_x}$ and $h_t\in\mathbb{R}^{d_h}$, and explain how the same parameters are reused over time. Then give a small NumPy shape-check example."
+:::
+
+::: {.ai-box}
+**Weak prompt:**  
+"Why do RNNs fail?"
+
+**Better prompt:**  
+"Show mathematically why vanilla RNN gradients can vanish or explode. Use the chain rule product $\partial h_t/\partial h_s$ and explain the role of repeated Jacobian multiplication. Then explain how gradient clipping and LSTM gates address different parts of the problem."
+:::
+
+::: {.ai-box}
+**Project prompt:**  
+"I have a sequence-classification dataset with variable-length sequences. Help me design a PyTorch LSTM baseline. Ask me for the shape of my input tensor, the meaning of each feature, how labels are defined, whether splitting should be random or time-based, and what metric is appropriate. Do not write final code until the data leakage risks are checked."
+:::
+
+## AI verification checklist for sequence models
+
+When using AI to help with RNN/LSTM/GRU code, verify these items yourself:
+
+1. **Input shape:** Is the model expecting `(batch, time, features)` or `(time, batch, features)`?
+2. **Target shape:** Is the target sequence-level or time-step-level?
+3. **Padding:** Are padded tokens excluded from the loss and metrics?
+4. **Sequence lengths:** Are real sequence lengths passed correctly if using packed sequences?
+5. **Train/test split:** Is the split appropriate for the task, especially for forecasting?
+6. **Hidden state:** Is the final hidden state actually the final real token state?
+7. **Loss:** Does the loss match the task: cross-entropy for classification, MSE/MAE for regression?
+8. **Gradient clipping:** Is clipping applied after `loss.backward()` and before `optimizer.step()`?
+9. **Evaluation mode:** Is `model.eval()` used during validation/testing?
+10. **Baseline:** Is there a simple baseline for comparison?
+
+## Common mistakes
+
+### Mistake 1: using the last padded step
+
+If sequences are padded to equal length, the last tensor position may be padding. Using that position as the sequence representation can hurt performance. Use lengths, masks, or packed sequences.
+
+### Mistake 2: random split for forecasting
+
+For time-series forecasting, random splits can train on future information. Use chronological splits.
+
+### Mistake 3: forgetting that hidden states are not probabilities
+
+The hidden state $h_t$ is a learned representation. It is not directly interpretable as a probability unless an output layer and activation convert it into one.
+
+### Mistake 4: comparing models without equal preprocessing
+
+A fair comparison between RNN, LSTM, GRU, CNN, or transformer models requires consistent train/validation/test splits and preprocessing.
+
+### Mistake 5: ignoring simple baselines
+
+For time series, compare with persistence forecasts such as
+
+$$
+\widehat x_{t+1}=x_t.
+$$
+
+For text classification, compare with logistic regression on bag-of-words or TF-IDF features.
+
+## Exercises
+
+### Conceptual exercises
+
+1. Explain the difference between a feedforward neural network and a recurrent neural network.
+2. Give one example each of one-to-many, many-to-one, many-to-many, and sequence-to-sequence learning.
+3. Why does parameter sharing make RNNs suitable for variable-length input?
+4. Explain why a bidirectional RNN may be inappropriate for real-time forecasting.
+5. In your own words, explain the difference between hidden state $h_t$ and LSTM cell state $c_t$.
+
+### Mathematical exercises
+
+1. Suppose $x_t\in\mathbb{R}^{10}$ and $h_t\in\mathbb{R}^{32}$. Find the shapes of $W_{xh}$, $W_{hh}$, and $b_h$ in a vanilla RNN.
+2. Compute the number of parameters in a vanilla RNN layer with $d_x=20$ and $d_h=50$.
+3. Compute the number of parameters in an LSTM layer with $d_x=20$ and $d_h=50$.
+4. For the scalar recurrence $h_t=\tanh(a h_{t-1})$, explain why gradients tend to vanish when $|a|<1$ and $h_t$ stays near zero.
+5. Show that if $c_t=f c_{t-1}$ with constant scalar $f$, then $\partial c_t/\partial c_0=f^t$.
+
+### Coding exercises
+
+1. Implement a NumPy vanilla RNN forward pass for a batch of sequences.
+2. Modify the NumPy RNN to produce only a final sequence-level output.
+3. Train a PyTorch GRU classifier on a synthetic sequence dataset.
+4. Train an LSTM forecaster on a noisy periodic time series and compare it with the persistence baseline $\widehat x_{t+1}=x_t$.
+5. Create a variable-length sequence batch and verify that padding is excluded from the loss.
+6. Compare validation performance of `nn.RNN`, `nn.GRU`, and `nn.LSTM` on the same synthetic dataset.
+
+## Mini-project ideas
+
+1. **Text sentiment classification:** compare logistic regression with TF-IDF, GRU, LSTM, and possibly a small transformer.
+2. **Air-quality forecasting:** use environmental sensor sequences to predict future pollution levels.
+3. **Financial time-series warning:** classify whether volatility will exceed a threshold in the next time window.
+4. **Clinical sequence modeling:** predict a patient-level label from a sequence of visits. Carefully address leakage and ethics.
+5. **Music generation:** train a character-level or note-level RNN on a small symbolic music corpus.
+6. **Video frame sequence classification:** use CNN features per frame and an RNN/GRU/LSTM over time.
+
+## Project connection
+
+For final projects, RNNs are most useful when order matters. Before choosing an RNN/LSTM/GRU, students should answer:
+
+1. What is one sequence?
+2. What is one time step?
+3. What is the target?
+4. Is the task many-to-one, many-to-many, or forecasting?
+5. Are sequences fixed length or variable length?
+6. Does the split need to respect time or subjects?
+7. What simple baseline should the RNN beat?
+8. Which metric is meaningful for the application?
+
+For image projects, a useful hybrid approach is:
+
+$$
+\text{image frame}\xrightarrow{\text{CNN}}\text{feature vector}
+\xrightarrow{\text{RNN/LSTM/GRU}}\text{sequence prediction}.
+$$
+
+This is common for video, medical imaging over time, and image-captioning-style projects.
+
+## Chapter summary
+
+A recurrent neural network processes a sequence by updating a hidden state:
+
+$$
+h_t=\phi(W_{hh}h_{t-1}+W_{xh}x_t+b_h).
+$$
+
+The same parameters are reused at each time step, so RNNs naturally handle sequential data and variable-length inputs. Training uses backpropagation through time. Long-range gradients contain repeated Jacobian products, which can vanish or explode. Gradient clipping helps with exploding gradients; LSTM and GRU architectures help with long-term information flow by using gates and additive state updates.
+
+The LSTM cell introduces a memory state:
+
+$$
+c_t=f_t\odot c_{t-1}+i_t\odot g_t,
+\qquad
+h_t=o_t\odot\tanh(c_t).
+$$
+
+The GRU is a simpler gated architecture:
+
+$$
+h_t=(1-z_t)\odot h_{t-1}+z_t\odot\widetilde h_t.
+$$
+
+RNNs, LSTMs, and GRUs are no longer the only sequence-modeling tools, but they remain mathematically important and practically useful. They also prepare students to understand attention and transformers in the next chapter.

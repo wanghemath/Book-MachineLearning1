@@ -1,0 +1,1134 @@
+# CNN Project Starter and Transfer Learning
+
+::: {.ml-note}
+**Source lecture-note connection:** This chapter follows the CNN project direction that grows out of **Section 11 Convolutional Neural Network**. Chapter 16 developed the mathematics of convolution, feature maps, pooling, and CNN classifiers. This chapter turns those ideas into a reproducible project workflow: image folders, data splits, transfer learning, augmentation, fine-tuning, evaluation, error analysis, and final-project reporting.
+:::
+
+## Chapter overview
+
+Many final projects in this course will use image data: medical images, satellite images, handwritten symbols, scientific microscopy, object recognition, quality-control images, or other array-valued data. A student can try to train a CNN from scratch, but in many real projects the dataset is too small for that to work well. **Transfer learning** is often the practical bridge between mathematical CNN theory and a successful applied project.
+
+The basic idea is simple:
+
+1. start with a CNN trained on a large source dataset;
+2. keep the early layers as a learned feature extractor;
+3. replace the final classification layer with a new task-specific head;
+4. train the head first;
+5. optionally fine-tune part of the pretrained network.
+
+In mathematical notation, a transfer-learning classifier often has the form
+
+$$
+h_{\Phi,W}(x)=g_W(f_\Phi(x)),
+$$
+
+where
+
+- $x$ is an image;
+- $f_\Phi$ is a pretrained CNN feature extractor;
+- $g_W$ is a new trainable head;
+- $\Phi$ may be frozen or partially fine-tuned;
+- $W$ is usually trained from scratch for the new project.
+
+::: {.math-anchor}
+Transfer learning does not remove the need for mathematical thinking. It changes the optimization problem from "learn all image features from a small dataset" to "adapt useful existing features to a new supervised task."
+:::
+
+This chapter is intentionally project-focused. Students should finish it with a clean starter template for a CNN final project.
+
+## Learning goals
+
+After studying this chapter, students should be able to:
+
+1. organize an image dataset into train/validation/test folders;
+2. explain why the test set must remain untouched until final evaluation;
+3. write the empirical risk for an image-classification project;
+4. explain the difference between training from scratch, feature extraction, and fine-tuning;
+5. define a pretrained CNN as a composition of a feature extractor and a task-specific head;
+6. compute the number of trainable parameters before and after freezing layers;
+7. use data augmentation without causing leakage;
+8. choose appropriate metrics for balanced and imbalanced image classification;
+9. diagnose overfitting, underfitting, and distribution shift from learning curves;
+10. perform error analysis using confusion matrices and misclassified examples;
+11. write a reproducible project notebook and GitHub README;
+12. use AI tools for debugging while independently checking data splits, shapes, labels, and metrics.
+
+## Motivating problem: classifying small image datasets
+
+Suppose a student has collected images from $K$ classes. For example, the classes may be
+
+$$
+\mathcal{Y}=\{0,1,\ldots,K-1\},
+$$
+
+where each label corresponds to a type of object, digit, tissue pattern, disease stage, land-use category, or scientific condition.
+
+The dataset is
+
+$$
+\mathcal{D}=\{(x_i,y_i):i=1,\ldots,n\},
+$$
+
+where
+
+$$
+x_i\in\mathbb{R}^{H\times W\times C},
+\qquad
+ y_i\in\{0,1,\ldots,K-1\}.
+$$
+
+A CNN classifier outputs probabilities
+
+$$
+h_\Theta(x_i)
+=
+\left(
+P_\Theta(Y=0\mid x_i),
+\ldots,
+P_\Theta(Y=K-1\mid x_i)
+\right)
+\in [0,1]^K.
+$$
+
+The prediction is
+
+$$
+\widehat y_i
+=
+\arg\max_{k\in\{0,\ldots,K-1\}}P_\Theta(Y=k\mid x_i).
+$$
+
+For one-hot labels $Y_{ik}=\mathbb{I}\{y_i=k\}$, the standard multiclass cross-entropy objective is
+
+$$
+J(\Theta)
+=
+-
+\frac{1}{n}
+\sum_{i=1}^n
+\sum_{k=0}^{K-1}
+Y_{ik}\log h_\Theta(x_i)_k.
+$$
+
+In a transfer-learning project, $\Theta$ is split into pretrained parameters and new parameters:
+
+$$
+\Theta=(\Phi,W),
+\qquad
+h_{\Phi,W}(x)=g_W(f_\Phi(x)).
+$$
+
+A common first training stage is
+
+$$
+\widehat W
+=
+\arg\min_W
+-
+\frac{1}{n}
+\sum_{i=1}^n
+\sum_{k=0}^{K-1}
+Y_{ik}\log g_W(f_{\Phi_0}(x_i))_k,
+$$
+
+where $\Phi_0$ is fixed. In words: the pretrained CNN produces features, and only the new classifier head is trained.
+
+## Why transfer learning helps
+
+A CNN trained from scratch must learn low-level, mid-level, and high-level features. For natural images, early CNN filters often detect edges, corners, color contrasts, and local textures. Later layers detect more task-specific patterns. If the project dataset is small, learning all these layers from scratch can overfit.
+
+Transfer learning uses a source task and a target task.
+
+- **Source task:** large dataset used to train the original CNN.
+- **Target task:** the student's project dataset.
+
+Let $P_S(X,Y)$ denote the source data distribution and $P_T(X,Y)$ the target data distribution. Transfer learning is useful when the source and target distributions are not identical but share useful structure:
+
+$$
+P_S(X,Y)\neq P_T(X,Y),
+\qquad
+\text{but } f_{\Phi_0}(X) \text{ contains features useful for the target task.}
+$$
+
+This is an assumption, not a theorem. Students must verify it empirically by comparing a transfer-learning model with a reasonable baseline.
+
+## Three CNN project strategies
+
+### Strategy 1: train a CNN from scratch
+
+The optimization problem is
+
+$$
+\widehat\Theta
+=
+\arg\min_\Theta J_{\text{train}}(\Theta).
+$$
+
+This can work when the dataset is large enough and the architecture is not too large. For many class projects, it is a good baseline but not always the strongest final model.
+
+### Strategy 2: frozen feature extractor
+
+Use a pretrained CNN $f_{\Phi_0}$ and train only the new head $g_W$:
+
+$$
+\widehat W
+=
+\arg\min_W J_{\text{train}}(\Phi_0,W).
+$$
+
+The number of trainable parameters is much smaller. This is often the safest first transfer-learning model.
+
+### Strategy 3: fine-tuning
+
+After training the head, unfreeze some top layers and continue training:
+
+$$
+(\widehat\Phi,\widehat W)
+=
+\arg\min_{\Phi,W} J_{\text{train}}(\Phi,W),
+$$
+
+usually with a small learning rate for $\Phi$.
+
+A common practical choice is to use two learning rates:
+
+$$
+\Phi_{t+1}=\Phi_t-\alpha_\Phi\nabla_\Phi J(\Phi_t,W_t),
+\qquad
+W_{t+1}=W_t-\alpha_W\nabla_W J(\Phi_t,W_t),
+$$
+
+with
+
+$$
+\alpha_\Phi < \alpha_W.
+$$
+
+The pretrained layers should move slowly; the new head can move faster.
+
+## Dataset organization
+
+For most image-classification projects, use this folder structure:
+
+```text
+project-data/
+  train/
+    class_0/
+    class_1/
+    class_2/
+  val/
+    class_0/
+    class_1/
+    class_2/
+  test/
+    class_0/
+    class_1/
+    class_2/
+```
+
+The folder names become class names. The model should never infer labels from filenames in a way that leaks information from the collection process.
+
+::: {.ml-warning}
+**Common leakage mistake:** randomly splitting image files after augmentation. The correct order is usually: split original data first, then apply augmentation only to the training set.
+:::
+
+## Train, validation, and test sets
+
+A project needs three different roles for data.
+
+| Split | Used for | Should influence model choices? |
+|---|---|---|
+| Training | Fit model parameters | Yes |
+| Validation | Choose architecture, learning rate, augmentation, stopping epoch | Yes |
+| Test | Final unbiased evaluation | No, except final report |
+
+Mathematically, we want the test error to estimate future prediction risk:
+
+$$
+R(h)=\mathbb{E}_{(X,Y)\sim P_{\text{future}}}\left[\ell(h(X),Y)\right].
+$$
+
+The empirical test estimate is
+
+$$
+\widehat R_{\text{test}}(h)
+=
+\frac{1}{n_{\text{test}}}
+\sum_{(x_i,y_i)\in\mathcal{D}_{\text{test}}}
+\ell(h(x_i),y_i).
+$$
+
+This estimate is meaningful only if the test set was not used during training, model selection, threshold tuning, or repeated trial-and-error.
+
+## Interactive example 1: dataset split and leakage
+
+The following interactive block illustrates a common image-project problem: when related images are split incorrectly, validation accuracy can be too optimistic.
+
+<div id="ch17-split-demo" class="ml-interactive interactive-block" style="border:1px solid #ddd; border-radius:10px; padding:1rem; margin:1rem 0;">
+  <label for="ch17-leakage-slider"><strong>Leakage strength</strong> (0 = clean split, 1 = heavy leakage): </label>
+  <input id="ch17-leakage-slider" type="range" min="0" max="1" step="0.05" value="0.35" style="width:280px;">
+  <span id="ch17-leakage-value">0.35</span>
+  <div id="ch17-split-plot" style="height:380px;"></div>
+  <p style="font-size:0.9rem; color:#555;">Validation accuracy rises artificially when related or augmented versions of the same original image appear in both train and validation sets.</p>
+</div>
+
+<script>
+(function(){
+  function draw(){
+    if(typeof Plotly === 'undefined') { setTimeout(draw, 100); return; }
+    const slider = document.getElementById('ch17-leakage-slider');
+    if(!slider) return;
+    const leakage = parseFloat(slider.value);
+    document.getElementById('ch17-leakage-value').textContent = leakage.toFixed(2);
+    const epochs = Array.from({length:30}, (_,i)=>i+1);
+    const train = epochs.map(e => 0.50 + 0.43*(1-Math.exp(-e/8)) + 0.01*Math.sin(e));
+    const cleanVal = epochs.map(e => 0.50 + 0.32*(1-Math.exp(-e/9)) - 0.05*Math.max(0,e-18)/12 + 0.008*Math.cos(e));
+    const leakedVal = epochs.map((e,i) => Math.min(0.995, cleanVal[i] + leakage*(0.16 + 0.06*(1-Math.exp(-e/5)))));
+    const test = epochs.map(e => 0.50 + 0.30*(1-Math.exp(-e/10)) - 0.045*Math.max(0,e-20)/10);
+    const data = [
+      {x:epochs, y:train, mode:'lines+markers', name:'training accuracy'},
+      {x:epochs, y:leakedVal, mode:'lines+markers', name:'validation accuracy shown to student'},
+      {x:epochs, y:test, mode:'lines', name:'true held-out test behavior'}
+    ];
+    const layout = {
+      title:'Data leakage can make validation accuracy misleading',
+      xaxis:{title:'epoch'},
+      yaxis:{title:'accuracy', range:[0.45,1.02]},
+      margin:{t:45,l:55,r:20,b:50},
+      legend:{orientation:'h'}
+    };
+    Plotly.react('ch17-split-plot', data, layout, {responsive:true});
+  }
+  const slider = document.getElementById('ch17-leakage-slider');
+  if(slider) slider.addEventListener('input', draw);
+  draw();
+})();
+</script>
+
+## Data augmentation as a transformation distribution
+
+Data augmentation creates transformed training examples. If $T$ is a random transformation, then a transformed image is
+
+$$
+\widetilde X = T(X).
+$$
+
+The augmented training objective can be written as
+
+$$
+J_{\text{aug}}(\Theta)
+=
+\frac{1}{n}\sum_{i=1}^n
+\mathbb{E}_{T\sim\mathcal{A}}
+\left[
+\ell(h_\Theta(T(x_i)),y_i)
+\right],
+$$
+
+where $\mathcal{A}$ is the augmentation distribution.
+
+Examples include:
+
+- random crop;
+- horizontal flip;
+- small rotation;
+- color jitter;
+- random resized crop;
+- small affine transform;
+- normalization.
+
+The key mathematical assumption is **label preservation**:
+
+$$
+y(T(x))=y(x)
+$$
+
+for transformations $T$ used in training. This assumption is task-dependent. A horizontal flip may preserve the label for cats versus dogs, but it may not preserve the label for left-facing versus right-facing medical or scientific patterns.
+
+::: {.ml-warning}
+**Do not blindly augment.** Every augmentation encodes an invariance assumption. Students should be able to explain why each augmentation preserves the label for their project.
+:::
+
+## Preprocessing and normalization
+
+Most pretrained CNNs expect input images normalized in the same way as the source training data. A typical transformation has the form
+
+$$
+X'_{hwc}=\frac{X_{hwc}-\mu_c}{\sigma_c},
+$$
+
+where $\mu_c$ and $\sigma_c$ are channel-wise means and standard deviations.
+
+If $X$ has shape $H\times W\times C$, then normalization preserves the shape but changes the coordinate system. In transfer learning, using the wrong normalization can make the pretrained filters behave poorly.
+
+## Model decomposition for transfer learning
+
+A CNN can be decomposed as
+
+$$
+h_\Theta(x)
+=
+\operatorname{softmax}(Wz+b),
+\qquad
+z=f_\Phi(x).
+$$
+
+Here $z\in\mathbb{R}^m$ is an embedding or feature vector extracted from the image. If the number of classes is $K$, then
+
+$$
+W\in\mathbb{R}^{K\times m},
+\qquad
+b\in\mathbb{R}^{K}.
+$$
+
+The number of trainable parameters in the linear head is
+
+$$
+K m + K = K(m+1).
+$$
+
+If $m=512$ and $K=4$, the new head has
+
+$$
+4(512+1)=2052
+$$
+
+parameters. This may be much smaller than the millions of parameters in the full CNN.
+
+## Interactive example 2: trainable parameter count
+
+Use the sliders to compare training only a head versus fine-tuning more layers.
+
+<div id="ch17-param-demo" class="ml-interactive interactive-block" style="border:1px solid #ddd; border-radius:10px; padding:1rem; margin:1rem 0;">
+  <div style="display:flex; flex-wrap:wrap; gap:1rem; align-items:center;">
+    <label>Embedding dimension m: <input id="ch17-m" type="range" min="64" max="2048" step="64" value="512"></label>
+    <span id="ch17-m-value">512</span>
+    <label>Classes K: <input id="ch17-k" type="range" min="2" max="20" step="1" value="4"></label>
+    <span id="ch17-k-value">4</span>
+    <label>Unfrozen backbone params: <input id="ch17-backbone" type="range" min="0" max="12000000" step="500000" value="0"></label>
+    <span id="ch17-backbone-value">0</span>
+  </div>
+  <div id="ch17-param-plot" style="height:380px;"></div>
+</div>
+
+<script>
+(function(){
+  function fmt(x){ return x.toLocaleString('en-US'); }
+  function draw(){
+    if(typeof Plotly === 'undefined') { setTimeout(draw, 100); return; }
+    const m = parseInt(document.getElementById('ch17-m').value);
+    const k = parseInt(document.getElementById('ch17-k').value);
+    const b = parseInt(document.getElementById('ch17-backbone').value);
+    document.getElementById('ch17-m-value').textContent = fmt(m);
+    document.getElementById('ch17-k-value').textContent = fmt(k);
+    document.getElementById('ch17-backbone-value').textContent = fmt(b);
+    const head = k*(m+1);
+    const total = head+b;
+    const data = [{
+      x:['new head','unfrozen backbone','total trainable'],
+      y:[head,b,total],
+      type:'bar',
+      text:[fmt(head),fmt(b),fmt(total)],
+      textposition:'auto'
+    }];
+    const layout = {
+      title:'Trainable parameter count in transfer learning',
+      yaxis:{title:'parameters', type:'log', rangemode:'tozero'},
+      margin:{t:45,l:65,r:20,b:70}
+    };
+    Plotly.react('ch17-param-plot', data, layout, {responsive:true});
+  }
+  ['ch17-m','ch17-k','ch17-backbone'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.addEventListener('input', draw);
+  });
+  draw();
+})();
+</script>
+
+## Freezing and unfreezing layers
+
+Let $\Theta=(\Theta_1,\Theta_2,\ldots,\Theta_L)$ denote the parameters layer by layer. Freezing the first $r$ layers means
+
+$$
+\Theta_1,\ldots,\Theta_r \text{ are fixed},
+$$
+
+and only
+
+$$
+\Theta_{r+1},\ldots,\Theta_L
+$$
+
+are updated by gradient descent.
+
+If a parameter block is frozen, its update is
+
+$$
+\Theta_{\ell,t+1}=\Theta_{\ell,t}.
+$$
+
+If it is trainable, its update is
+
+$$
+\Theta_{\ell,t+1}=\Theta_{\ell,t}-\alpha_\ell\nabla_{\Theta_\ell}J(\Theta_t).
+$$
+
+In practice:
+
+1. freeze the pretrained backbone;
+2. train the new head until validation performance stabilizes;
+3. unfreeze the last block or two;
+4. fine-tune with a smaller learning rate;
+5. stop based on validation performance, not training accuracy.
+
+## Loss functions for image projects
+
+### Multiclass classification
+
+For exactly one class per image:
+
+$$
+\ell(h(x_i),y_i)
+=
+-\log h(x_i)_{y_i}.
+$$
+
+### Binary classification
+
+For $y_i\in\{0,1\}$ and predicted probability $p_i=P(Y=1\mid x_i)$:
+
+$$
+\ell(p_i,y_i)
+=
+-
+\left[y_i\log p_i+(1-y_i)\log(1-p_i)\right].
+$$
+
+### Multilabel classification
+
+For multiple labels per image, use one sigmoid output per label. If $y_{ik}\in\{0,1\}$, then
+
+$$
+\ell(h(x_i),y_i)
+=
+-
+\sum_{k=1}^K
+\left[
+y_{ik}\log p_{ik}+(1-y_{ik})\log(1-p_{ik})
+\right].
+$$
+
+Do not use softmax for multilabel classification because the labels are not mutually exclusive.
+
+## Class imbalance and weighted loss
+
+If class $k$ appears rarely, ordinary cross-entropy may favor common classes. One option is weighted cross-entropy:
+
+$$
+J(\Theta)
+=
+-
+\frac{1}{n}
+\sum_{i=1}^n
+\sum_{k=0}^{K-1}
+\omega_kY_{ik}\log h_\Theta(x_i)_k,
+$$
+
+where $\omega_k$ is larger for rare classes.
+
+A simple choice is
+
+$$
+\omega_k=\frac{n}{K n_k},
+$$
+
+where $n_k$ is the number of training examples in class $k$. These weights should be computed from the training set only.
+
+## Evaluation for CNN projects
+
+Accuracy alone is often not enough. A strong CNN project report should include:
+
+- train/validation/test accuracy;
+- confusion matrix;
+- precision, recall, and F1 score;
+- ROC-AUC for binary or one-vs-rest tasks when appropriate;
+- examples of correct and incorrect predictions;
+- learning curves;
+- baseline comparison;
+- explanation of data splits and augmentation;
+- limitations and possible biases.
+
+For class $k$, precision and recall are
+
+$$
+\operatorname{Precision}_k=\frac{TP_k}{TP_k+FP_k},
+\qquad
+\operatorname{Recall}_k=\frac{TP_k}{TP_k+FN_k}.
+$$
+
+The class-specific F1 score is
+
+$$
+F1_k=
+\frac{2\operatorname{Precision}_k\operatorname{Recall}_k}
+{\operatorname{Precision}_k+\operatorname{Recall}_k}.
+$$
+
+## Interactive example 3: fine-tuning and overfitting
+
+This demo shows stylized learning curves for three choices: training only the head, fine-tuning carefully, and fine-tuning too aggressively.
+
+<div id="ch17-finetune-demo" class="ml-interactive interactive-block" style="border:1px solid #ddd; border-radius:10px; padding:1rem; margin:1rem 0;">
+  <label for="ch17-finetune-slider"><strong>Fine-tuning aggressiveness</strong>: </label>
+  <input id="ch17-finetune-slider" type="range" min="0" max="1" step="0.05" value="0.45" style="width:280px;">
+  <span id="ch17-finetune-value">0.45</span>
+  <div id="ch17-finetune-plot" style="height:400px;"></div>
+</div>
+
+<script>
+(function(){
+  function draw(){
+    if(typeof Plotly === 'undefined') { setTimeout(draw, 100); return; }
+    const a = parseFloat(document.getElementById('ch17-finetune-slider').value);
+    document.getElementById('ch17-finetune-value').textContent = a.toFixed(2);
+    const epochs = Array.from({length:40}, (_,i)=>i+1);
+    const trainLoss = epochs.map(e => 1.25*Math.exp(-e/(8-3*a)) + 0.12 - 0.05*a);
+    const valLoss = epochs.map(e => {
+      const base = 1.10*Math.exp(-e/9) + 0.20;
+      const overfit = Math.max(0,e-16)*(a*a)*0.018;
+      const benefit = -0.18*a*(1-Math.exp(-e/8));
+      return base + overfit + benefit;
+    });
+    const gap = epochs.map((e,i)=>Math.max(0,valLoss[i]-trainLoss[i]));
+    const data = [
+      {x:epochs, y:trainLoss, mode:'lines+markers', name:'training loss'},
+      {x:epochs, y:valLoss, mode:'lines+markers', name:'validation loss'},
+      {x:epochs, y:gap, mode:'lines', name:'generalization gap'}
+    ];
+    const layout = {
+      title:'Fine-tuning can help, but aggressive fine-tuning may overfit',
+      xaxis:{title:'epoch'},
+      yaxis:{title:'loss', range:[0,1.25]},
+      margin:{t:45,l:55,r:20,b:50},
+      legend:{orientation:'h'}
+    };
+    Plotly.react('ch17-finetune-plot', data, layout, {responsive:true});
+  }
+  const slider = document.getElementById('ch17-finetune-slider');
+  if(slider) slider.addEventListener('input', draw);
+  draw();
+})();
+</script>
+
+## Baselines before deep learning
+
+A CNN project should not begin with the most complicated model. Use at least one baseline.
+
+Possible baselines:
+
+1. majority-class classifier;
+2. logistic regression on flattened images;
+3. random forest on simple features;
+4. small CNN trained from scratch;
+5. frozen pretrained feature extractor plus linear head.
+
+A baseline protects the project from false progress. If a complex model barely beats a trivial baseline, the project needs deeper analysis.
+
+## Python example 1: folder-based dataset structure
+
+```{python}
+from pathlib import Path
+
+root = Path("project-data")
+for split in ["train", "val", "test"]:
+    for cls in ["class_0", "class_1", "class_2"]:
+        print(root / split / cls)
+```
+
+A typical project README should document exactly how images were assigned to these folders.
+
+## Python example 2: inspect class counts
+
+```{python}
+from pathlib import Path
+from collections import Counter
+
+# Change this path for your own project.
+data_root = Path("project-data")
+
+def count_images(split):
+    counts = Counter()
+    split_dir = data_root / split
+    if not split_dir.exists():
+        return counts
+    for class_dir in split_dir.iterdir():
+        if class_dir.is_dir():
+            n = sum(1 for p in class_dir.glob("**/*")
+                    if p.suffix.lower() in [".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff"])
+            counts[class_dir.name] = n
+    return counts
+
+for split in ["train", "val", "test"]:
+    print(split, count_images(split))
+```
+
+The counts should be included in the final project report.
+
+## Python example 3: transfer learning skeleton in PyTorch
+
+The following code is a template. Students should adapt the dataset path, number of classes, and transforms.
+
+```{python}
+# This cell is a project template. It is safe if torch/torchvision are not installed;
+# run it in a local or Colab environment with PyTorch installed.
+try:
+    import torch
+    import torch.nn as nn
+    from torch.utils.data import DataLoader
+    from torchvision import datasets, transforms, models
+
+    data_root = "project-data"
+    image_size = 224
+    batch_size = 32
+    num_classes = 3
+
+    train_tfms = transforms.Compose([
+        transforms.Resize((image_size, image_size)),
+        transforms.RandomHorizontalFlip(p=0.5),
+        transforms.RandomRotation(degrees=10),
+        transforms.ToTensor(),
+        transforms.Normalize(mean=[0.485, 0.456, 0.406],
+                             std=[0.229, 0.224, 0.225])
+    ])
+
+    eval_tfms = transforms.Compose([
+        transforms.Resize((image_size, image_size)),
+        transforms.ToTensor(),
+        transforms.Normalize(mean=[0.485, 0.456, 0.406],
+                             std=[0.229, 0.224, 0.225])
+    ])
+
+    train_ds = datasets.ImageFolder(f"{data_root}/train", transform=train_tfms)
+    val_ds   = datasets.ImageFolder(f"{data_root}/val", transform=eval_tfms)
+    test_ds  = datasets.ImageFolder(f"{data_root}/test", transform=eval_tfms)
+
+    train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True)
+    val_loader   = DataLoader(val_ds, batch_size=batch_size, shuffle=False)
+    test_loader  = DataLoader(test_ds, batch_size=batch_size, shuffle=False)
+
+    weights = models.ResNet18_Weights.DEFAULT
+    model = models.resnet18(weights=weights)
+
+    # Freeze pretrained feature extractor.
+    for param in model.parameters():
+        param.requires_grad = False
+
+    # Replace the final classification head.
+    in_features = model.fc.in_features
+    model.fc = nn.Linear(in_features, num_classes)
+
+    print(model.fc)
+    print("Class names:", train_ds.classes)
+except Exception as e:
+    print("Template only. Install torch/torchvision and create project-data folders to run.")
+    print(type(e).__name__, e)
+```
+
+## Python example 4: count trainable parameters
+
+```{python}
+def count_trainable_parameters(model):
+    return sum(p.numel() for p in model.parameters() if p.requires_grad)
+
+def count_total_parameters(model):
+    return sum(p.numel() for p in model.parameters())
+
+try:
+    print("Trainable parameters:", count_trainable_parameters(model))
+    print("Total parameters:", count_total_parameters(model))
+except NameError:
+    print("Define a PyTorch model first.")
+```
+
+Before training, students should know how many parameters are trainable. If all parameters are trainable by accident, the project may overfit or train slowly.
+
+## Python example 5: training and validation loop
+
+```{python}
+try:
+    import torch
+
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model = model.to(device)
+
+    criterion = nn.CrossEntropyLoss()
+    optimizer = torch.optim.Adam(model.fc.parameters(), lr=1e-3)
+
+    def run_epoch(loader, train=True):
+        model.train(train)
+        total_loss = 0.0
+        correct = 0
+        total = 0
+
+        for images, labels in loader:
+            images, labels = images.to(device), labels.to(device)
+
+            if train:
+                optimizer.zero_grad()
+
+            with torch.set_grad_enabled(train):
+                logits = model(images)
+                loss = criterion(logits, labels)
+                if train:
+                    loss.backward()
+                    optimizer.step()
+
+            total_loss += loss.item() * images.size(0)
+            preds = logits.argmax(dim=1)
+            correct += (preds == labels).sum().item()
+            total += labels.size(0)
+
+        return total_loss / total, correct / total
+
+    history = []
+    for epoch in range(3):
+        train_loss, train_acc = run_epoch(train_loader, train=True)
+        val_loss, val_acc = run_epoch(val_loader, train=False)
+        history.append((train_loss, train_acc, val_loss, val_acc))
+        print(epoch + 1, history[-1])
+except Exception as e:
+    print("Training loop template. Run after defining loaders and model.")
+    print(type(e).__name__, e)
+```
+
+## Python example 6: fine-tuning the last block
+
+```{python}
+try:
+    # Unfreeze only the last ResNet block and the classification head.
+    for name, param in model.named_parameters():
+        if name.startswith("layer4") or name.startswith("fc"):
+            param.requires_grad = True
+        else:
+            param.requires_grad = False
+
+    optimizer = torch.optim.Adam([
+        {"params": model.layer4.parameters(), "lr": 1e-5},
+        {"params": model.fc.parameters(), "lr": 1e-4}
+    ])
+
+    print("Trainable parameters after unfreezing layer4:", count_trainable_parameters(model))
+except Exception as e:
+    print("Fine-tuning template. This assumes a ResNet-style model.")
+    print(type(e).__name__, e)
+```
+
+Fine-tuning should be done after a frozen-backbone baseline. The validation curve should justify the extra complexity.
+
+## Python example 7: confusion matrix and classification report
+
+```{python}
+try:
+    import numpy as np
+    from sklearn.metrics import confusion_matrix, classification_report
+
+    model.eval()
+    all_preds = []
+    all_labels = []
+
+    with torch.no_grad():
+        for images, labels in test_loader:
+            images = images.to(device)
+            logits = model(images)
+            preds = logits.argmax(dim=1).cpu().numpy()
+            all_preds.extend(preds)
+            all_labels.extend(labels.numpy())
+
+    print(confusion_matrix(all_labels, all_preds))
+    print(classification_report(all_labels, all_preds, target_names=test_ds.classes))
+except Exception as e:
+    print("Evaluation template. Run after training a model.")
+    print(type(e).__name__, e)
+```
+
+## Python example 8: learning curves
+
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+
+# Example history format: [(train_loss, train_acc, val_loss, val_acc), ...]
+history_demo = [
+    (1.10, 0.45, 1.05, 0.48),
+    (0.85, 0.63, 0.82, 0.61),
+    (0.68, 0.75, 0.72, 0.69),
+    (0.55, 0.82, 0.70, 0.70),
+]
+
+hist = np.array(history_demo)
+epochs = np.arange(1, len(hist) + 1)
+
+plt.figure()
+plt.plot(epochs, hist[:, 0], marker="o", label="train loss")
+plt.plot(epochs, hist[:, 2], marker="o", label="val loss")
+plt.xlabel("epoch")
+plt.ylabel("loss")
+plt.title("Learning curves")
+plt.legend()
+plt.show()
+```
+
+A good report discusses the shape of the learning curves. Do not report only the final accuracy.
+
+## Python example 9: simple baseline using flattened image features
+
+A baseline can be built before using a CNN. The following example uses scikit-learn's digits dataset as a small image-like example.
+
+```{python}
+from sklearn.datasets import load_digits
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import make_pipeline
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score
+
+X, y = load_digits(return_X_y=True)
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.25, random_state=42, stratify=y
+)
+
+baseline = make_pipeline(
+    StandardScaler(),
+    LogisticRegression(max_iter=2000)
+)
+baseline.fit(X_train, y_train)
+y_pred = baseline.predict(X_test)
+print("Flattened-image logistic baseline accuracy:", accuracy_score(y_test, y_pred))
+```
+
+Even if the final model is a CNN, this baseline helps students answer: did deep learning really add value?
+
+## Error analysis
+
+After evaluation, inspect mistakes. A useful error-analysis table includes:
+
+| Item | Question |
+|---|---|
+| True label | What is the correct class? |
+| Predicted label | What did the model choose? |
+| Probability/confidence | Was the model uncertain or confidently wrong? |
+| Image quality | Is the image blurry, cropped, unusual, or mislabeled? |
+| Pattern | Are similar errors repeated? |
+
+Let $p_{i,\widehat y_i}$ be the predicted probability assigned to the predicted class. A high-confidence error satisfies
+
+$$
+\widehat y_i\neq y_i,
+\qquad
+p_{i,\widehat y_i}\text{ is large}.
+$$
+
+High-confidence errors are especially important because they often reveal dataset bias, label ambiguity, or model shortcut learning.
+
+## Model selection checklist
+
+Before choosing the final CNN, students should compare at least these candidates:
+
+1. majority-class baseline;
+2. simple linear or small-CNN baseline;
+3. frozen pretrained CNN;
+4. fine-tuned pretrained CNN;
+5. optional augmentation or class-weight variant.
+
+A compact comparison table might look like this:
+
+| Model | Train acc | Val acc | Test acc | Macro F1 | Notes |
+|---|---:|---:|---:|---:|---|
+| Majority class | | | | | trivial baseline |
+| Logistic baseline | | | | | flattened image |
+| Small CNN | | | | | trained from scratch |
+| Frozen ResNet | | | | | transfer learning |
+| Fine-tuned ResNet | | | | | last block unfrozen |
+
+The best model is not automatically the most complex one. A simpler model with similar performance may be preferable.
+
+## Reproducibility rules
+
+A final project should be reproducible enough that another student can rerun the main result. Include:
+
+- Python version;
+- package versions;
+- random seed;
+- dataset source;
+- preprocessing steps;
+- split procedure;
+- model architecture;
+- training hyperparameters;
+- evaluation metrics;
+- final model comparison table.
+
+A typical seed setup is:
+
+```{python}
+import random
+import numpy as np
+
+seed = 42
+random.seed(seed)
+np.random.seed(seed)
+
+try:
+    import torch
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
+except Exception:
+    pass
+```
+
+Reproducibility is not the same as perfect determinism, especially with GPU operations. Still, seeds and clear documentation make results more trustworthy.
+
+## AI-assisted learning box: project planning
+
+::: {.ai-box}
+**Good AI prompt:**
+
+I am preparing a CNN transfer-learning final project for a graduate applied mathematics machine-learning course. My task is [describe task]. My classes are [list classes]. My dataset has [number] images with class counts [counts]. Help me design a baseline model, a frozen pretrained CNN model, a fine-tuning plan, and an evaluation table. Also list possible data leakage risks and how to avoid them.
+
+**Bad AI prompt:**
+
+Make me a CNN project.
+
+**Verification rule:**
+
+Do not trust any AI-generated code until you verify the folder paths, class order, tensor shapes, trainable parameter count, loss function, and evaluation split.
+:::
+
+## AI-assisted debugging checklist
+
+When using AI to debug CNN code, ask for checks in this order:
+
+1. What is the expected shape of one batch of images?
+2. What is the expected shape of the labels?
+3. What is the output shape of the model before the loss?
+4. Does the loss function expect logits or probabilities?
+5. Which parameters are trainable?
+6. Are augmentations applied only to the training set?
+7. Is the validation/test loader shuffled or not?
+8. Are class names in the same order across train, validation, and test?
+
+::: {.ml-note}
+A deep-learning error message often looks like a programming issue, but the root cause is frequently mathematical: a wrong shape, a wrong label encoding, a wrong loss, or a wrong interpretation of probabilities.
+:::
+
+## Project milestone template
+
+Students can use the following milestone sequence.
+
+### Milestone 1: dataset audit
+
+- What is the source of the data?
+- What are the classes?
+- How many images are in each class?
+- Are there duplicate or near-duplicate images?
+- Are there patient/group/time/location dependencies requiring grouped splitting?
+
+### Milestone 2: baseline
+
+- Majority-class baseline.
+- Logistic regression or small CNN baseline.
+- Initial metric table.
+
+### Milestone 3: frozen transfer model
+
+- Choose pretrained architecture.
+- Freeze backbone.
+- Train new head.
+- Record learning curves and validation metrics.
+
+### Milestone 4: fine-tuning
+
+- Unfreeze selected layers.
+- Use smaller learning rate.
+- Compare with frozen model.
+- Stop if validation error worsens.
+
+### Milestone 5: final evaluation and communication
+
+- Evaluate once on test data.
+- Report confusion matrix and class-specific metrics.
+- Show representative mistakes.
+- State limitations.
+- Prepare GitHub README and final presentation.
+
+## Common mistakes and how to fix them
+
+| Mistake | Symptom | Fix |
+|---|---|---|
+| Augmentation before split | Very high validation accuracy but poor real performance | Split originals first, augment train only |
+| Wrong class order | Confusion matrix looks strange | Print `dataset.classes` for each split |
+| Too large learning rate during fine-tuning | Validation loss jumps | Use smaller backbone learning rate |
+| No baseline | Cannot tell if CNN adds value | Add majority and simple model baselines |
+| Test set used repeatedly | Test score becomes model-selection score | Use validation for choices, test once |
+| Softmax before `CrossEntropyLoss` in PyTorch | Training unstable or redundant | Pass logits directly to `CrossEntropyLoss` |
+| Unintended full fine-tuning | Too many trainable parameters | Count trainable parameters |
+| Class imbalance ignored | High accuracy but poor rare-class recall | Use macro F1, class weights, or sampling |
+
+## Exercises
+
+1. Suppose a pretrained feature extractor outputs $z\in\mathbb{R}^{768}$ and the target problem has $K=5$ classes. How many parameters are in a linear classification head?
+2. Write the cross-entropy loss for a three-class image-classification task.
+3. Explain why augmenting images before splitting into train/validation/test sets can create leakage.
+4. Give one example of a label-preserving augmentation and one example of an augmentation that may not preserve labels.
+5. In a transfer-learning model $h_{\Phi,W}(x)=g_W(f_\Phi(x))$, which parameters are trained in the frozen-feature-extractor stage?
+6. Suppose training accuracy increases while validation accuracy decreases after epoch 8. What are two possible responses?
+7. Explain why macro F1 can be more informative than accuracy for imbalanced image classification.
+8. Create a model-comparison table for four models: majority baseline, logistic regression, small CNN, and transfer-learning CNN.
+9. Use AI to generate a PyTorch data-loading script, then manually check the class order, transforms, and shape of one batch.
+10. Write a short project abstract for an image-classification problem using the data → model → loss → optimization → evaluation template.
+
+## Mini-project: transfer learning proposal
+
+Choose a small image-classification task and write a one-page proposal with the following sections:
+
+1. **Problem:** What is the prediction task?
+2. **Data:** What are the images, labels, and class counts?
+3. **Baseline:** What simple model will you compare against?
+4. **Transfer model:** What pretrained architecture will you try?
+5. **Loss and metrics:** What loss will train the model, and what metrics will evaluate it?
+6. **Risks:** What leakage, imbalance, or bias issues might arise?
+7. **Deliverables:** What notebook, GitHub files, figures, and final report will you produce?
+
+## Chapter summary
+
+This chapter translated CNN theory into a final-project workflow. The key ideas are:
+
+- image projects require disciplined data splitting and documentation;
+- transfer learning writes a CNN as $h_{\Phi,W}(x)=g_W(f_\Phi(x))$;
+- training only the head greatly reduces the number of trainable parameters;
+- fine-tuning can improve performance but can also overfit;
+- augmentation is a mathematical invariance assumption;
+- evaluation should include baselines, learning curves, confusion matrices, and error analysis;
+- AI tools are useful for debugging, but students must verify shapes, labels, splits, losses, and metrics independently.
+
+## Python lab
+
+Lab notebook: [`chapter-17-cnn-transfer-learning.ipynb`](../labs/chapter-17-cnn-transfer-learning.ipynb)
+
+The notebook should guide students through:
+
+1. auditing an image folder dataset;
+2. building PyTorch `ImageFolder` datasets and loaders;
+3. training a frozen pretrained CNN head;
+4. fine-tuning the final block;
+5. plotting learning curves;
+6. computing confusion matrices and classification reports;
+7. writing a final project model-comparison table.
+
+## Project connection
+
+This chapter is a direct bridge to final projects. A strong CNN project should not simply report that a pretrained model was used. It should explain the dataset, the mathematical form of the model, the loss function, the optimization plan, the validation strategy, the baseline comparison, the error analysis, and the limitations.
+
+A good final-project sentence has this form:
+
+> We modeled the image-label relation using a transfer-learning classifier $h_{\Phi,W}(x)=g_W(f_\Phi(x))$, trained the new head by minimizing cross-entropy on the training set, selected fine-tuning and augmentation choices using validation macro F1, and evaluated the final model once on a held-out test set.

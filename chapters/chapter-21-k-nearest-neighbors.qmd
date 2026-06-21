@@ -1,0 +1,1294 @@
+# k-Nearest Neighbors
+
+::: {.ml-note}
+**Source lecture-note connection:** Section 13 k-Nearest Neighborhoods.  
+Your lecture notes introduce $k$-nearest neighbors as a simple non-parametric method for both regression and classification. The central assumption is that similar inputs should have similar outputs or labels. The notes also emphasize the role of $k$, the bias--variance tradeoff, and the curse of dimensionality.
+:::
+
+## Chapter overview
+
+Many models in this book learn an explicit parameter vector. Linear regression learns coefficients, logistic regression learns a separating hyperplane, neural networks learn weights and biases, and CNNs learn convolution filters. The $k$-nearest neighbors method is different.
+
+A $k$-nearest neighbors model does almost no work during training. It stores the training data. When a new point arrives, it searches for the $k$ training points closest to the new point and predicts using their responses.
+
+For regression, the prediction is usually an average:
+
+$$
+\widehat h(x_0)
+=
+\frac{1}{k}\sum_{i\in\mathcal{N}_k(x_0)} y_i.
+$$
+
+For classification, the prediction is usually a majority vote:
+
+$$
+\widehat y(x_0)
+=
+\operatorname{mode}\{y_i:i\in\mathcal{N}_k(x_0)\}.
+$$
+
+Here $\mathcal{N}_k(x_0)$ is the index set of the $k$ training observations nearest to $x_0$.
+
+The idea is simple, but the consequences are deep. The method forces us to ask:
+
+- What does it mean for two data points to be close?
+- How should features be scaled?
+- How should we choose $k$?
+- Why does the method work well in low dimensions but poorly in high dimensions?
+- How can $k$-NN serve as a baseline for CNNs, embeddings, and modern AI systems?
+
+This chapter develops $k$-NN as a mathematical method, an algorithm, and a practical baseline. It also connects $k$-NN to geometry, metric spaces, local averaging, bias--variance, and representation learning.
+
+::: {.math-anchor}
+$k$-NN is a local method: it predicts at $x_0$ by looking only at training points near $x_0$.
+:::
+
+## Learning goals
+
+After studying this chapter, students should be able to:
+
+1. define nearest neighbors using a metric or distance function;
+2. implement $k$-NN regression from scratch;
+3. implement $k$-NN classification from scratch;
+4. explain how $k$ controls the bias--variance tradeoff;
+5. explain why feature scaling is essential for distance-based methods;
+6. compare Euclidean, Manhattan, Minkowski, Mahalanobis, cosine, and learned distances;
+7. use cross-validation to choose $k$ and distance parameters;
+8. derive the $k$-NN class-probability estimate;
+9. explain weighted $k$-NN;
+10. explain the curse of dimensionality through volume and nearest-neighbor distances;
+11. use `scikit-learn` pipelines for leakage-safe $k$-NN;
+12. use $k$-NN as a baseline for image, text, and embedding-based projects;
+13. use AI tools to debug distance-based algorithms while checking scaling, leakage, and dimensions.
+
+## The basic supervised-learning setup
+
+Let the training data be
+
+$$
+\mathcal{D}
+=
+\{(x_i,y_i):i=1,\ldots,n\},
+$$
+
+where
+
+$$
+x_i\in\mathbb{R}^d.
+$$
+
+For regression,
+
+$$
+y_i\in\mathbb{R}.
+$$
+
+For classification,
+
+$$
+y_i\in\{1,2,\ldots,K\}.
+$$
+
+A supervised-learning method tries to approximate the unknown relationship
+
+$$
+y \approx h(x).
+$$
+
+A parametric method assumes a finite-dimensional model family, such as
+
+$$
+h_\theta(x)=\theta_0+\theta_1x_1+\cdots+\theta_dx_d.
+$$
+
+A non-parametric method does not commit to such a fixed finite-dimensional formula. $k$-NN is non-parametric because the complexity of the fitted rule grows with the training data.
+
+::: {.callout-important}
+## Non-parametric does not mean parameter-free
+
+$k$-NN still has choices: the number of neighbors $k$, the distance function, feature scaling, weighting scheme, tie-breaking rule, and sometimes the search algorithm. These are hyperparameters or modeling choices.
+:::
+
+## Similarity assumption
+
+The central assumption behind $k$-NN is:
+
+$$
+\text{nearby inputs should have similar outputs.}
+$$
+
+For regression, this means
+
+$$
+x_i\approx x_j \quad \Longrightarrow \quad y_i\approx y_j.
+$$
+
+For classification, this means
+
+$$
+x_i\approx x_j \quad \Longrightarrow \quad y_i\text{ and }y_j\text{ are likely to be the same class.}
+$$
+
+This is a geometric assumption. The method cannot work unless the chosen feature representation makes the geometry meaningful.
+
+For example, if we classify handwritten digits using raw pixels, Euclidean distance can be useful but imperfect. If one image is shifted by two pixels, it may be far in raw pixel space even though the digit is the same. CNNs improve this by learning features that are more stable under small translations. However, after a CNN or transformer turns data into embeddings, $k$-NN can again become useful because the learned representation may have a better geometry.
+
+## Distance functions
+
+To define nearest neighbors, we need a distance function
+
+$$
+d:\mathbb{R}^d\times \mathbb{R}^d\to\mathbb{R}_{\ge 0}.
+$$
+
+A metric satisfies:
+
+1. positivity:
+
+$$
+d(x,z)\ge 0,
+\qquad
+ d(x,z)=0 \Longleftrightarrow x=z;
+$$
+
+2. symmetry:
+
+$$
+d(x,z)=d(z,x);
+$$
+
+3. triangle inequality:
+
+$$
+d(x,w)\le d(x,z)+d(z,w).
+$$
+
+### Euclidean distance
+
+The most common distance is Euclidean distance:
+
+$$
+d_2(x,z)=\|x-z\|_2
+=
+\left(\sum_{j=1}^d (x_j-z_j)^2\right)^{1/2}.
+$$
+
+This is natural when features are continuous, similarly scaled, and geometrically comparable.
+
+### Manhattan distance
+
+The Manhattan or $\ell^1$ distance is
+
+$$
+d_1(x,z)=\|x-z\|_1
+=
+\sum_{j=1}^d |x_j-z_j|.
+$$
+
+It is often more robust to coordinate-wise deviations and can behave differently in high dimensions.
+
+### Minkowski distance
+
+For $p\ge 1$, the Minkowski distance is
+
+$$
+d_p(x,z)=\|x-z\|_p
+=
+\left(\sum_{j=1}^d |x_j-z_j|^p\right)^{1/p}.
+$$
+
+Special cases include $p=1$ and $p=2$. As $p\to\infty$,
+
+$$
+d_\infty(x,z)=\max_{1\le j\le d}|x_j-z_j|.
+$$
+
+### Mahalanobis distance
+
+If features have different variances and correlations, Euclidean distance can be misleading. The Mahalanobis distance uses a positive definite matrix $S$:
+
+$$
+d_M(x,z)
+=
+\sqrt{(x-z)^T S^{-1}(x-z)}.
+$$
+
+A common choice is $S=\widehat\Sigma$, the sample covariance matrix of the training features. Mahalanobis distance downweights directions of high variance and accounts for feature correlation.
+
+### Cosine distance
+
+For text embeddings and high-dimensional sparse vectors, the angle between vectors is often more meaningful than Euclidean distance. The cosine similarity is
+
+$$
+\operatorname{cos}(x,z)
+=
+\frac{x^Tz}{\|x\|_2\|z\|_2}.
+$$
+
+A corresponding cosine distance is
+
+$$
+d_{\cos}(x,z)=1-\operatorname{cos}(x,z).
+$$
+
+Cosine distance is common for document vectors, word embeddings, sentence embeddings, and recommender systems.
+
+## Feature scaling
+
+Distance-based methods are highly sensitive to feature scale.
+
+Suppose a dataset has two features:
+
+$$
+x_1=\text{age in years},
+\qquad
+x_2=\text{income in dollars}.
+$$
+
+A difference of $10$ years may be meaningful, but a difference of $10$ dollars is tiny. If we use raw Euclidean distance, the income coordinate may dominate because it has larger numerical scale.
+
+Standardization transforms each feature by
+
+$$
+z_{ij}=\frac{x_{ij}-\widehat\mu_j}{\widehat\sigma_j},
+$$
+
+where $\widehat\mu_j$ and $\widehat\sigma_j$ are computed from the training set only.
+
+::: {.callout-warning}
+## Scaling leakage
+
+Never standardize the full dataset before cross-validation or train-test splitting. The scaling parameters must be learned from the training fold and then applied to the validation/test fold.
+:::
+
+In `scikit-learn`, the safe approach is to use a `Pipeline`:
+
+```{python}
+#| label: py-knn-scaling-pipeline
+#| eval: false
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.neighbors import KNeighborsClassifier
+
+model = Pipeline([
+    ("scale", StandardScaler()),
+    ("knn", KNeighborsClassifier(n_neighbors=5))
+])
+```
+
+## $k$-NN regression
+
+Let $x_0\in\mathbb{R}^d$ be a new point. Define $\mathcal{N}_k(x_0)$ to be the set of indices of the $k$ closest training points to $x_0$:
+
+$$
+\mathcal{N}_k(x_0)
+=
+\{i_1,\ldots,i_k\}.
+$$
+
+The unweighted $k$-NN regression estimate is
+
+$$
+\widehat h_k(x_0)
+=
+\frac{1}{k}\sum_{i\in\mathcal{N}_k(x_0)}y_i.
+$$
+
+This is a local average. It is also a smoothing method. Small $k$ gives a rough, highly adaptive function. Large $k$ gives a smoother function.
+
+### Weighted $k$-NN regression
+
+A more flexible version gives more weight to closer neighbors:
+
+$$
+\widehat h_k(x_0)
+=
+\sum_{i\in\mathcal{N}_k(x_0)} w_i(x_0)y_i,
+$$
+
+where
+
+$$
+w_i(x_0)\ge 0,
+\qquad
+\sum_{i\in\mathcal{N}_k(x_0)}w_i(x_0)=1.
+$$
+
+A common inverse-distance choice is
+
+$$
+w_i(x_0)
+=
+\frac{1/(d(x_0,x_i)+\epsilon)}
+{\sum_{j\in\mathcal{N}_k(x_0)}1/(d(x_0,x_j)+\epsilon)}.
+$$
+
+Here $\epsilon>0$ avoids division by zero.
+
+Another smooth weighting function is a Gaussian kernel:
+
+$$
+w_i(x_0)
+\propto
+\exp\left(-\frac{\|x_0-x_i\|_2^2}{2\tau^2}\right).
+$$
+
+This connects $k$-NN to locally weighted regression and kernel smoothing.
+
+## $k$-NN classification
+
+For classification, the unweighted $k$-NN classifier is
+
+$$
+\widehat y_k(x_0)
+=
+\operatorname{mode}\{y_i:i\in\mathcal{N}_k(x_0)\}.
+$$
+
+Equivalently, for each class $c\in\{1,\ldots,K\}$, estimate
+
+$$
+\widehat P(Y=c\mid X=x_0)
+=
+\frac{1}{k}
+\sum_{i\in\mathcal{N}_k(x_0)}\mathbf{1}\{y_i=c\}.
+$$
+
+Then predict
+
+$$
+\widehat y_k(x_0)
+=
+\arg\max_{c}\widehat P(Y=c\mid X=x_0).
+$$
+
+This probability estimate is local: it approximates the conditional probability near $x_0$ by looking at the empirical class frequencies in a neighborhood around $x_0$.
+
+### Weighted voting
+
+In weighted $k$-NN classification, closer neighbors vote more strongly:
+
+$$
+\widehat P(Y=c\mid X=x_0)
+=
+\sum_{i\in\mathcal{N}_k(x_0)} w_i(x_0)\mathbf{1}\{y_i=c\}.
+$$
+
+Weighted voting can help when the neighborhood contains points at very different distances.
+
+## Geometry: decision regions and Voronoi cells
+
+When $k=1$, each training point owns the region of space closer to it than to all other training points. These regions form a Voronoi diagram. The 1-NN classifier assigns a new point the label of the training point whose Voronoi cell contains it.
+
+For $k>1$, the decision boundary becomes smoother because a point's prediction depends on a local collection of neighbors instead of a single training observation.
+
+::: {.math-anchor}
+Small $k$ creates flexible, high-variance decision boundaries. Large $k$ creates smoother, higher-bias decision boundaries.
+:::
+
+## Interactive example 1: $k$-NN decision boundaries
+
+Change $k$ and the distance metric. Notice that smaller $k$ produces more irregular boundaries and larger $k$ produces smoother boundaries.
+
+```{=html}
+<div class="ml-interactive" id="knn-boundary-demo">
+  <div class="interactive-header">
+    <h3>Interactive: k-NN classification boundary</h3>
+    <p>Choose the number of neighbors and distance metric. The background color shows the predicted class.</p>
+  </div>
+  <div class="controls">
+    <label for="knn-k-slider">k: <span id="knn-k-value">5</span></label>
+    <input id="knn-k-slider" type="range" min="1" max="21" step="2" value="5">
+    <label for="knn-metric-select">Metric:</label>
+    <select id="knn-metric-select">
+      <option value="euclidean">Euclidean</option>
+      <option value="manhattan">Manhattan</option>
+    </select>
+  </div>
+  <div id="knn-boundary-plot" style="width:100%;height:520px;"></div>
+</div>
+
+<script>
+(function(){
+  const xs = [0.1,0.4,0.8,1.0,1.1,1.4,1.7,1.9,2.1,2.2,2.4,2.8,3.0,3.2,3.4,3.7,4.0,4.2,4.5,4.8,
+              0.3,0.6,0.9,1.2,1.5,1.8,2.1,2.5,2.8,3.1,3.4,3.8,4.1,4.4,4.7,5.0];
+  const ys = [1.0,1.3,1.1,1.6,2.0,1.7,2.1,2.5,2.1,2.7,2.9,2.5,3.0,3.4,3.1,3.6,3.8,3.5,4.0,4.2,
+              4.2,3.8,4.5,4.0,4.6,4.3,4.9,4.5,5.0,4.6,5.1,4.7,5.2,4.9,5.4,5.1];
+  const labels = xs.map((x, i) => i < 20 ? 0 : 1);
+
+  function dist(a,b,c,d,metric){
+    if(metric === 'manhattan') return Math.abs(a-c)+Math.abs(b-d);
+    return Math.sqrt((a-c)*(a-c)+(b-d)*(b-d));
+  }
+  function pred(x,y,k,metric){
+    const arr = xs.map((a,i)=>({d:dist(x,y,a,ys[i],metric), lab:labels[i]}));
+    arr.sort((u,v)=>u.d-v.d);
+    let votes0 = 0, votes1 = 0;
+    for(let i=0;i<k;i++){
+      if(arr[i].lab === 0) votes0++; else votes1++;
+    }
+    return votes1 > votes0 ? 1 : 0;
+  }
+  function draw(){
+    const k = parseInt(document.getElementById('knn-k-slider').value);
+    const metric = document.getElementById('knn-metric-select').value;
+    document.getElementById('knn-k-value').innerText = k;
+
+    const gx = [], gy = [], gz = [];
+    const m = 80;
+    for(let j=0;j<m;j++){
+      const y = 0.5 + j*(5.5-0.5)/(m-1);
+      gy.push(y);
+    }
+    for(let i=0;i<m;i++){
+      const x = -0.1 + i*(5.3+0.1)/(m-1);
+      gx.push(x);
+    }
+    for(let j=0;j<m;j++){
+      const row = [];
+      for(let i=0;i<m;i++) row.push(pred(gx[i],gy[j],k,metric));
+      gz.push(row);
+    }
+
+    const heat = {
+      x: gx, y: gy, z: gz,
+      type: 'heatmap', showscale: false, opacity: 0.35,
+      colorscale: [[0,'#4C78A8'],[0.5,'#4C78A8'],[0.5,'#F58518'],[1,'#F58518']],
+      hoverinfo: 'skip'
+    };
+    const pts0 = {x: xs.filter((_,i)=>labels[i]===0), y: ys.filter((_,i)=>labels[i]===0),
+      mode:'markers', type:'scatter', name:'Class 0', marker:{size:10, color:'#4C78A8', line:{color:'white', width:1}}};
+    const pts1 = {x: xs.filter((_,i)=>labels[i]===1), y: ys.filter((_,i)=>labels[i]===1),
+      mode:'markers', type:'scatter', name:'Class 1', marker:{size:10, color:'#F58518', symbol:'diamond', line:{color:'white', width:1}}};
+    Plotly.react('knn-boundary-plot', [heat, pts0, pts1], {
+      margin:{l:50,r:20,t:20,b:50},
+      xaxis:{title:'feature 1'}, yaxis:{title:'feature 2'},
+      legend:{orientation:'h'},
+      paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(0,0,0,0)'
+    }, {responsive:true});
+  }
+  document.getElementById('knn-k-slider').addEventListener('input', draw);
+  document.getElementById('knn-metric-select').addEventListener('change', draw);
+  draw();
+})();
+</script>
+```
+
+## Bias--variance behavior of $k$
+
+The number of neighbors $k$ controls model flexibility.
+
+### Small $k$
+
+When $k=1$, the method exactly interpolates the training data in regression if there are no duplicate inputs with different labels. This gives low training error but high variance.
+
+A single unusual training point can dominate the prediction near itself.
+
+### Large $k$
+
+When $k=n$, the method ignores $x_0$ and predicts the global average response in regression:
+
+$$
+\widehat h_n(x_0)=\frac{1}{n}\sum_{i=1}^n y_i.
+$$
+
+For classification, it predicts the majority class. This gives high bias but low variance.
+
+### Intermediate $k$
+
+The best $k$ balances local flexibility and stability. It is usually chosen by validation or cross-validation.
+
+## Interactive example 2: regression smoothing
+
+The following example shows $k$-NN regression on noisy one-dimensional data. Small $k$ follows noise. Large $k$ oversmooths.
+
+```{=html}
+<div class="ml-interactive" id="knn-regression-demo">
+  <div class="interactive-header">
+    <h3>Interactive: k-NN regression smoothness</h3>
+    <p>Move the slider to change k. Observe how the fitted function changes.</p>
+  </div>
+  <div class="controls">
+    <label for="knn-reg-k-slider">k: <span id="knn-reg-k-value">7</span></label>
+    <input id="knn-reg-k-slider" type="range" min="1" max="31" step="2" value="7">
+  </div>
+  <div id="knn-regression-plot" style="width:100%;height:500px;"></div>
+</div>
+
+<script>
+(function(){
+  const xTrain = [];
+  const yTrain = [];
+  for(let i=0;i<45;i++){
+    const x = i/44*10;
+    const noise = 0.25*Math.sin(7*x) + 0.18*Math.cos(13*x);
+    const y = Math.sin(x) + 0.25*x/10 + noise;
+    xTrain.push(x); yTrain.push(y);
+  }
+  function knnPredict(x,k){
+    const arr = xTrain.map((a,i)=>({d:Math.abs(x-a), y:yTrain[i]}));
+    arr.sort((u,v)=>u.d-v.d);
+    let s = 0;
+    for(let i=0;i<k;i++) s += arr[i].y;
+    return s/k;
+  }
+  function draw(){
+    const k = parseInt(document.getElementById('knn-reg-k-slider').value);
+    document.getElementById('knn-reg-k-value').innerText = k;
+    const xs = [], pred = [], truth = [];
+    for(let i=0;i<250;i++){
+      const x = i/249*10;
+      xs.push(x);
+      pred.push(knnPredict(x,k));
+      truth.push(Math.sin(x) + 0.25*x/10);
+    }
+    const traceData = {x:xTrain, y:yTrain, mode:'markers', type:'scatter', name:'training data', marker:{size:7}};
+    const tracePred = {x:xs, y:pred, mode:'lines', type:'scatter', name:'k-NN fit', line:{width:3}};
+    const traceTruth = {x:xs, y:truth, mode:'lines', type:'scatter', name:'true signal', line:{dash:'dash', width:2}};
+    Plotly.react('knn-regression-plot', [traceData, tracePred, traceTruth], {
+      margin:{l:50,r:20,t:20,b:50},
+      xaxis:{title:'x'}, yaxis:{title:'y'},
+      legend:{orientation:'h'},
+      paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(0,0,0,0)'
+    }, {responsive:true});
+  }
+  document.getElementById('knn-reg-k-slider').addEventListener('input', draw);
+  draw();
+})();
+</script>
+```
+
+## Choosing $k$ by cross-validation
+
+Because $k$ is a hyperparameter, we should choose it using validation data or cross-validation.
+
+A typical procedure is:
+
+1. choose candidate values, such as
+
+$$
+k\in\{1,3,5,7,9,11,15,21,31\};
+$$
+
+2. for each $k$, train and validate the full pipeline;
+3. choose the $k$ with the best validation score;
+4. refit the selected model on the training set;
+5. evaluate once on the test set.
+
+In classification, odd values of $k$ are often used in binary problems to reduce ties. But for imbalanced data or multiclass data, ties can still occur.
+
+::: {.callout-tip}
+## Practical rule
+
+Do not select $k$ by test-set performance. The test set should be used only at the end for final evaluation.
+:::
+
+## Algorithmic form
+
+### Training phase
+
+For standard $k$-NN, training simply stores the feature matrix and labels:
+
+$$
+X_{\text{train}}
+\in\mathbb{R}^{n\times d},
+\qquad
+ y_{\text{train}}.
+$$
+
+### Prediction phase
+
+For each test point $x_0$:
+
+1. compute distances
+
+$$
+d_i=d(x_0,x_i),
+\qquad i=1,\ldots,n;
+$$
+
+2. sort distances or find the $k$ smallest;
+3. average responses for regression or vote labels for classification.
+
+The naive prediction cost for one test point is
+
+$$
+O(nd)
+$$
+
+for distance computation plus sorting or partial selection.
+
+For $m$ test points, the naive cost is approximately
+
+$$
+O(mnd).
+$$
+
+This can be expensive for large datasets.
+
+## Computational improvements
+
+Data structures such as KD-trees and ball trees can speed up nearest-neighbor search in low or moderate dimensions. However, their advantage weakens in high dimensions. Approximate nearest-neighbor methods are often used for very large embedding datasets.
+
+In `scikit-learn`, the nearest-neighbor algorithm can be selected with `algorithm`:
+
+```{python}
+#| label: py-knn-algorithm-choice
+#| eval: false
+from sklearn.neighbors import KNeighborsClassifier
+
+knn = KNeighborsClassifier(
+    n_neighbors=7,
+    metric="minkowski",
+    p=2,
+    algorithm="auto"
+)
+```
+
+The option `algorithm="auto"` lets `scikit-learn` choose among possible strategies.
+
+## Curse of dimensionality
+
+$k$-NN depends on local neighborhoods. In high dimensions, local neighborhoods become difficult to define because points become sparse.
+
+One way to see this is through volume. In the unit cube $[0,1]^d$, the volume of a ball with radius $r$ shrinks rapidly as dimension grows. To capture a fixed fraction of the data, a neighborhood must expand across a large part of the space.
+
+For a cube-shaped neighborhood with side length $s$ in $d$ dimensions, the volume is
+
+$$
+s^d.
+$$
+
+If we want this cube to contain fraction $\alpha$ of the total unit-cube volume, then
+
+$$
+s^d=\alpha,
+$$
+
+so
+
+$$
+s=\alpha^{1/d}.
+$$
+
+For example, if $\alpha=0.1$, then
+
+$$
+s=0.1^{1/d}.
+$$
+
+As $d$ grows, $s$ approaches $1$. This means that a neighborhood containing only 10% of the volume may still need to stretch across most of each coordinate axis.
+
+::: {.math-anchor}
+In high dimensions, the nearest points may no longer be meaningfully near.
+:::
+
+## Interactive example 3: curse of dimensionality
+
+The plot shows the side length $s=\alpha^{1/d}$ of a cube that captures fraction $\alpha$ of the unit cube volume. Even for small $\alpha$, the side length becomes large as dimension grows.
+
+```{=html}
+<div class="ml-interactive" id="knn-curse-demo">
+  <div class="interactive-header">
+    <h3>Interactive: high-dimensional neighborhoods</h3>
+    <p>Choose the desired volume fraction. The required side length approaches 1 as dimension increases.</p>
+  </div>
+  <div class="controls">
+    <label for="knn-alpha-slider">Volume fraction alpha: <span id="knn-alpha-value">0.10</span></label>
+    <input id="knn-alpha-slider" type="range" min="0.01" max="0.50" step="0.01" value="0.10">
+  </div>
+  <div id="knn-curse-plot" style="width:100%;height:500px;"></div>
+</div>
+
+<script>
+(function(){
+  function draw(){
+    const alpha = parseFloat(document.getElementById('knn-alpha-slider').value);
+    document.getElementById('knn-alpha-value').innerText = alpha.toFixed(2);
+    const dims = [], side = [];
+    for(let d=1; d<=100; d++){
+      dims.push(d);
+      side.push(Math.pow(alpha, 1/d));
+    }
+    const trace = {x:dims, y:side, mode:'lines', type:'scatter', name:'required side length', line:{width:3}};
+    const traceRef = {x:[1,100], y:[1,1], mode:'lines', type:'scatter', name:'side length = 1', line:{dash:'dash'}};
+    Plotly.react('knn-curse-plot', [trace, traceRef], {
+      margin:{l:60,r:20,t:20,b:50},
+      xaxis:{title:'dimension d'}, yaxis:{title:'side length s', range:[0,1.05]},
+      legend:{orientation:'h'},
+      paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(0,0,0,0)'
+    }, {responsive:true});
+  }
+  document.getElementById('knn-alpha-slider').addEventListener('input', draw);
+  draw();
+})();
+</script>
+```
+
+## More on nearest-neighbor distances in high dimension
+
+Suppose $n$ points are uniformly sampled from $[0,1]^d$. In low dimension, the nearest neighbor of a point may be visibly close. In high dimension, distances concentrate: the nearest and farthest distances become more similar relative to the overall scale.
+
+For many high-dimensional datasets, raw Euclidean distance becomes less informative. This is one reason modern ML often uses learned representations. A CNN, RNN, transformer, or autoencoder can map raw data into an embedding space where neighborhoods are more meaningful.
+
+## Relationship with Bayes classification
+
+The optimal classifier under 0--1 loss is the Bayes classifier:
+
+$$
+h^*(x)=\arg\max_c P(Y=c\mid X=x).
+$$
+
+$k$-NN estimates these posterior probabilities locally:
+
+$$
+\widehat P(Y=c\mid X=x)
+=
+\frac{1}{k}\sum_{i\in\mathcal{N}_k(x)}\mathbf{1}\{y_i=c\}.
+$$
+
+Under appropriate assumptions, as the sample size $n\to\infty$, a carefully chosen $k=k_n$ with
+
+$$
+k_n\to\infty,
+\qquad
+\frac{k_n}{n}\to 0
+$$
+
+can lead to consistent classification. The first condition ensures the local class-frequency estimate averages enough observations. The second condition ensures the neighborhood remains local.
+
+This gives a useful intuition:
+
+- $k$ should grow with the dataset size;
+- but $k$ should not become a fixed fraction of the entire dataset.
+
+## Relationship with kernel methods and local averaging
+
+The $k$-NN regression estimate can be written as
+
+$$
+\widehat h(x_0)
+=
+\sum_{i=1}^n a_i(x_0)y_i,
+$$
+
+where
+
+$$
+a_i(x_0)=
+\begin{cases}
+1/k, & i\in\mathcal{N}_k(x_0),\\
+0, & \text{otherwise}.
+\end{cases}
+$$
+
+This looks like kernel smoothing, but the neighborhood is adaptive. Instead of fixing a radius, $k$-NN chooses the radius needed to include $k$ training points.
+
+Kernel regression uses weights such as
+
+$$
+a_i(x_0)
+\propto
+K\left(\frac{\|x_0-x_i\|}{h}\right),
+$$
+
+where $h$ is a bandwidth. $k$-NN uses a data-adaptive neighborhood size.
+
+## Practical issues
+
+### Ties
+
+Ties can occur when multiple points are at the same distance or when class votes are equal. Practical implementations need a tie-breaking rule. Common choices include:
+
+- choose the class with smaller label index;
+- choose the class with the smaller total distance;
+- use distance-weighted voting;
+- choose odd $k$ for binary classification.
+
+### Outliers
+
+When $k$ is small, outliers can strongly affect predictions. Larger $k$ and distance weighting can reduce this sensitivity.
+
+### Imbalanced classes
+
+If one class is much more frequent, majority voting can bias predictions toward the majority class. Possible remedies include:
+
+- stratified splitting and cross-validation;
+- class-weighted evaluation metrics;
+- balanced training data;
+- distance-weighted voting;
+- choosing threshold rules using estimated class probabilities.
+
+### Categorical variables
+
+Euclidean distance is not automatically meaningful for categorical variables. One-hot encoding can work, but the geometry may not match the problem. For mixed data types, specialized distances such as Gower distance may be more appropriate.
+
+### Missing values
+
+$k$-NN requires a way to compute distances. Missing values must be imputed or handled by a distance rule that can ignore missing coordinates.
+
+### Large datasets
+
+For very large datasets, naive $k$-NN prediction can be slow. Approximate nearest-neighbor search or embedding indexing may be necessary.
+
+## Python example 1: $k$-NN classification from scratch
+
+```{python}
+#| label: py-knn-classification-scratch
+#| message: false
+#| warning: false
+import numpy as np
+from collections import Counter
+
+rng = np.random.default_rng(7)
+
+X0 = rng.normal(loc=[0, 0], scale=0.6, size=(30, 2))
+X1 = rng.normal(loc=[2, 2], scale=0.6, size=(30, 2))
+X = np.vstack([X0, X1])
+y = np.array([0] * len(X0) + [1] * len(X1))
+
+def euclidean_distances(X_train, x0):
+    return np.sqrt(np.sum((X_train - x0) ** 2, axis=1))
+
+def knn_classify(X_train, y_train, x0, k=5):
+    distances = euclidean_distances(X_train, x0)
+    idx = np.argsort(distances)[:k]
+    votes = Counter(y_train[idx])
+    return votes.most_common(1)[0][0]
+
+x_new = np.array([1.4, 1.1])
+print("Prediction:", knn_classify(X, y, x_new, k=5))
+```
+
+## Python example 2: estimated class probabilities
+
+```{python}
+#| label: py-knn-probabilities-scratch
+import numpy as np
+
+def knn_class_proba(X_train, y_train, x0, k=7):
+    classes = np.unique(y_train)
+    distances = np.sqrt(np.sum((X_train - x0) ** 2, axis=1))
+    idx = np.argsort(distances)[:k]
+    probs = {}
+    for c in classes:
+        probs[c] = np.mean(y_train[idx] == c)
+    return probs
+
+print(knn_class_proba(X, y, x_new, k=7))
+```
+
+This implements
+
+$$
+\widehat P(Y=c\mid X=x_0)
+=
+\frac{1}{k}\sum_{i\in\mathcal{N}_k(x_0)}\mathbf{1}\{y_i=c\}.
+$$
+
+## Python example 3: $k$-NN regression from scratch
+
+```{python}
+#| label: py-knn-regression-scratch
+#| message: false
+#| warning: false
+import numpy as np
+import matplotlib.pyplot as plt
+
+rng = np.random.default_rng(12)
+X_train = np.linspace(0, 10, 45).reshape(-1, 1)
+y_train = np.sin(X_train[:, 0]) + 0.25 * rng.normal(size=45)
+
+X_grid = np.linspace(0, 10, 300).reshape(-1, 1)
+
+def knn_regress(X_train, y_train, X_test, k=5):
+    preds = []
+    for x0 in X_test:
+        distances = np.sqrt(np.sum((X_train - x0) ** 2, axis=1))
+        idx = np.argsort(distances)[:k]
+        preds.append(np.mean(y_train[idx]))
+    return np.array(preds)
+
+for k in [1, 5, 15]:
+    y_pred = knn_regress(X_train, y_train, X_grid, k=k)
+    plt.plot(X_grid[:, 0], y_pred, label=f"k={k}")
+
+plt.scatter(X_train[:, 0], y_train, s=20, alpha=0.7, label="data")
+plt.xlabel("x")
+plt.ylabel("prediction")
+plt.title("k-NN regression from scratch")
+plt.legend()
+plt.show()
+```
+
+## Python example 4: leakage-safe `scikit-learn` pipeline
+
+```{python}
+#| label: py-knn-sklearn-pipeline
+#| message: false
+#| warning: false
+from sklearn.datasets import load_breast_cancer
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.metrics import accuracy_score, classification_report
+
+X, y = load_breast_cancer(return_X_y=True)
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y,
+    test_size=0.25,
+    random_state=0,
+    stratify=y
+)
+
+model = Pipeline([
+    ("scale", StandardScaler()),
+    ("knn", KNeighborsClassifier(n_neighbors=7))
+])
+
+model.fit(X_train, y_train)
+y_pred = model.predict(X_test)
+
+print("Accuracy:", accuracy_score(y_test, y_pred))
+print(classification_report(y_test, y_pred))
+```
+
+The `StandardScaler` is fitted only on the training data because it is inside the pipeline.
+
+## Python example 5: choosing $k$ by cross-validation
+
+```{python}
+#| label: py-knn-cross-validation
+#| message: false
+#| warning: false
+from sklearn.model_selection import GridSearchCV, StratifiedKFold
+
+pipe = Pipeline([
+    ("scale", StandardScaler()),
+    ("knn", KNeighborsClassifier())
+])
+
+param_grid = {
+    "knn__n_neighbors": [1, 3, 5, 7, 9, 11, 15, 21],
+    "knn__weights": ["uniform", "distance"],
+    "knn__p": [1, 2]
+}
+
+cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=0)
+
+search = GridSearchCV(
+    pipe,
+    param_grid=param_grid,
+    cv=cv,
+    scoring="balanced_accuracy",
+    n_jobs=-1
+)
+
+search.fit(X_train, y_train)
+
+print("Best parameters:", search.best_params_)
+print("Best CV score:", search.best_score_)
+print("Test score:", search.score(X_test, y_test))
+```
+
+This grid search compares uniform voting, distance-weighted voting, Manhattan distance, Euclidean distance, and different values of $k$.
+
+## Python example 6: why scaling matters
+
+```{python}
+#| label: py-knn-scaling-matters
+#| message: false
+#| warning: false
+from sklearn.datasets import make_classification
+from sklearn.model_selection import cross_val_score
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import Pipeline
+import numpy as np
+
+X_sim, y_sim = make_classification(
+    n_samples=400,
+    n_features=2,
+    n_redundant=0,
+    n_informative=2,
+    n_clusters_per_class=1,
+    class_sep=1.2,
+    random_state=2
+)
+
+# Artificially rescale one feature.
+X_bad_scale = X_sim.copy()
+X_bad_scale[:, 1] *= 1000
+
+knn_raw = KNeighborsClassifier(n_neighbors=7)
+knn_scaled = Pipeline([
+    ("scale", StandardScaler()),
+    ("knn", KNeighborsClassifier(n_neighbors=7))
+])
+
+raw_scores = cross_val_score(knn_raw, X_bad_scale, y_sim, cv=5)
+scaled_scores = cross_val_score(knn_scaled, X_bad_scale, y_sim, cv=5)
+
+print("Raw feature scale CV accuracy:", raw_scores.mean())
+print("Standardized CV accuracy:", scaled_scores.mean())
+```
+
+When one coordinate is numerically huge, Euclidean distance mostly measures that coordinate. Standardization repairs this problem when standardized coordinates are appropriate.
+
+## Python example 7: distance-weighted $k$-NN regression
+
+```{python}
+#| label: py-knn-distance-weighted-regression
+#| message: false
+#| warning: false
+from sklearn.neighbors import KNeighborsRegressor
+from sklearn.metrics import mean_squared_error
+
+rng = np.random.default_rng(21)
+Xr = np.sort(rng.uniform(0, 10, size=120)).reshape(-1, 1)
+yr = np.sin(Xr[:, 0]) + 0.35 * rng.normal(size=120)
+
+Xr_train, Xr_test, yr_train, yr_test = train_test_split(
+    Xr, yr,
+    test_size=0.25,
+    random_state=1
+)
+
+models = {
+    "uniform": KNeighborsRegressor(n_neighbors=9, weights="uniform"),
+    "distance": KNeighborsRegressor(n_neighbors=9, weights="distance")
+}
+
+for name, reg in models.items():
+    reg.fit(Xr_train, yr_train)
+    pred = reg.predict(Xr_test)
+    rmse = mean_squared_error(yr_test, pred, squared=False)
+    print(name, "RMSE:", rmse)
+```
+
+## Python example 8: the curse of dimensionality simulation
+
+```{python}
+#| label: py-knn-curse-simulation
+#| message: false
+#| warning: false
+import numpy as np
+import pandas as pd
+
+rng = np.random.default_rng(4)
+rows = []
+
+for d in [1, 2, 5, 10, 20, 50, 100]:
+    Xd = rng.uniform(size=(1000, d))
+    x0 = rng.uniform(size=d)
+    distances = np.sqrt(np.sum((Xd - x0) ** 2, axis=1))
+    rows.append({
+        "dimension": d,
+        "nearest": distances.min(),
+        "median": np.median(distances),
+        "farthest": distances.max(),
+        "nearest/farthest": distances.min() / distances.max()
+    })
+
+pd.DataFrame(rows)
+```
+
+The absolute distances grow with dimension, and relative differences between near and far points often become less useful.
+
+## Python example 9: $k$-NN on learned or engineered features
+
+For image projects, raw pixel $k$-NN can be a useful baseline, but it often performs worse than CNNs. A stronger baseline is to use embeddings from a trained model and then apply $k$-NN in the embedding space.
+
+```{python}
+#| label: py-knn-embeddings-template
+#| eval: false
+# Suppose Z_train and Z_test are learned embeddings from a CNN, transformer, or PCA model.
+# Each row is the embedding vector for one example.
+
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.metrics import classification_report
+
+embedding_knn = Pipeline([
+    ("scale", StandardScaler()),
+    ("knn", KNeighborsClassifier(n_neighbors=5, metric="cosine"))
+])
+
+embedding_knn.fit(Z_train, y_train)
+pred = embedding_knn.predict(Z_test)
+print(classification_report(y_test, pred))
+```
+
+This is a useful project strategy:
+
+1. compare raw-feature $k$-NN;
+2. compare PCA-feature $k$-NN;
+3. compare CNN-embedding $k$-NN;
+4. compare end-to-end CNN classification.
+
+## Comparison with earlier models
+
+### $k$-NN versus linear regression
+
+Linear regression fits a global linear model:
+
+$$
+\widehat h(x)=\widehat\theta_0+\widehat\theta^Tx.
+$$
+
+$k$-NN regression fits a local average:
+
+$$
+\widehat h(x)=\frac{1}{k}\sum_{i\in\mathcal{N}_k(x)}y_i.
+$$
+
+Linear regression has strong structure and can extrapolate. $k$-NN is flexible but usually poor at extrapolation.
+
+### $k$-NN versus logistic regression
+
+Logistic regression uses a linear decision boundary in the original feature space unless we add nonlinear features. $k$-NN can create nonlinear decision boundaries automatically, but it depends heavily on the metric and feature representation.
+
+### $k$-NN versus neural networks
+
+Neural networks learn a representation and a decision rule. $k$-NN usually assumes the representation is already good. In modern workflows, these can be combined: use a neural network to learn embeddings, then use $k$-NN in embedding space.
+
+### $k$-NN versus tree methods
+
+Trees split the feature space into rectangular regions. $k$-NN creates neighborhoods based on distances. Trees can handle mixed feature scales better than $k$-NN, but $k$-NN can be more natural when a meaningful metric is available.
+
+## AI-assisted learning component
+
+AI tools can help with $k$-NN, but they often miss the most important practical details: scaling, leakage, metric choice, and computational cost.
+
+### Good prompt for conceptual understanding
+
+> I am studying $k$-nearest neighbors for an applied mathematics machine-learning course. Explain the method for regression and classification using notation $\mathcal{N}_k(x_0)$. Then explain how $k$ controls the bias--variance tradeoff and why feature scaling matters. Include one small numerical example.
+
+### Good prompt for debugging code
+
+> Here is my `scikit-learn` pipeline for $k$-NN. Check whether preprocessing is leakage-safe, whether the scaler is inside cross-validation, whether the metric is appropriate, and whether the parameter grid names are correct for `GridSearchCV`.
+
+### Prompt for comparing project baselines
+
+> I am building a CNN image-classification project. Suggest a fair baseline comparison using raw pixels, PCA features, CNN embeddings, and $k$-NN. Explain what should be fit only on the training set.
+
+### Verification checklist
+
+When AI gives a $k$-NN solution, check:
+
+1. Are distances computed between the test point and training points, not among test points?
+2. Is feature scaling fitted only on training folds?
+3. Is $k$ chosen by validation or cross-validation, not by test-set performance?
+4. Are labels excluded from the feature matrix?
+5. Is the distance metric appropriate for the data type?
+6. Are class probabilities computed as local vote fractions or weighted vote fractions?
+7. Are ties handled?
+8. Is the computational cost acceptable?
+
+::: {.callout-warning}
+## Common AI mistake
+
+AI-generated code often standardizes the full feature matrix before train-test splitting. This creates data leakage. Always use a pipeline.
+:::
+
+## Mini-project ideas
+
+### Project 1: $k$-NN as an image baseline
+
+Use a small image dataset. Compare:
+
+1. raw pixel $k$-NN;
+2. PCA + $k$-NN;
+3. CNN embedding + $k$-NN;
+4. end-to-end CNN.
+
+Discuss how representation changes nearest-neighbor quality.
+
+### Project 2: Distance metrics for text embeddings
+
+Use sentence embeddings for short documents. Compare Euclidean distance, cosine distance, and logistic regression on embeddings.
+
+### Project 3: Medical or biological classification
+
+Use a tabular dataset with standardized features. Compare logistic regression, LDA/QDA, $k$-NN, random forests, and neural networks. Use balanced accuracy and ROC-AUC if classes are imbalanced.
+
+### Project 4: Local model interpretation
+
+For selected test points, inspect their nearest neighbors and explain why the model predicted the label. This can be useful in applied settings where examples are more interpretable than coefficients.
+
+## Exercises
+
+### Conceptual exercises
+
+1. Explain why $k$-NN is called a non-parametric method.
+2. Explain why feature scaling is important for Euclidean-distance $k$-NN.
+3. Compare $k=1$ and $k=n$ for classification and regression.
+4. Give an example where Euclidean distance is a poor similarity measure.
+5. Explain why $k$-NN is usually poor at extrapolation.
+6. Explain how $k$-NN can be used with CNN embeddings.
+7. Explain why high-dimensional data can make nearest neighbors less meaningful.
+
+### Mathematical exercises
+
+1. Let $x_0\in\mathbb{R}^d$ and let $\mathcal{N}_k(x_0)$ be the set of $k$ nearest training points. Derive the $k$-NN regression estimate as a weighted average with weights $a_i(x_0)\in\{0,1/k\}$.
+
+2. For binary classification, show that majority vote is equivalent to predicting class $1$ when
+
+$$
+\widehat P(Y=1\mid X=x_0)>\frac{1}{2}.
+$$
+
+3. Suppose $X\in[0,1]^d$ and a cube-shaped neighborhood has side length $s$. Derive the side length needed to capture volume fraction $\alpha$.
+
+4. Let $d_M(x,z)=\sqrt{(x-z)^TS^{-1}(x-z)}$. Show that if $S=I$, Mahalanobis distance becomes Euclidean distance.
+
+5. For $k=n$, show that $k$-NN regression predicts the sample mean for every test point.
+
+6. Suppose $k_n\to\infty$ and $k_n/n\to 0$. Explain the intuition behind these two conditions for consistency.
+
+### Coding exercises
+
+1. Implement $k$-NN classification from scratch using NumPy. Test it on a two-dimensional synthetic dataset.
+2. Implement distance-weighted $k$-NN regression from scratch.
+3. Use `GridSearchCV` to tune `n_neighbors`, `weights`, and `p` for a classification dataset.
+4. Create a plot of validation accuracy versus $k$.
+5. Simulate random points in dimensions $d=2,10,50,100$ and compare nearest-neighbor distances.
+6. Compare raw-pixel $k$-NN and PCA-feature $k$-NN on a small image dataset.
+
+## Project connection
+
+Even if a final project uses CNNs, RNNs, or transformers, $k$-NN is still valuable.
+
+First, it is an excellent baseline. If a complicated model does not beat $k$-NN, then the complicated model may not be necessary.
+
+Second, $k$-NN can help evaluate representations. If nearest neighbors in embedding space have the same label or similar semantic meaning, then the representation is likely useful.
+
+Third, nearest-neighbor examples are interpretable. In presentations, showing the nearest training examples for a prediction can help an audience understand the model's behavior.
+
+For CNN projects, a strong project report might include:
+
+1. logistic regression on flattened pixels;
+2. $k$-NN on flattened pixels;
+3. PCA + $k$-NN;
+4. CNN embedding + $k$-NN;
+5. end-to-end CNN.
+
+This sequence demonstrates the value of representation learning.
+
+## Chapter summary
+
+$k$-nearest neighbors is one of the simplest machine-learning methods, but it teaches several essential lessons.
+
+- Prediction can be local rather than global.
+- The geometry of the feature space matters.
+- Feature scaling is not optional for distance-based models.
+- The number of neighbors $k$ controls bias and variance.
+- Cross-validation is the standard way to choose $k$.
+- High-dimensional data can make nearest neighbors less meaningful.
+- Learned embeddings can make nearest neighbors meaningful again.
+- $k$-NN is a useful baseline and interpretability tool for modern ML projects.
+
+The next chapter studies tree-based methods. Like $k$-NN, trees create nonlinear prediction rules. But instead of using metric neighborhoods, trees recursively split the feature space into regions.

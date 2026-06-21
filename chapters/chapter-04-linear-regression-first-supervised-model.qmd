@@ -1,0 +1,1308 @@
+# Linear Regression: The First Supervised Model
+
+::: {.ml-note}
+**Source lecture-note connection:** This chapter follows the main ideas of **Section 2 Linear Regression**: house-price prediction, simple and multiple linear regression, the design matrix, least-squares fitting, and the matrix form of the normal equations. It also prepares later chapters on linear-regression assumptions, regularization, gradient descent, logistic regression, neural networks, and model evaluation.
+:::
+
+## Chapter overview
+
+Linear regression is the first major supervised-learning model in this course. It is simple enough to solve exactly, but rich enough to introduce many ideas that appear throughout machine learning:
+
+$$
+\text{data} \quad \longrightarrow \quad
+\text{linear model} \quad \longrightarrow \quad
+\text{squared loss} \quad \longrightarrow \quad
+\text{least squares} \quad \longrightarrow \quad
+\text{prediction}.
+$$
+
+The model looks modest:
+
+$$
+h_\theta(x)=\theta_0+\theta_1x_1+\cdots+\theta_dx_d.
+$$
+
+But this formula introduces almost everything we need later:
+
+- a parameter vector $\theta$;
+- a design matrix $X$;
+- a prediction vector $\widehat{y}=X\theta$;
+- a residual vector $r=y-X\theta$;
+- an objective function $J(\theta)=\|X\theta-y\|_2^2$;
+- an optimization problem $\widehat{\theta}=\arg\min_\theta J(\theta)$;
+- a training algorithm;
+- a prediction rule for new data.
+
+Linear regression will later be extended in several directions. Ridge and LASSO add penalties. Logistic regression uses a linear score for classification. Neural networks compose many affine maps and nonlinear activation functions. PCA and least squares share projection geometry. Gradient descent is first easiest to understand on linear and logistic models.
+
+::: {.callout-important}
+Linear regression is not only a formula. It is a complete learning system: data representation, hypothesis class, loss function, optimization method, prediction rule, and diagnostic procedure.
+:::
+
+## Learning goals
+
+After studying this chapter, students should be able to:
+
+1. formulate simple and multiple linear regression as supervised learning problems;
+2. construct a design matrix with an intercept column;
+3. write the prediction vector in the form $\widehat{y}=X\theta$;
+4. define residuals, RSS, MSE, RMSE, and empirical risk for regression;
+5. derive the normal equations from the least-squares objective;
+6. solve least-squares problems using normal equations, `np.linalg.lstsq`, and `scikit-learn`;
+7. interpret coefficients carefully, including units and the meaning of an intercept;
+8. use train/test splits to evaluate prediction rather than only training fit;
+9. diagnose common mistakes such as shape errors, leakage, scaling problems, and extrapolation;
+10. use AI tools to check algebra and code while preserving mathematical verification.
+
+## Motivating example: house-price prediction
+
+Suppose we have data from houses sold in a city. For each house, we observe features such as:
+
+$$
+\text{beds},\quad \text{baths},\quad \text{square feet},\quad \text{lot size},\quad \text{year built},\quad \text{location},
+$$
+
+and a response variable
+
+$$
+y=\text{price}.
+$$
+
+A first regression question is:
+
+> If a house has $x$ square feet of living space, can we predict its price?
+
+A simple linear model assumes
+
+$$
+\widehat{\text{price}}=\theta_0+\theta_1\cdot \text{square feet}.
+$$
+
+A richer model could use several features:
+
+$$
+\widehat{\text{price}}
+=\theta_0
++\theta_1\cdot \text{square feet}
++\theta_2\cdot \text{lot size}
++\theta_3\cdot \text{beds}
++\theta_4\cdot \text{baths}
++\theta_5\cdot \text{year built}.
+$$
+
+This example is useful because it immediately forces us to ask several machine-learning questions.
+
+- Which features should be used?
+- Are the features numerical or categorical?
+- What are the units?
+- Is the relation approximately linear?
+- Is the training set representative of future houses?
+- How should we measure prediction error?
+- How do we know whether a model is overfitting?
+- Can we explain the prediction to a nontechnical audience?
+
+::: {.ai-box}
+**AI-assisted study prompt:**
+
+"I am learning linear regression from a house-price example. Explain the problem using the template data → model → loss → optimization → prediction. Then list three assumptions that might fail in real estate data. Do not use advanced methods yet."
+
+**Verification rule:**
+
+After reading the answer, identify the data matrix $X$, response vector $y$, parameter vector $\theta$, and prediction vector $\widehat{y}$. If these objects are missing, the explanation is incomplete.
+:::
+
+## Data notation
+
+A supervised regression dataset has the form
+
+$$
+\mathcal{D}_n=\{(x^{(i)},y^{(i)})\}_{i=1}^n,
+$$
+
+where
+
+$$
+x^{(i)}=\begin{bmatrix}
+x_1^{(i)}\\
+x_2^{(i)}\\
+\vdots\\
+x_d^{(i)}
+\end{bmatrix}\in\mathbb{R}^d,
+\qquad
+y^{(i)}\in\mathbb{R}.
+$$
+
+Here $n$ is the number of observations and $d$ is the number of input features.
+
+To include an intercept, we augment each feature vector by placing a $1$ in the first coordinate:
+
+$$
+\widetilde{x}^{(i)}=\begin{bmatrix}
+1\\
+x_1^{(i)}\\
+x_2^{(i)}\\
+\vdots\\
+x_d^{(i)}
+\end{bmatrix}\in\mathbb{R}^{d+1}.
+$$
+
+The design matrix is
+
+$$
+X=
+\begin{bmatrix}
+1 & x_1^{(1)} & x_2^{(1)} & \cdots & x_d^{(1)}\\
+1 & x_1^{(2)} & x_2^{(2)} & \cdots & x_d^{(2)}\\
+\vdots & \vdots & \vdots & \ddots & \vdots\\
+1 & x_1^{(n)} & x_2^{(n)} & \cdots & x_d^{(n)}
+\end{bmatrix}
+\in\mathbb{R}^{n\times(d+1)}.
+$$
+
+The response vector is
+
+$$
+y=
+\begin{bmatrix}
+y^{(1)}\\
+y^{(2)}\\
+\vdots\\
+y^{(n)}
+\end{bmatrix}\in\mathbb{R}^n.
+$$
+
+The parameter vector is
+
+$$
+\theta=
+\begin{bmatrix}
+\theta_0\\
+\theta_1\\
+\vdots\\
+\theta_d
+\end{bmatrix}\in\mathbb{R}^{d+1}.
+$$
+
+Then all training predictions are stored in one vector:
+
+$$
+\widehat{y}=X\theta\in\mathbb{R}^n.
+$$
+
+::: {.math-anchor}
+**Shape check for linear regression**
+
+$$
+X\in\mathbb{R}^{n\times(d+1)},
+\qquad
+\theta\in\mathbb{R}^{d+1},
+\qquad
+X\theta\in\mathbb{R}^{n},
+\qquad
+y\in\mathbb{R}^{n}.
+$$
+
+The subtraction $X\theta-y$ is valid because both vectors are in $\mathbb{R}^n$.
+:::
+
+## Simple linear regression
+
+In simple linear regression, there is one feature $x\in\mathbb{R}$ and one response $y\in\mathbb{R}$. The model is
+
+$$
+h_\theta(x)=\theta_0+\theta_1x.
+$$
+
+For observation $i$, the prediction is
+
+$$
+\widehat{y}^{(i)}=\theta_0+\theta_1x^{(i)}.
+$$
+
+The residual is
+
+$$
+r^{(i)}=y^{(i)}-\widehat{y}^{(i)}.
+$$
+
+The residual is positive if the model underpredicts and negative if the model overpredicts.
+
+The residual sum of squares is
+
+$$
+\operatorname{RSS}(\theta_0,\theta_1)
+=\sum_{i=1}^n \left(y^{(i)}-\theta_0-\theta_1x^{(i)}\right)^2.
+$$
+
+The least-squares estimate is
+
+$$
+(\widehat{\theta}_0,\widehat{\theta}_1)
+=\arg\min_{\theta_0,\theta_1}
+\sum_{i=1}^n \left(y^{(i)}-\theta_0-\theta_1x^{(i)}\right)^2.
+$$
+
+### Closed-form formula in the simple case
+
+For simple linear regression with an intercept, define
+
+$$
+\bar{x}=\frac{1}{n}\sum_{i=1}^n x^{(i)},
+\qquad
+\bar{y}=\frac{1}{n}\sum_{i=1}^n y^{(i)}.
+$$
+
+Then
+
+$$
+\widehat{\theta}_1
+=
+\frac{\sum_{i=1}^n (x^{(i)}-\bar{x})(y^{(i)}-\bar{y})}
+{\sum_{i=1}^n (x^{(i)}-\bar{x})^2},
+$$
+
+and
+
+$$
+\widehat{\theta}_0=\bar{y}-\widehat{\theta}_1\bar{x}.
+$$
+
+This formula has a useful interpretation:
+
+$$
+\widehat{\theta}_1
+=\frac{\text{sample covariance between }x\text{ and }y}
+{\text{sample variance of }x}
+$$
+
+up to the same normalization convention in numerator and denominator.
+
+::: {.callout-note}
+The slope measures the predicted change in $y$ per one-unit increase in $x$. In the house-price example, if $x$ is square feet and $y$ is price in dollars, then $\theta_1$ has units dollars per square foot.
+:::
+
+## Multiple linear regression
+
+In multiple linear regression, each observation has $d$ features and the model is
+
+$$
+h_\theta(x)=\theta_0+\theta_1x_1+\theta_2x_2+\cdots+\theta_dx_d.
+$$
+
+Using the augmented vector $\widetilde{x}=(1,x_1,\dots,x_d)^T$, we can write this compactly as
+
+$$
+h_\theta(x)=\theta^T\widetilde{x}.
+$$
+
+For all training observations at once:
+
+$$
+\widehat{y}=X\theta.
+$$
+
+The residual vector is
+
+$$
+r=y-\widehat{y}=y-X\theta.
+$$
+
+The residual sum of squares is
+
+$$
+\operatorname{RSS}(\theta)=\sum_{i=1}^n (y^{(i)}-h_\theta(x^{(i)}))^2
+=\|y-X\theta\|_2^2.
+$$
+
+Equivalently,
+
+$$
+\operatorname{RSS}(\theta)=(y-X\theta)^T(y-X\theta).
+$$
+
+Many texts write the squared-error objective as
+
+$$
+J(\theta)=\frac{1}{2n}\|X\theta-y\|_2^2.
+$$
+
+The factors $1/n$ or $1/(2n)$ do not change the minimizer. They are included because:
+
+- $1/n$ turns total error into average error;
+- $1/2$ cancels the factor $2$ when differentiating.
+
+## Least squares as empirical risk minimization
+
+For regression with squared loss,
+
+$$
+L(\widehat{y},y)=(\widehat{y}-y)^2.
+$$
+
+The empirical risk is
+
+$$
+\widehat{R}_n(h_\theta)
+=\frac{1}{n}\sum_{i=1}^n L(h_\theta(x^{(i)}),y^{(i)})
+=\frac{1}{n}\sum_{i=1}^n (h_\theta(x^{(i)})-y^{(i)})^2.
+$$
+
+Thus linear regression with squared loss is empirical risk minimization over a linear hypothesis class:
+
+$$
+\widehat{\theta}
+=\arg\min_{\theta\in\mathbb{R}^{d+1}}
+\widehat{R}_n(h_\theta).
+$$
+
+Equivalently,
+
+$$
+\widehat{\theta}
+=\arg\min_{\theta\in\mathbb{R}^{d+1}}
+\|X\theta-y\|_2^2.
+$$
+
+This is one of the central examples in machine learning because the model class, loss, and optimizer are all explicit.
+
+## Deriving the normal equations
+
+We now derive the normal equations. Start from
+
+$$
+J(\theta)=\|X\theta-y\|_2^2=(X\theta-y)^T(X\theta-y).
+$$
+
+Expand the expression:
+
+$$
+J(\theta)
+=\theta^TX^TX\theta-2y^TX\theta+y^Ty.
+$$
+
+The gradient with respect to $\theta$ is
+
+$$
+\nabla_\theta J(\theta)=2X^TX\theta-2X^Ty.
+$$
+
+At a critical point,
+
+$$
+\nabla_\theta J(\theta)=0.
+$$
+
+Therefore,
+
+$$
+2X^TX\theta-2X^Ty=0.
+$$
+
+Dividing by $2$ gives the normal equations:
+
+::: {.math-anchor}
+$$
+X^TX\widehat{\theta}=X^Ty.
+$$
+:::
+
+If $X^TX$ is invertible, then
+
+$$
+\widehat{\theta}=(X^TX)^{-1}X^Ty.
+$$
+
+This formula is important theoretically, but in numerical computation we usually prefer more stable methods such as QR decomposition, SVD, or `np.linalg.lstsq`.
+
+::: {.callout-warning}
+Do not automatically compute `(X.T @ X)^(-1) @ X.T @ y` in serious numerical work. The matrix $X^TX$ can be ill-conditioned or singular. Use `np.linalg.lstsq`, QR, SVD, or regularization when appropriate.
+:::
+
+## Geometric meaning: projection onto a column space
+
+The prediction vector $X\widehat{\theta}$ lies in the column space of $X$:
+
+$$
+X\widehat{\theta}\in \operatorname{Col}(X).
+$$
+
+Least squares chooses the vector in $\operatorname{Col}(X)$ closest to $y$:
+
+$$
+X\widehat{\theta}
+=\operatorname{proj}_{\operatorname{Col}(X)}(y).
+$$
+
+The residual vector is
+
+$$
+\widehat{r}=y-X\widehat{\theta}.
+$$
+
+At the least-squares solution, the residual is orthogonal to every column of $X$:
+
+$$
+X^T\widehat{r}=0.
+$$
+
+Since $\widehat{r}=y-X\widehat{\theta}$, this becomes
+
+$$
+X^T(y-X\widehat{\theta})=0,
+$$
+
+which is exactly
+
+$$
+X^TX\widehat{\theta}=X^Ty.
+$$
+
+So the normal equations have both a calculus interpretation and a geometry interpretation.
+
+## Probabilistic interpretation: Gaussian noise and MLE
+
+Linear regression can also be motivated probabilistically. Suppose
+
+$$
+Y=\theta^T\widetilde{X}+\epsilon,
+$$
+
+where
+
+$$
+\epsilon\sim N(0,\sigma^2).
+$$
+
+Then
+
+$$
+Y\mid X=x\sim N(\theta^T\widetilde{x},\sigma^2).
+$$
+
+For independent observations, the likelihood is
+
+$$
+L(\theta,\sigma^2)
+=\prod_{i=1}^n
+\frac{1}{\sqrt{2\pi\sigma^2}}
+\exp\left(
+-\frac{(y^{(i)}-\theta^T\widetilde{x}^{(i)})^2}{2\sigma^2}
+\right).
+$$
+
+The log-likelihood is
+
+$$
+\ell(\theta,\sigma^2)
+= -\frac{n}{2}\log(2\pi\sigma^2)
+-\frac{1}{2\sigma^2}\sum_{i=1}^n
+(y^{(i)}-\theta^T\widetilde{x}^{(i)})^2.
+$$
+
+For fixed $\sigma^2$, maximizing this log-likelihood over $\theta$ is equivalent to minimizing
+
+$$
+\sum_{i=1}^n
+(y^{(i)}-\theta^T\widetilde{x}^{(i)})^2.
+$$
+
+Thus, under independent Gaussian noise with constant variance, least squares is also maximum likelihood estimation.
+
+::: {.callout-note}
+This probabilistic viewpoint will be expanded in the chapter on linear-regression assumptions and diagnostics. For now, remember the central connection: **Gaussian noise + linear mean model + independent observations + constant variance** leads to least squares.
+:::
+
+## Prediction for new data
+
+After training, the fitted parameter vector is $\widehat{\theta}$. For a new input
+
+$$
+x_*=\begin{bmatrix}x_{*,1}\\ \vdots \\ x_{*,d}\end{bmatrix},
+$$
+
+we augment it as
+
+$$
+\widetilde{x}_*=\begin{bmatrix}1\\x_{*,1}\\ \vdots \\ x_{*,d}\end{bmatrix}.
+$$
+
+The prediction is
+
+$$
+\widehat{y}_*=\widehat{\theta}^T\widetilde{x}_*.
+$$
+
+For $m$ new observations, we form a test design matrix $X_{\text{new}}\in\mathbb{R}^{m\times(d+1)}$ and compute
+
+$$
+\widehat{y}_{\text{new}}=X_{\text{new}}\widehat{\theta}.
+$$
+
+## Training error and test error
+
+The training MSE is
+
+$$
+\operatorname{MSE}_{\text{train}}
+=\frac{1}{n_{\text{train}}}\|X_{\text{train}}\widehat{\theta}-y_{\text{train}}\|_2^2.
+$$
+
+The test MSE is
+
+$$
+\operatorname{MSE}_{\text{test}}
+=\frac{1}{n_{\text{test}}}\|X_{\text{test}}\widehat{\theta}-y_{\text{test}}\|_2^2.
+$$
+
+A model can fit the training data well but still perform poorly on new data. This is why later chapters emphasize train/test splitting, cross-validation, bias-variance tradeoff, and regularization.
+
+The root mean squared error is
+
+$$
+\operatorname{RMSE}=\sqrt{\operatorname{MSE}}.
+$$
+
+RMSE has the same units as the response variable. For house prices, RMSE is measured in dollars, which is often easier to explain than MSE.
+
+## Coefficient interpretation
+
+In the model
+
+$$
+h_\theta(x)=\theta_0+\theta_1x_1+\cdots+\theta_dx_d,
+$$
+
+the coefficient $\theta_j$ is interpreted as the predicted change in $y$ for a one-unit increase in $x_j$, holding all other features fixed.
+
+This phrase **holding all other features fixed** is important. In multiple regression, coefficients are not simply pairwise correlations. They are partial effects after accounting for the other variables in the model.
+
+Example:
+
+$$
+\widehat{\text{price}}
+=\theta_0
++\theta_1\cdot \text{square feet}
++\theta_2\cdot \text{lot size}
++\theta_3\cdot \text{beds}.
+$$
+
+The coefficient $\theta_3$ estimates the effect of one more bedroom while square feet and lot size are held fixed. This can be very different from comparing all houses with different numbers of bedrooms, because larger houses often have both more bedrooms and more square feet.
+
+::: {.callout-warning}
+A regression coefficient is not automatically causal. If the data are observational, then confounding variables, selection bias, and omitted variables may affect the interpretation.
+:::
+
+## Categorical features and one-hot encoding
+
+Real datasets often contain categorical variables such as location. Suppose the location is one of
+
+$$
+\{\text{Newton},\text{Newton Center},\text{West Newton},\text{Auburndale}\}.
+$$
+
+A linear model cannot directly multiply a coefficient by the word `Newton Center`. We convert the categorical variable into indicator variables. For example:
+
+$$
+\mathbb{I}\{\text{location = Newton Center}\},
+\qquad
+\mathbb{I}\{\text{location = West Newton}\},
+\qquad
+\mathbb{I}\{\text{location = Auburndale}\}.
+$$
+
+One category is usually kept as a reference category. If Newton is the reference category, then the intercept corresponds to Newton, and the location coefficients represent adjustments relative to Newton.
+
+::: {.callout-important}
+When using an intercept, do not include all $K$ indicator columns for a categorical variable with $K$ categories. This creates perfect collinearity. Use $K-1$ dummy variables or use a software option that drops one category automatically.
+:::
+
+## Feature scaling
+
+Linear regression can be fitted without scaling, but scaling is often useful for interpretation, numerical stability, and comparison with regularized models.
+
+For a feature $x_j$, standardization uses
+
+$$
+z_j=\frac{x_j-\mu_j}{s_j},
+$$
+
+where $\mu_j$ is the training mean and $s_j$ is the training standard deviation.
+
+Scaling must be learned from the training data only. If test-set information is used to compute scaling constants, then information leaks from the test set into training.
+
+The leakage-safe workflow is:
+
+1. split into training and test sets;
+2. compute preprocessing constants using only the training set;
+3. transform the training set;
+4. transform the test set using the training constants;
+5. fit the model on the transformed training set;
+6. evaluate on the transformed test set.
+
+## Interactive example 1: fitting a line
+
+The following interactive block uses Plotly from the global book header. It does **not** load Plotly.js again. Move the slope and intercept sliders to see how the line, residuals, and RSS change.
+
+<div id="ch04-line-fit-controls" class="interactive-panel">
+  <label>Intercept $\theta_0$: <span id="ch04-intercept-value">50</span></label>
+  <input id="ch04-intercept" type="range" min="-50" max="150" step="1" value="50" style="width:100%;">
+  <label>Slope $\theta_1$: <span id="ch04-slope-value">8</span></label>
+  <input id="ch04-slope" type="range" min="0" max="20" step="0.2" value="8" style="width:100%;">
+  <div id="ch04-rss-output" style="font-weight:600; margin-top:0.5rem;"></div>
+</div>
+<div id="ch04-line-fit-plot" style="width:100%;height:520px;"></div>
+
+<script>
+(function(){
+  function ready(fn){ if(document.readyState !== "loading") fn(); else document.addEventListener("DOMContentLoaded", fn); }
+  ready(function(){
+    const plot = document.getElementById("ch04-line-fit-plot");
+    const b0Slider = document.getElementById("ch04-intercept");
+    const b1Slider = document.getElementById("ch04-slope");
+    const b0Value = document.getElementById("ch04-intercept-value");
+    const b1Value = document.getElementById("ch04-slope-value");
+    const rssOutput = document.getElementById("ch04-rss-output");
+    if(!plot || !window.Plotly){ if(plot){ plot.innerHTML = "<p>Plotly.js did not load. Check the global Plotly header.</p>"; } return; }
+
+    const x = [6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28];
+    const y = [102, 111, 132, 139, 161, 168, 191, 205, 218, 237, 260, 271];
+
+    function draw(){
+      const b0 = parseFloat(b0Slider.value);
+      const b1 = parseFloat(b1Slider.value);
+      b0Value.textContent = b0.toFixed(0);
+      b1Value.textContent = b1.toFixed(1);
+      const yhat = x.map(v => b0 + b1*v);
+      const residualLinesX = [];
+      const residualLinesY = [];
+      let rss = 0;
+      for(let i=0;i<x.length;i++){
+        residualLinesX.push(x[i], x[i], null);
+        residualLinesY.push(y[i], yhat[i], null);
+        rss += Math.pow(y[i]-yhat[i], 2);
+      }
+      const gridX = [];
+      for(let v=5; v<=30; v+=0.25){ gridX.push(v); }
+      const gridY = gridX.map(v => b0 + b1*v);
+      rssOutput.textContent = "RSS = " + rss.toFixed(2) + ", MSE = " + (rss/x.length).toFixed(2);
+      Plotly.react(plot, [
+        {x:x, y:y, mode:"markers", type:"scatter", name:"data", marker:{size:10}},
+        {x:gridX, y:gridY, mode:"lines", type:"scatter", name:"model line"},
+        {x:residualLinesX, y:residualLinesY, mode:"lines", type:"scatter", name:"residuals", line:{dash:"dot"}}
+      ], {
+        title:"Simple linear regression: residuals and RSS",
+        xaxis:{title:"feature x"},
+        yaxis:{title:"response y"},
+        margin:{t:50,l:55,r:20,b:50},
+        legend:{orientation:"h"}
+      }, {responsive:true});
+    }
+    b0Slider.addEventListener("input", draw);
+    b1Slider.addEventListener("input", draw);
+    draw();
+  });
+})();
+</script>
+
+::: {.callout-tip}
+A good fit is not just a line that visually passes through the middle of the data. Least squares chooses the line that minimizes the sum of squared vertical residuals.
+:::
+
+## Interactive example 2: the RSS surface
+
+For simple linear regression, the RSS depends on two parameters: $\theta_0$ and $\theta_1$. The objective is a convex quadratic surface. The least-squares estimate is the lowest point on this surface.
+
+<div id="ch04-rss-surface" style="width:100%;height:560px;"></div>
+
+<script>
+(function(){
+  function ready(fn){ if(document.readyState !== "loading") fn(); else document.addEventListener("DOMContentLoaded", fn); }
+  ready(function(){
+    const plot = document.getElementById("ch04-rss-surface");
+    if(!plot || !window.Plotly){ if(plot){ plot.innerHTML = "<p>Plotly.js did not load. Check the global Plotly header.</p>"; } return; }
+    const x = [6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28];
+    const y = [102, 111, 132, 139, 161, 168, 191, 205, 218, 237, 260, 271];
+    const b0Grid = [];
+    const b1Grid = [];
+    for(let b0=-20; b0<=100; b0+=4){ b0Grid.push(b0); }
+    for(let b1=4; b1<=12; b1+=0.25){ b1Grid.push(b1); }
+    const Z = [];
+    let best = {rss: Infinity, b0: 0, b1: 0};
+    for(let j=0;j<b1Grid.length;j++){
+      const row = [];
+      const b1 = b1Grid[j];
+      for(let i=0;i<b0Grid.length;i++){
+        const b0 = b0Grid[i];
+        let rss = 0;
+        for(let k=0;k<x.length;k++) rss += Math.pow(y[k] - (b0 + b1*x[k]), 2);
+        row.push(rss);
+        if(rss < best.rss){ best = {rss:rss, b0:b0, b1:b1}; }
+      }
+      Z.push(row);
+    }
+    Plotly.react(plot, [
+      {x:b0Grid, y:b1Grid, z:Z, type:"surface", contours:{z:{show:true, usecolormap:true, highlightcolor:"#42f462", project:{z:true}}}, name:"RSS"},
+      {x:[best.b0], y:[best.b1], z:[best.rss], mode:"markers", type:"scatter3d", marker:{size:5}, name:"approximate minimizer"}
+    ], {
+      title:"RSS as a function of intercept and slope",
+      scene:{
+        xaxis:{title:"intercept θ0"},
+        yaxis:{title:"slope θ1"},
+        zaxis:{title:"RSS"}
+      },
+      margin:{t:50,l:0,r:0,b:0}
+    }, {responsive:true});
+  });
+})();
+</script>
+
+## Interactive example 3: multiple regression as a plane
+
+With two features, the linear regression model is a plane:
+
+$$
+h_\theta(x_1,x_2)=\theta_0+\theta_1x_1+\theta_2x_2.
+$$
+
+<div id="ch04-plane-fit" style="width:100%;height:560px;"></div>
+
+<script>
+(function(){
+  function ready(fn){ if(document.readyState !== "loading") fn(); else document.addEventListener("DOMContentLoaded", fn); }
+  ready(function(){
+    const plot = document.getElementById("ch04-plane-fit");
+    if(!plot || !window.Plotly){ if(plot){ plot.innerHTML = "<p>Plotly.js did not load. Check the global Plotly header.</p>"; } return; }
+    const x1 = [1,2,2,3,3,4,4,5,5,6,6,7,7,8];
+    const x2 = [8,7,9,6,8,5,7,4,6,3,5,2,4,3];
+    const y  = [42,45,50,48,55,53,60,58,66,62,70,68,76,82];
+    const theta = [22, 5.4, 1.6];
+    const grid1 = [];
+    const grid2 = [];
+    for(let a=0; a<=9; a+=0.5){ grid1.push(a); grid2.push(a); }
+    const Z = [];
+    for(let j=0;j<grid2.length;j++){
+      const row = [];
+      for(let i=0;i<grid1.length;i++){
+        row.push(theta[0] + theta[1]*grid1[i] + theta[2]*grid2[j]);
+      }
+      Z.push(row);
+    }
+    Plotly.react(plot, [
+      {x:x1, y:x2, z:y, mode:"markers", type:"scatter3d", name:"data", marker:{size:5}},
+      {x:grid1, y:grid2, z:Z, type:"surface", opacity:0.72, name:"fitted plane"}
+    ], {
+      title:"Multiple linear regression with two features",
+      scene:{
+        xaxis:{title:"x1"},
+        yaxis:{title:"x2"},
+        zaxis:{title:"y"}
+      },
+      margin:{t:50,l:0,r:0,b:0}
+    }, {responsive:true});
+  });
+})();
+</script>
+
+## Algorithmic viewpoint
+
+A linear regression training algorithm can be described as follows.
+
+**Input:** Training data $\{(x^{(i)},y^{(i)})\}_{i=1}^n$.
+
+**Step 1. Build the design matrix.** Add an intercept column if needed:
+
+$$
+X\in\mathbb{R}^{n\times(d+1)}.
+$$
+
+**Step 2. Choose the objective.** Use squared error:
+
+$$
+J(\theta)=\|X\theta-y\|_2^2.
+$$
+
+**Step 3. Solve the least-squares problem.** Compute
+
+$$
+\widehat{\theta}=\arg\min_\theta J(\theta).
+$$
+
+This can be done by normal equations, QR, SVD, or iterative methods.
+
+**Step 4. Predict.** For new data matrix $X_{\text{new}}$, compute
+
+$$
+\widehat{y}_{\text{new}}=X_{\text{new}}\widehat{\theta}.
+$$
+
+**Step 5. Evaluate.** Compute test-set MSE, RMSE, residual plots, and compare against a baseline.
+
+::: {.math-anchor}
+**Baseline model for regression**
+
+Before fitting a complex model, compare with the constant predictor
+
+$$
+\widehat{y}_{\text{baseline}}=\bar{y}_{\text{train}}.
+$$
+
+A useful model should usually beat this baseline on test data.
+:::
+
+## Python example 1: simple linear regression from scratch
+
+```{python}
+#| eval: false
+import numpy as np
+import matplotlib.pyplot as plt
+
+# Toy data: x could represent square feet in hundreds,
+# y could represent price in thousands of dollars.
+x = np.array([6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28], dtype=float)
+y = np.array([102, 111, 132, 139, 161, 168, 191, 205, 218, 237, 260, 271], dtype=float)
+
+# Build design matrix with intercept column.
+X = np.column_stack([np.ones_like(x), x])
+
+# Least-squares solution using a stable solver.
+theta_hat, residuals, rank, svals = np.linalg.lstsq(X, y, rcond=None)
+
+print("theta_hat =", theta_hat)
+print("rank =", rank)
+print("singular values =", svals)
+
+# Predictions and residuals.
+y_hat = X @ theta_hat
+resid = y - y_hat
+mse = np.mean(resid**2)
+rmse = np.sqrt(mse)
+
+print("MSE =", mse)
+print("RMSE =", rmse)
+
+plt.scatter(x, y, label="data")
+plt.plot(x, y_hat, label="least-squares line")
+for xi, yi, yhi in zip(x, y, y_hat):
+    plt.plot([xi, xi], [yi, yhi], linestyle="--", linewidth=1)
+plt.xlabel("x")
+plt.ylabel("y")
+plt.legend()
+plt.show()
+```
+
+### What to check
+
+After running the code, students should verify:
+
+```{python}
+#| eval: false
+print(X.shape)          # should be (n, 2)
+print(theta_hat.shape)  # should be (2,)
+print(y_hat.shape)      # should be (n,)
+```
+
+The most common beginner error is forgetting the intercept column. Without that column, the fitted line is forced to pass through the origin.
+
+## Python example 2: normal equations
+
+```{python}
+#| eval: false
+XtX = X.T @ X
+Xty = X.T @ y
+
+theta_normal = np.linalg.solve(XtX, Xty)
+print(theta_normal)
+print(np.allclose(theta_normal, theta_hat))
+```
+
+This works for this small example because $X^TX$ is invertible and well behaved. In larger or nearly collinear datasets, `np.linalg.lstsq` is safer.
+
+## Python example 3: multiple linear regression
+
+```{python}
+#| eval: false
+import numpy as np
+
+# Synthetic housing-like data.
+# columns: square_feet, lot_size, beds, baths
+X_raw = np.array([
+    [1500, 5000, 3, 2.0],
+    [1800, 6000, 3, 2.5],
+    [2400, 6500, 4, 3.0],
+    [3000, 9000, 4, 3.5],
+    [3500, 8500, 5, 4.0],
+    [4200, 12000, 5, 4.5],
+    [4700, 15000, 6, 5.0],
+], dtype=float)
+
+# price in thousands of dollars
+price = np.array([720, 810, 980, 1250, 1490, 1810, 2050], dtype=float)
+
+# Add intercept.
+X = np.column_stack([np.ones(X_raw.shape[0]), X_raw])
+
+theta_hat, *_ = np.linalg.lstsq(X, price, rcond=None)
+print(theta_hat)
+
+new_house = np.array([[1, 2800, 7500, 4, 3.0]])
+predicted_price = new_house @ theta_hat
+print("Predicted price in thousands:", predicted_price[0])
+```
+
+### Coefficient caution
+
+In this small dataset, square feet, lot size, beds, and baths are highly correlated. Coefficients can be unstable when features are collinear. This motivates later discussions of diagnostics, ridge regression, LASSO, and cross-validation.
+
+## Python example 4: train/test split and baseline comparison
+
+```{python}
+#| eval: false
+import numpy as np
+from sklearn.model_selection import train_test_split
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_squared_error
+
+rng = np.random.default_rng(7243)
+
+n = 150
+square_feet = rng.normal(2500, 700, size=n)
+lot_size = rng.normal(8000, 2500, size=n)
+beds = np.clip(np.round(square_feet / 700 + rng.normal(0, 0.7, size=n)), 1, 7)
+
+noise = rng.normal(0, 90000, size=n)
+price = 120000 + 310 * square_feet + 12 * lot_size + 45000 * beds + noise
+
+X = np.column_stack([square_feet, lot_size, beds])
+y = price
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.25, random_state=42
+)
+
+model = LinearRegression()
+model.fit(X_train, y_train)
+
+y_pred = model.predict(X_test)
+rmse_model = mean_squared_error(y_test, y_pred, squared=False)
+
+baseline_pred = np.full_like(y_test, fill_value=np.mean(y_train), dtype=float)
+rmse_baseline = mean_squared_error(y_test, baseline_pred, squared=False)
+
+print("Model RMSE:", rmse_model)
+print("Baseline RMSE:", rmse_baseline)
+print("Coefficients:", model.coef_)
+print("Intercept:", model.intercept_)
+```
+
+## Python example 5: preprocessing with one-hot encoding
+
+```{python}
+#| eval: false
+import pandas as pd
+from sklearn.compose import ColumnTransformer
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.linear_model import LinearRegression
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import mean_squared_error
+
+# Example dataframe
+# df columns: square_feet, lot_size, beds, baths, location, price
+# This is a template; replace with a real dataset.
+
+numeric_features = ["square_feet", "lot_size", "beds", "baths"]
+categorical_features = ["location"]
+
+preprocess = ColumnTransformer(
+    transformers=[
+        ("num", StandardScaler(), numeric_features),
+        ("cat", OneHotEncoder(drop="first", handle_unknown="ignore"), categorical_features),
+    ]
+)
+
+pipe = Pipeline(
+    steps=[
+        ("preprocess", preprocess),
+        ("model", LinearRegression()),
+    ]
+)
+
+# X = df[numeric_features + categorical_features]
+# y = df["price"]
+# X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=42)
+# pipe.fit(X_train, y_train)
+# pred = pipe.predict(X_test)
+# print(mean_squared_error(y_test, pred, squared=False))
+```
+
+The pipeline is important because preprocessing is fit only on the training set during cross-validation or train/test evaluation. This helps prevent leakage.
+
+## Python example 6: residual plot
+
+```{python}
+#| eval: false
+import matplotlib.pyplot as plt
+
+residuals = y_test - y_pred
+
+plt.scatter(y_pred, residuals)
+plt.axhline(0, linestyle="--")
+plt.xlabel("Predicted value")
+plt.ylabel("Residual")
+plt.title("Residual plot")
+plt.show()
+```
+
+A residual plot helps answer whether the model is missing nonlinear structure, whether the variance changes with the prediction, and whether there are outliers.
+
+## What can go wrong?
+
+### 1. The true relationship may not be linear
+
+If the true relationship is curved, then a linear model may underfit:
+
+$$
+y = f(x)+\epsilon,
+\qquad
+f(x)\neq \theta_0+\theta_1x.
+$$
+
+Possible responses include feature transformations, polynomial features, splines, tree methods, neural networks, or local regression.
+
+### 2. Outliers can strongly affect least squares
+
+Because squared loss penalizes large residuals strongly, one extreme point can have a large influence on the fitted line.
+
+### 3. Features may be collinear
+
+If two features carry nearly the same information, then $X^TX$ may be ill-conditioned. Predictions may still be reasonable, but individual coefficients can become unstable.
+
+### 4. Training error can be misleading
+
+A model can have low training MSE but poor test MSE. Evaluation must use data not used in fitting.
+
+### 5. Extrapolation is dangerous
+
+If a model is trained on houses between 1000 and 4000 square feet, it may not make reliable predictions for a 15000-square-foot mansion.
+
+### 6. Coefficients are not automatically causal
+
+A regression model can describe association without proving cause and effect.
+
+## AI-assisted learning component
+
+AI tools can be useful for this chapter, but they often make subtle mistakes with notation, dimensions, and numerical stability. Use the following prompts and verification rules.
+
+### Prompt 1: explain the model
+
+::: {.ai-box}
+**Prompt:**
+
+"Explain multiple linear regression to an MS Applied Math student using the notation $X\in\mathbb{R}^{n\times(d+1)}$, $\theta\in\mathbb{R}^{d+1}$, $y\in\mathbb{R}^n$. Include the model, residual vector, RSS objective, normal equations, and prediction formula. Do not skip dimension checks."
+
+**Check:**
+
+The answer should contain $X\theta$, $y-X\theta$, $X^TX\widehat{\theta}=X^Ty$, and $X_{\text{new}}\widehat{\theta}$ with compatible dimensions.
+:::
+
+### Prompt 2: debug code
+
+::: {.ai-box}
+**Prompt:**
+
+"Here is my NumPy code for linear regression. Find shape errors, missing intercept-column mistakes, and unstable inverse calculations. Suggest a corrected version using `np.linalg.lstsq`."
+
+**Check:**
+
+Do not accept a correction unless it prints `X.shape`, `theta.shape`, and `y_pred.shape`.
+:::
+
+### Prompt 3: interpret coefficients
+
+::: {.ai-box}
+**Prompt:**
+
+"I fitted a linear regression model to predict house price from square feet, lot size, beds, baths, and location. Explain how to interpret each coefficient carefully. Include units, reference categories for one-hot encoding, and why coefficients are not automatically causal."
+
+**Check:**
+
+The answer should mention **holding other variables fixed** and should warn about observational data.
+:::
+
+### Prompt 4: compare with a baseline
+
+::: {.ai-box}
+**Prompt:**
+
+"Given training and test predictions for a regression problem, help me compute MSE and RMSE. Also compare the model to the baseline that predicts the training mean. Explain why test RMSE matters more than training RMSE."
+
+**Check:**
+
+The baseline must use the training mean, not the test mean.
+:::
+
+## Mini case study: from formula to report
+
+A useful project-style regression report should include the following.
+
+**Problem statement.** What is being predicted, and why does it matter?
+
+**Data description.** What are the rows, features, response variable, units, missing values, and train/test split?
+
+**Model.** What is the linear regression formula? Which features are included?
+
+**Training.** What objective is minimized? Which solver is used?
+
+**Evaluation.** What are training and test RMSE? How does the model compare with a baseline?
+
+**Diagnostics.** Are residuals randomly scattered? Are there outliers? Does the model extrapolate?
+
+**Interpretation.** Which coefficients are meaningful? What should not be interpreted causally?
+
+**Limitations.** What assumptions may fail?
+
+**Next steps.** Should we try transformations, regularization, nonlinear models, or additional data?
+
+## Mathematical summary
+
+| Object | Formula | Meaning |
+|---|---|---|
+| Data | $\mathcal{D}_n=\{(x^{(i)},y^{(i)})\}_{i=1}^n$ | supervised training set |
+| Design matrix | $X\in\mathbb{R}^{n\times(d+1)}$ | rows are augmented feature vectors |
+| Parameter | $\theta\in\mathbb{R}^{d+1}$ | intercept and slopes |
+| Prediction | $\widehat{y}=X\theta$ | fitted values on training data |
+| Residual | $r=y-X\theta$ | errors on training data |
+| RSS | $\|X\theta-y\|_2^2$ | total squared error |
+| MSE | $\frac{1}{n}\|X\theta-y\|_2^2$ | average squared error |
+| Least squares | $\widehat{\theta}=\arg\min_\theta\|X\theta-y\|_2^2$ | training problem |
+| Normal equations | $X^TX\widehat{\theta}=X^Ty$ | first-order optimality |
+| Closed-form solution | $\widehat{\theta}=(X^TX)^{-1}X^Ty$ | if $X^TX$ is invertible |
+| Prediction on new data | $\widehat{y}_{\text{new}}=X_{\text{new}}\widehat{\theta}$ | deployed model |
+
+## Exercises
+
+### Conceptual exercises
+
+1. In your own words, explain why linear regression is a supervised learning method.
+2. In the house-price example, identify possible input features and the response variable.
+3. What is the difference between simple linear regression and multiple linear regression?
+4. Why do we add a column of ones to the design matrix?
+5. What is a residual? What does its sign mean?
+6. Explain the difference between RSS, MSE, and RMSE.
+7. Why is RMSE often easier to communicate than MSE?
+8. Explain why a regression coefficient is not automatically causal.
+9. What does it mean to hold all other variables fixed when interpreting a coefficient?
+10. Why is extrapolation outside the training range risky?
+
+### Mathematical exercises
+
+11. Let
+
+$$
+X=\begin{bmatrix}
+1&0\\
+1&1\\
+1&2
+\end{bmatrix},
+\qquad
+\theta=\begin{bmatrix}2\\3\end{bmatrix}.
+$$
+
+Compute $X\theta$.
+
+12. For the same $X$, let
+
+$$
+y=\begin{bmatrix}1\\4\\8\end{bmatrix}.
+$$
+
+Compute the residual vector $r=y-X\theta$ and RSS.
+
+13. Derive the gradient
+
+$$
+\nabla_\theta \|X\theta-y\|_2^2.
+$$
+
+14. Starting from $\nabla_\theta J(\theta)=0$, derive the normal equations.
+
+15. Suppose $X^TX$ is invertible. Show that the normal equations imply
+
+$$
+\widehat{\theta}=(X^TX)^{-1}X^Ty.
+$$
+
+16. Show that at the least-squares solution, the residual vector is orthogonal to every column of $X$.
+
+17. For simple linear regression, derive the formula
+
+$$
+\widehat{\theta}_0=\bar{y}-\widehat{\theta}_1\bar{x}.
+$$
+
+18. Explain why $X^TX$ may be singular if two columns of $X$ are identical.
+
+### Coding exercises
+
+19. Generate synthetic data from
+
+$$
+y=3+2x+\epsilon,
+\qquad
+\epsilon\sim N(0,1).
+$$
+
+Fit a line using `np.linalg.lstsq`.
+
+20. Plot the data, fitted line, and residual segments.
+21. Compute RSS, MSE, and RMSE manually using NumPy.
+22. Compare your fitted coefficients with `sklearn.linear_model.LinearRegression`.
+23. Fit a model without an intercept and compare the result.
+24. Create a train/test split and compare model RMSE with the baseline training-mean predictor.
+25. Add a categorical feature and use one-hot encoding in a pipeline.
+26. Create a residual plot and write a paragraph interpreting it.
+
+### AI-verification exercises
+
+27. Ask an AI tool to derive the normal equations. Then check whether it explicitly states the dimensions of $X$, $y$, and $\theta$.
+28. Ask an AI tool to write NumPy code for linear regression. Then modify the code so it uses `np.linalg.lstsq` instead of explicitly computing an inverse.
+29. Ask an AI tool to interpret a coefficient. Then write a correction if it makes a causal claim without justification.
+30. Ask an AI tool to explain train/test leakage in preprocessing. Then provide a small example where leakage could happen.
+
+## Project connection
+
+Linear regression is a necessary baseline for many final projects, even when the final model is a CNN, RNN, tree ensemble, or transformer-based method.
+
+For a project, linear regression can be used to:
+
+- establish a simple baseline;
+- test whether numerical features contain predictive signal;
+- produce interpretable coefficients;
+- compare with regularized and nonlinear models;
+- explain the role of features to a nontechnical audience;
+- detect data leakage or preprocessing mistakes early.
+
+For image or CNN projects, a linear baseline can still be useful. For example, students can flatten images, reduce dimension with PCA, and fit linear regression or logistic regression as a baseline before training a CNN. This helps demonstrate that the CNN improves over a simpler model.
+
+::: {.callout-tip}
+Final project habit: before using a complex model, fit a simple baseline and record its performance. A strong project is not one that only uses a powerful model; it is one that shows why the powerful model is needed.
+:::
+
+## Chapter checklist
+
+Before moving to the next chapter, make sure you can do the following without notes:
+
+- write $\widehat{y}=X\theta$ and explain every symbol;
+- construct $X$ with an intercept column;
+- compute residuals and RSS;
+- derive $X^TX\widehat{\theta}=X^Ty$;
+- explain why least squares is a projection problem;
+- fit a linear regression model in NumPy;
+- compare training error and test error;
+- explain one-hot encoding for a categorical feature;
+- identify at least three ways linear regression can fail;
+- use AI to check a derivation while verifying the result independently.
+
+## Looking ahead
+
+The next chapter studies least squares more deeply through matrix calculus and geometry. We will examine projection, orthogonality, rank, QR/SVD solvers, and numerical stability. After that, we will study regression assumptions and diagnostics, then regularization through ridge regression and LASSO.

@@ -1,0 +1,713 @@
+---
+title: "Final Project Guide"
+subtitle: "MATH 7243 Machine Learning and Statistical Learning Theory I"
+---
+
+# Final Project Guide {#sec-project-guide}
+
+The final project is the place where the course becomes a complete machine-learning workflow.  The goal is not only to train a model, but to show that you can formulate a real problem, choose defensible mathematical assumptions, build reproducible Python code, evaluate results honestly, and communicate what the model does and does not show.
+
+A successful project should become something you can place on a resume, GitHub page, portfolio, or presentation.  It should demonstrate both **applied mathematical thinking** and **modern machine-learning practice**.
+
+::: {.callout-note title="Main expectation"}
+Your project must include a clear question, a dataset, a baseline model, a stronger model, a principled evaluation method, and a written explanation of the mathematics and decisions behind the workflow.
+:::
+
+## 1. What counts as a good project?
+
+A good project starts with a question that is narrow enough to be answered but rich enough to require modeling.  Instead of saying "I want to use CNNs," begin with a scientific, business, mathematical, or social question.
+
+Examples:
+
+- Can a CNN classify medical images, plant leaves, satellite images, or handwritten symbols?
+- Can a model predict housing prices, insurance costs, energy usage, or financial risk?
+- Can text data be classified into topics, sentiment, urgency, or spam/not-spam?
+- Can embeddings reveal clusters in documents, images, songs, or scientific abstracts?
+- Can sequence models forecast traffic, demand, stock-related signals, or physiological measurements?
+
+The model should be chosen because it fits the data structure:
+
+| Data type | Natural baseline | Stronger model candidates |
+|---|---|---|
+| Tabular regression | Linear/ridge regression | Random forest, boosting, neural network |
+| Binary classification | Logistic regression, LDA/QDA | SVM, random forest, neural network |
+| Multiclass classification | Softmax regression | CNN, transfer learning, transformer embeddings |
+| Image data | Logistic regression on features | CNN, transfer learning |
+| Text data | Naive Bayes, logistic regression | TF-IDF + SVM, embeddings, transformers |
+| Sequence/time-series data | Linear model, AR-style features | RNN, LSTM, GRU, temporal CNN |
+| Unlabeled data | PCA visualization | $K$-means, GMM, spectral clustering |
+
+## 2. Required components
+
+Every project should include the following components.
+
+### 2.1 Problem statement
+
+State the problem in one paragraph.
+
+A strong problem statement has this structure:
+
+> Given data $X$ and target/structure $Y$, the goal is to learn a model $h$ that can predict, classify, cluster, or represent new observations in a way that is useful for a specific purpose.
+
+For supervised learning, define
+
+$$
+\mathcal{D}=\{(x_i,y_i)\}_{i=1}^n,
+$$
+
+where $x_i\in \mathbb{R}^d$ is an input and $y_i$ is a response or label.  For unsupervised learning, define
+
+$$
+\mathcal{D}=\{x_i\}_{i=1}^n.
+$$
+
+Then explain the practical meaning of $x_i$, $y_i$, and the prediction task.
+
+### 2.2 Dataset description
+
+Describe the dataset carefully:
+
+- source of the data;
+- number of observations;
+- number and type of features;
+- meaning of the target label or response;
+- missing values and preprocessing decisions;
+- possible bias or limitations;
+- whether the data contain images, text, sequences, tabular variables, or graph structure.
+
+::: {.callout-warning title="Data leakage warning"}
+Preprocessing must be fit only on the training data and then applied to validation/test data.  This includes scaling, imputation, PCA, feature selection, vocabulary construction, and data augmentation policies.
+:::
+
+### 2.3 Baseline model
+
+Every project needs a baseline.  A baseline is a simple model that gives a reference point.  Without a baseline, it is impossible to know whether a complex model is actually useful.
+
+Examples of good baselines:
+
+- mean prediction for regression;
+- majority-class prediction for classification;
+- linear regression or ridge regression;
+- logistic regression or softmax regression;
+- Naive Bayes for text;
+- $K$-means for clustering;
+- a small CNN before using a pretrained CNN.
+
+A baseline is not a weak part of the project.  It is a mathematical control experiment.
+
+### 2.4 Main model
+
+The main model should be chosen based on the data and question.
+
+Examples:
+
+- CNN or transfer learning for images;
+- RNN/LSTM/GRU for sequence data;
+- transformer embeddings for text or image-text data;
+- random forest or boosting for tabular data;
+- SVM or kernel methods for medium-sized classification;
+- PCA plus clustering for unsupervised exploration;
+- GMM or spectral clustering for non-spherical cluster structure.
+
+The project must explain why this model is appropriate.  For example, a CNN is appropriate for images because convolutional filters exploit local spatial structure and parameter sharing.
+
+### 2.5 Loss function and optimization
+
+Identify the loss or objective used to train the model.
+
+For regression, common choices include
+
+$$
+J(\theta)=\frac{1}{n}\sum_{i=1}^n (h_\theta(x_i)-y_i)^2.
+$$
+
+For classification, common choices include binary or multiclass cross-entropy:
+
+$$
+J(\theta)=-\frac{1}{n}\sum_{i=1}^n\sum_{k=1}^K \mathbb{I}(y_i=k)\log p_\theta(y=k\mid x_i).
+$$
+
+For clustering, common objectives include the $K$-means distortion
+
+$$
+\sum_{k=1}^K\sum_{x_i\in C_k}\lVert x_i-\mu_k\rVert^2
+$$
+
+or a likelihood objective for Gaussian mixture models.
+
+### 2.6 Evaluation
+
+Choose metrics that match the task.
+
+| Task | Useful metrics |
+|---|---|
+| Regression | MSE, RMSE, MAE, $R^2$, residual plots |
+| Balanced classification | Accuracy, confusion matrix, precision, recall, F1 |
+| Imbalanced classification | Precision-recall curve, F1, balanced accuracy, ROC-AUC, PR-AUC |
+| Multiclass classification | Macro/micro/weighted F1, confusion matrix |
+| Clustering | Silhouette score, adjusted Rand index if labels exist, stability |
+| Image classification | Accuracy, top-$k$ accuracy, confusion matrix, error examples |
+| Forecasting | MAE, RMSE, rolling-window validation, residual autocorrelation |
+
+Your evaluation must include a train/validation/test split or cross-validation.  The test set should be used only at the end.
+
+### 2.7 Communication
+
+The final submission should explain the work to someone who understands mathematics but may not know every machine-learning detail.  Explain the model, the assumptions, the results, and the limitations.
+
+A strong project does not say only "the accuracy is 92%."  It explains what the number means, how it was measured, whether the comparison is fair, and where the model fails.
+
+## 3. Project tracks
+
+Students may choose one of several tracks.  The track helps determine the expected methods and evaluation.
+
+### Track A. Tabular prediction
+
+Typical methods:
+
+- linear regression or logistic regression baseline;
+- ridge/LASSO regularization;
+- random forest or boosting;
+- careful feature engineering and diagnostics.
+
+Expected mathematical discussion:
+
+- design matrix;
+- loss function;
+- regularization;
+- train/test error;
+- feature importance or coefficient interpretation.
+
+### Track B. Image classification and CNNs
+
+Typical methods:
+
+- logistic/softmax baseline on flattened pixels or simple features;
+- small CNN;
+- transfer learning with a pretrained CNN;
+- data augmentation.
+
+Expected mathematical discussion:
+
+- image tensor shape;
+- convolution/filter operation;
+- pooling;
+- cross-entropy;
+- overfitting and validation curves.
+
+### Track C. Text classification and embeddings
+
+Typical methods:
+
+- bag-of-words or TF-IDF;
+- Naive Bayes or logistic regression;
+- SVM;
+- transformer embeddings plus classifier.
+
+Expected mathematical discussion:
+
+- vectorization;
+- conditional probability or linear classification;
+- vocabulary leakage;
+- embedding geometry;
+- class imbalance if present.
+
+### Track D. Sequence modeling
+
+Typical methods:
+
+- windowed linear baseline;
+- RNN, LSTM, or GRU;
+- train/validation split respecting time order;
+- rolling-window evaluation.
+
+Expected mathematical discussion:
+
+- sequence notation $(x_1,\dots,x_T)$;
+- hidden states;
+- backpropagation through time;
+- vanishing/exploding gradients;
+- forecast metrics.
+
+### Track E. Unsupervised learning
+
+Typical methods:
+
+- PCA visualization;
+- $K$-means;
+- GMM and EM;
+- spectral clustering;
+- cluster interpretation.
+
+Expected mathematical discussion:
+
+- similarity/distance;
+- objective function;
+- latent variables if using GMM;
+- graph Laplacian if using spectral clustering;
+- cluster validation.
+
+## 4. Interactive project readiness scorecard
+
+Use this scorecard to estimate whether a project idea is ready.  A strong proposal should score well in all five categories.
+
+<div class="ml-interactive" id="project-readiness-module">
+  <div class="ml-interactive-header">
+    <h3>Project readiness scorecard</h3>
+    <p>Move the sliders to check whether a project idea is narrow, data-supported, mathematically clear, evaluable, and feasible.</p>
+  </div>
+  <div class="ml-controls">
+    <label>Problem clarity <input id="readiness-problem" type="range" min="1" max="5" value="3" step="1"></label>
+    <label>Data availability <input id="readiness-data" type="range" min="1" max="5" value="3" step="1"></label>
+    <label>Baseline model <input id="readiness-baseline" type="range" min="1" max="5" value="3" step="1"></label>
+    <label>Evaluation plan <input id="readiness-eval" type="range" min="1" max="5" value="3" step="1"></label>
+    <label>Feasibility <input id="readiness-feasible" type="range" min="1" max="5" value="3" step="1"></label>
+  </div>
+  <div id="readiness-plot" style="width:100%;height:360px;"></div>
+  <p id="readiness-message" class="ml-caption"></p>
+</div>
+
+<script>
+(function(){
+  function ready(fn){
+    if(document.readyState !== 'loading') fn();
+    else document.addEventListener('DOMContentLoaded', fn);
+  }
+  ready(function(){
+    function waitForPlotly(){
+      if(typeof Plotly === 'undefined'){
+        setTimeout(waitForPlotly, 100);
+        return;
+      }
+      const ids = [
+        'readiness-problem',
+        'readiness-data',
+        'readiness-baseline',
+        'readiness-eval',
+        'readiness-feasible'
+      ];
+      const labels = ['Problem', 'Data', 'Baseline', 'Evaluation', 'Feasibility'];
+      const sliders = ids.map(id => document.getElementById(id));
+      const message = document.getElementById('readiness-message');
+      const plot = document.getElementById('readiness-plot');
+      if(!plot || sliders.some(s => !s)) return;
+      function update(){
+        const values = sliders.map(s => Number(s.value));
+        const total = values.reduce((a,b) => a+b, 0);
+        const trace = {
+          type: 'bar',
+          x: labels,
+          y: values,
+          text: values.map(v => v + '/5'),
+          textposition: 'auto'
+        };
+        const layout = {
+          margin: {l: 45, r: 20, t: 30, b: 45},
+          yaxis: {range: [0, 5.5], title: 'Score'},
+          title: 'Readiness total: ' + total + ' / 25'
+        };
+        Plotly.react(plot, [trace], layout, {displayModeBar: false, responsive: true});
+        let msg = '';
+        if(total >= 21) msg = 'Strong project idea. Prepare the proposal and baseline experiment.';
+        else if(total >= 16) msg = 'Promising project idea. Improve the lowest-scoring category before starting.';
+        else msg = 'Needs revision. Narrow the question, secure data, and define a baseline plus evaluation metric.';
+        message.textContent = msg;
+      }
+      sliders.forEach(s => s.addEventListener('input', update));
+      update();
+    }
+    waitForPlotly();
+  });
+})();
+</script>
+
+## 5. Project timeline
+
+The project should start early.  Do not wait until the last two weeks.
+
+| Course stage | Milestone | Deliverable |
+|---:|---|---|
+| Week 3 | Topic exploration | 2--3 candidate project ideas and possible datasets |
+| Week 5 | Proposal | Problem, dataset, baseline, metric, expected main model |
+| Week 7 | Baseline model | Reproducible notebook with baseline result |
+| Week 9 | Main model prototype | First version of CNN/RNN/SVM/tree/clustering/etc. |
+| Week 11 | Model comparison | Baseline vs main model, validation results, error analysis |
+| Week 13 | Draft report | Figures, tables, limitations, and AI-use disclosure |
+| Week 14 | Final submission | GitHub repo, report, notebook, and presentation |
+
+## 6. Proposal template
+
+Use the following structure for the proposal.
+
+```markdown
+# Project Proposal
+
+## Title
+A short descriptive title.
+
+## Team members
+Names and roles.
+
+## Problem statement
+What is the question? Why is it useful?
+
+## Dataset
+Source, size, features, labels, access method, limitations.
+
+## Task type
+Regression / binary classification / multiclass classification / clustering / sequence prediction / other.
+
+## Baseline model
+What simple model will be used first? Why?
+
+## Main model
+What stronger model will be used? Why is it appropriate?
+
+## Evaluation plan
+Train/validation/test split or cross-validation. Metrics. Possible failure modes.
+
+## Mathematical ideas
+Loss function, model class, assumptions, optimization method, and generalization issue.
+
+## Computing plan
+Local machine, Google Colab, GPU needs, package dependencies.
+
+## AI-use plan
+How AI tools may be used and how outputs will be checked.
+```
+
+## 7. Recommended GitHub repository structure
+
+Use a clean structure so the project can be read and reproduced.
+
+```text
+final-project/
+  README.md
+  data/
+    README.md              # explain where data come from
+  notebooks/
+    01_data_exploration.ipynb
+    02_baseline_model.ipynb
+    03_main_model.ipynb
+    04_error_analysis.ipynb
+  src/
+    data.py
+    models.py
+    train.py
+    evaluate.py
+    utils.py
+  figures/
+  reports/
+    final_report.pdf
+    slides.pdf
+  requirements.txt
+  environment.yml
+```
+
+Large datasets should usually not be committed directly to GitHub.  Instead, include a data README explaining how to obtain the data.
+
+## 8. Report structure
+
+The final report should be written as a short technical paper.
+
+### 8.1 Abstract
+
+One paragraph summarizing the problem, method, result, and conclusion.
+
+### 8.2 Introduction
+
+Explain the motivation and the modeling question.
+
+### 8.3 Data
+
+Describe the dataset, preprocessing, train/validation/test split, and limitations.
+
+### 8.4 Methods
+
+Explain the baseline and main model.  Include the mathematical formulation.
+
+For example, for classification you might write:
+
+$$
+\hat{y}(x)=\arg\max_{k} p_\theta(y=k\mid x),
+$$
+
+and train by minimizing cross-entropy.
+
+For regularized models, include the penalty:
+
+$$
+J_\lambda(\theta)=J(\theta)+\lambda\Omega(\theta).
+$$
+
+### 8.5 Experiments
+
+Explain the experimental design and evaluation metrics.
+
+### 8.6 Results
+
+Include tables and figures.  Compare the baseline and main model.
+
+### 8.7 Error analysis
+
+Show where the model fails.  For image projects, include misclassified examples.  For text projects, include representative false positives and false negatives.  For regression projects, include residual plots.
+
+### 8.8 Limitations and ethics
+
+Discuss dataset bias, measurement limitations, privacy issues, possible misuse, and uncertainty.
+
+### 8.9 Conclusion
+
+State what was learned and what could be improved.
+
+### 8.10 AI-use disclosure
+
+Include a short disclosure of how AI tools were used.
+
+## 9. Presentation structure
+
+A 7--10 minute presentation can follow this slide structure.
+
+| Slide | Content |
+|---:|---|
+| 1 | Title, team, project question |
+| 2 | Dataset and task |
+| 3 | Baseline model |
+| 4 | Main model and mathematical idea |
+| 5 | Evaluation design |
+| 6 | Results table |
+| 7 | Error analysis |
+| 8 | Limitations and next steps |
+| 9 | GitHub/demo link |
+
+The best presentations are not just model-performance reports.  They explain the modeling choices clearly.
+
+## 10. Evaluation rubric
+
+| Category | Excellent | Needs improvement |
+|---|---|---|
+| Problem formulation | Clear, narrow, and meaningful | Too broad or unclear |
+| Data understanding | Dataset is carefully described and limitations are addressed | Dataset is used as a black box |
+| Baseline | Simple baseline is implemented and interpreted | No meaningful baseline |
+| Main model | Model choice is justified mathematically and practically | Model is chosen only because it is popular |
+| Evaluation | Metrics match the task; validation is fair; leakage is avoided | Metrics are inappropriate or test set is reused |
+| Mathematical explanation | Loss, assumptions, optimization, and generalization are discussed | Mostly code without theory |
+| Implementation | Reproducible, organized, and readable | Hard to run or missing dependencies |
+| Error analysis | Failure cases are examined | Only final score is reported |
+| Communication | Clear report and presentation | Results are difficult to understand |
+| AI-use disclosure | Transparent and verified | AI use is hidden or unchecked |
+
+## 11. Interactive model-selection guide
+
+The following tool gives a rough starting point.  It is not a substitute for reasoning, but it helps connect data type, baseline, and stronger model.
+
+<div class="ml-interactive" id="project-model-guide">
+  <div class="ml-interactive-header">
+    <h3>Model-selection guide</h3>
+    <p>Select a project type to see recommended baselines, stronger models, and evaluation methods.</p>
+  </div>
+  <div class="ml-controls">
+    <label>Project type
+      <select id="project-type-select">
+        <option value="tabular-regression">Tabular regression</option>
+        <option value="binary-classification">Binary classification</option>
+        <option value="image-classification">Image classification</option>
+        <option value="text-classification">Text classification</option>
+        <option value="sequence">Sequence/time-series modeling</option>
+        <option value="unsupervised">Unsupervised learning</option>
+      </select>
+    </label>
+  </div>
+  <div id="project-model-output" class="ml-output"></div>
+</div>
+
+<script>
+(function(){
+  function ready(fn){
+    if(document.readyState !== 'loading') fn();
+    else document.addEventListener('DOMContentLoaded', fn);
+  }
+  ready(function(){
+    const select = document.getElementById('project-type-select');
+    const output = document.getElementById('project-model-output');
+    if(!select || !output) return;
+    const info = {
+      'tabular-regression': {
+        baseline: 'Mean predictor, linear regression, ridge regression',
+        main: 'Random forest, boosting, neural network, regularized feature model',
+        metrics: 'RMSE, MAE, R^2, residual plots',
+        warning: 'Watch for leakage in scaling, imputation, feature selection, and target-derived features.'
+      },
+      'binary-classification': {
+        baseline: 'Majority class, logistic regression, LDA/QDA',
+        main: 'SVM, random forest, boosting, neural network',
+        metrics: 'Confusion matrix, precision, recall, F1, ROC-AUC, PR-AUC',
+        warning: 'Accuracy can be misleading when classes are imbalanced.'
+      },
+      'image-classification': {
+        baseline: 'Softmax regression on flattened pixels or simple CNN',
+        main: 'CNN, pretrained CNN, transfer learning',
+        metrics: 'Accuracy, macro F1, confusion matrix, misclassified-image analysis',
+        warning: 'Split by subject/source when images from the same individual or object may appear multiple times.'
+      },
+      'text-classification': {
+        baseline: 'Bag-of-words or TF-IDF with Naive Bayes/logistic regression',
+        main: 'SVM, transformer embeddings plus classifier',
+        metrics: 'Accuracy, macro F1, precision/recall by class',
+        warning: 'Build vocabulary only on training data to avoid leakage.'
+      },
+      'sequence': {
+        baseline: 'Lag features plus linear/logistic model',
+        main: 'RNN, LSTM, GRU, temporal CNN',
+        metrics: 'MAE/RMSE for forecasting, F1 for sequence classification, rolling-window validation',
+        warning: 'Do not randomly shuffle time-dependent data before splitting.'
+      },
+      'unsupervised': {
+        baseline: 'PCA visualization, K-means',
+        main: 'GMM, hierarchical clustering, DBSCAN, spectral clustering',
+        metrics: 'Silhouette score, stability, external labels if available, interpretability',
+        warning: 'Clusters are not automatically meaningful; validate and interpret them carefully.'
+      }
+    };
+    function update(){
+      const x = info[select.value];
+      output.innerHTML = `
+        <table>
+          <tr><th>Baseline</th><td>${x.baseline}</td></tr>
+          <tr><th>Main model</th><td>${x.main}</td></tr>
+          <tr><th>Evaluation</th><td>${x.metrics}</td></tr>
+          <tr><th>Warning</th><td>${x.warning}</td></tr>
+        </table>`;
+    }
+    select.addEventListener('change', update);
+    update();
+  });
+})();
+</script>
+
+## 12. AI-assisted project workflow
+
+AI tools may be used as study and coding assistants, but they cannot replace mathematical reasoning, direct testing, or your own explanation.
+
+Appropriate uses:
+
+- brainstorming possible baselines;
+- explaining an error message;
+- generating a first version of plotting code;
+- checking whether an evaluation design has leakage;
+- improving writing clarity;
+- suggesting edge cases to test.
+
+Inappropriate uses:
+
+- submitting generated code without understanding it;
+- using AI-generated results without running them;
+- accepting mathematical claims without verification;
+- hiding AI use;
+- using AI to fabricate data, citations, or results.
+
+### AI project prompt template
+
+```text
+I am working on a machine-learning project for a graduate applied mathematics course.
+
+Problem:
+[Describe the problem.]
+
+Dataset:
+[Describe the dataset size, features, labels, and data type.]
+
+Baseline model:
+[Describe the baseline.]
+
+Main model:
+[Describe the stronger model.]
+
+Evaluation:
+[Describe train/validation/test split and metrics.]
+
+Please help me identify possible data leakage, inappropriate metrics, missing mathematical explanations, and experiments I should add. Do not write the final report for me. Focus on critique and verification.
+```
+
+### AI-use disclosure template
+
+```text
+AI tools were used for the following purposes: [debugging / explanation / code review / writing clarity / brainstorming].
+All code was executed and checked by the student. All mathematical claims and modeling decisions were verified through course notes, direct computation, or instructor-approved references. AI-generated text was revised by the student.
+```
+
+## 13. Common project mistakes
+
+::: {.callout-important title="Avoid these mistakes"}
+
+1. Starting with a complex model before building a baseline.
+2. Using the test set repeatedly during model selection.
+3. Scaling, PCA, or feature selection before splitting the data.
+4. Reporting accuracy only for an imbalanced problem.
+5. Training a CNN without checking class imbalance or data leakage.
+6. Showing results without error analysis.
+7. Making causal claims from purely predictive models.
+8. Submitting a notebook that cannot be rerun.
+9. Using AI-generated code without understanding the math.
+10. Forgetting to explain why the model fits the data structure.
+
+:::
+
+## 14. Final submission checklist
+
+Before submitting, check that your project includes:
+
+- [ ] clear project title and question;
+- [ ] dataset source and description;
+- [ ] reproducible train/validation/test split or cross-validation;
+- [ ] baseline model;
+- [ ] main model;
+- [ ] mathematical formulation of loss/objective;
+- [ ] appropriate evaluation metrics;
+- [ ] comparison table;
+- [ ] figures and error analysis;
+- [ ] limitations and ethical considerations;
+- [ ] AI-use disclosure;
+- [ ] GitHub README;
+- [ ] runnable notebook or scripts;
+- [ ] requirements file or environment file.
+
+## 15. Minimal final README template
+
+```markdown
+# Project Title
+
+## Summary
+One paragraph describing the problem, data, methods, and main result.
+
+## Data
+Explain where the data come from and how to obtain them.
+
+## Methods
+Baseline model and main model.
+
+## Results
+Main metrics and comparison table.
+
+## How to run
+```bash
+pip install -r requirements.txt
+jupyter lab
+```
+
+## Repository structure
+Explain notebooks, source files, figures, and reports.
+
+## AI-use disclosure
+Describe how AI tools were used and how outputs were verified.
+```
+
+## 16. What the final project should show
+
+By the end, the project should show that you can connect the central ideas of the course:
+
+$$
+\text{data} \rightarrow \text{features} \rightarrow \text{model} \rightarrow \text{loss} \rightarrow \text{optimization} \rightarrow \text{evaluation} \rightarrow \text{communication}.
+$$
+
+The strongest projects are not necessarily the ones with the largest model.  They are the ones with the clearest question, cleanest workflow, most honest evaluation, and best explanation of the mathematical choices.

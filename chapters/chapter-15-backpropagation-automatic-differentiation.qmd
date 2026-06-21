@@ -1,0 +1,1388 @@
+# Backpropagation and Automatic Differentiation
+
+::: {.ml-note}
+**Source lecture-note connection:** This chapter follows the **Section 10.5 Artificial Neural Network — Algorithm Part** lecture notes. The lecture notes emphasize the general machine-learning framework, neural-network cost functions, gradient descent, numerical differentiation, analytic differentiation, automatic differentiation, and backpropagation as reverse-mode chain rule. This e-book version expands those ideas into a full chapter with mathematical derivations, interactive visualizations, Python examples, AI-assisted learning activities, and final-project guidance.
+:::
+
+## Chapter overview
+
+Chapter 14 introduced feedforward neural networks as compositions of affine maps and nonlinear activation functions. A neural network is useful only if we can train it. Training means finding parameters that reduce a loss function.
+
+For a model with parameters $\Theta$, the general training problem is
+
+$$
+\widehat{\Theta}
+=
+\arg\min_{\Theta} J(\Theta),
+$$
+
+where $J(\Theta)$ is an empirical loss such as mean squared error or cross-entropy.
+
+For gradient descent, we need
+
+$$
+\nabla_\Theta J(\Theta).
+$$
+
+For a large neural network, this gradient may contain millions of partial derivatives. Backpropagation is the efficient method for computing these derivatives.
+
+::: {.math-anchor}
+Backpropagation is not a new learning model. It is an efficient way to compute gradients of a composed function using the chain rule.
+:::
+
+This chapter explains the mathematics and implementation of backpropagation. It also introduces automatic differentiation, the computational idea behind modern deep-learning libraries such as PyTorch, TensorFlow, and JAX.
+
+::: {.callout-important}
+This chapter is essential preparation for CNNs. CNNs use the same training principle as ordinary feedforward networks: forward pass, loss computation, backward pass, parameter update.
+:::
+
+## Learning goals
+
+After studying this chapter, students should be able to:
+
+1. describe a neural network as a computational graph;
+2. distinguish numerical differentiation, symbolic differentiation, and automatic differentiation;
+3. explain why finite differences are useful for checking but not for training large networks;
+4. apply the scalar chain rule and multivariable chain rule to a small graph;
+5. compute local derivatives for affine layers and activation layers;
+6. derive backpropagation for a dense neural network;
+7. implement a forward pass and backward pass using NumPy;
+8. check a gradient implementation using finite differences;
+9. identify shape errors in matrix-based backpropagation;
+10. explain why vanishing and exploding gradients occur;
+11. use AI tools to debug gradients while verifying every derivative.
+
+## The training problem for neural networks
+
+Let the training data be
+
+$$
+\mathcal{D}=\{(x_i,y_i):i=1,\ldots,n\},
+$$
+
+where $x_i\in\mathbb{R}^d$. A neural network is a parameterized function
+
+$$
+h_\Theta:\mathbb{R}^d\to\mathbb{R}^K.
+$$
+
+For regression, $K$ may be $1$ or more. For multiclass classification, $K$ is the number of classes.
+
+A typical empirical-risk objective is
+
+$$
+J(\Theta)
+=
+\frac{1}{n}\sum_{i=1}^n L(h_\Theta(x_i),y_i).
+$$
+
+Gradient descent updates parameters by
+
+$$
+\Theta^{(t+1)}=\Theta^{(t)}-\alpha \nabla_\Theta J(\Theta^{(t)}),
+$$
+
+where $\alpha>0$ is the learning rate.
+
+The key computational task is therefore:
+
+::: {.math-anchor}
+Given a neural network and a loss, compute the gradient of the loss with respect to every weight and bias.
+:::
+
+## Why gradients are difficult in neural networks
+
+A one-hidden-layer neural network can be written as
+
+$$
+\widehat{y}
+=
+W_2^T \phi(W_1^T x+b_1)+b_2.
+$$
+
+A deeper network has many repeated compositions:
+
+$$
+x
+\mapsto z^{(1)}
+\mapsto a^{(1)}
+\mapsto z^{(2)}
+\mapsto a^{(2)}
+\mapsto \cdots
+\mapsto z^{(L)}
+\mapsto \widehat{y}
+\mapsto L(\widehat{y},y).
+$$
+
+Even when the formula is conceptually simple, the full symbolic derivative can become large and repetitive. We do not want to write out one enormous expression for
+
+$$
+\frac{\partial J}{\partial W^{(\ell)}_{jk}}
+$$
+
+for every layer $\ell$ and every pair of indices $(j,k)$.
+
+Backpropagation avoids this problem by reusing intermediate derivatives.
+
+## Three ways to compute derivatives
+
+There are three common ways to compute derivatives in machine learning.
+
+### 1. Numerical differentiation
+
+For a scalar function $f:\mathbb{R}\to\mathbb{R}$, a finite-difference approximation is
+
+$$
+f'(x)
+\approx
+\frac{f(x+h)-f(x-h)}{2h}.
+$$
+
+For a parameter vector $\theta\in\mathbb{R}^p$, we approximate each partial derivative separately:
+
+$$
+\frac{\partial f}{\partial \theta_j}
+\approx
+\frac{f(\theta+h e_j)-f(\theta-h e_j)}{2h}.
+$$
+
+This is simple, but expensive. If $p$ is large, then we need about $2p$ function evaluations to estimate the full gradient.
+
+::: {.callout-caution}
+Finite differences are useful for gradient checking. They are not efficient enough for training modern neural networks.
+:::
+
+### 2. Symbolic differentiation
+
+Symbolic differentiation manipulates formulas algebraically. For example,
+
+$$
+\frac{d}{dx}\sin(x^2)=2x\cos(x^2).
+$$
+
+This is exact, but symbolic expressions for deep networks can become huge. They may contain redundant subexpressions and are not naturally organized around efficient computation.
+
+### 3. Automatic differentiation
+
+Automatic differentiation computes derivatives by applying the chain rule to elementary operations in a computational graph.
+
+It is not finite differences and it is not symbolic algebra. It evaluates the function and its derivatives through the same computational structure.
+
+::: {.math-anchor}
+Automatic differentiation differentiates the program that computes the function.
+:::
+
+Backpropagation is reverse-mode automatic differentiation specialized to scalar losses in neural networks.
+
+## Computational graphs
+
+A **computational graph** represents a function as a sequence of elementary operations. For example, consider
+
+$$
+f(w,x,b)=(wx+b)^2.
+$$
+
+We can break it into nodes:
+
+$$
+u=wx,
+\qquad
+v=u+b,
+\qquad
+f=v^2.
+$$
+
+The forward pass computes values from inputs to output:
+
+$$
+w,x,b\to u\to v\to f.
+$$
+
+The backward pass computes derivatives from output to inputs:
+
+$$
+\frac{\partial f}{\partial f}
+\to
+\frac{\partial f}{\partial v}
+\to
+\frac{\partial f}{\partial u}
+\to
+\frac{\partial f}{\partial w},
+\frac{\partial f}{\partial x},
+\frac{\partial f}{\partial b}.
+$$
+
+Using the chain rule,
+
+$$
+\frac{\partial f}{\partial v}=2v,
+$$
+
+$$
+\frac{\partial f}{\partial u}
+=
+\frac{\partial f}{\partial v}\frac{\partial v}{\partial u}
+=2v,
+$$
+
+$$
+\frac{\partial f}{\partial w}
+=
+\frac{\partial f}{\partial u}\frac{\partial u}{\partial w}
+=2v x,
+$$
+
+$$
+\frac{\partial f}{\partial x}
+=
+\frac{\partial f}{\partial u}\frac{\partial u}{\partial x}
+=2v w,
+$$
+
+and
+
+$$
+\frac{\partial f}{\partial b}
+=
+\frac{\partial f}{\partial v}\frac{\partial v}{\partial b}
+=2v.
+$$
+
+This small example already contains the main idea of backpropagation:
+
+::: {.math-anchor}
+Store intermediate forward values, then propagate gradients backward through local derivatives.
+:::
+
+## Interactive example 1: scalar computational graph
+
+The following visualization shows the computational graph
+
+$$
+f(w,x,b)=(wx+b)^2.
+$$
+
+Change $w$, $x$, and $b$. The plot shows how $f$ changes as a function of $w$, and the marker shows the current point. The summary reports the backpropagated derivatives.
+
+::: {.ml-interactive}
+<div id="scalar-graph-plot" style="width:100%;height:500px;"></div>
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0.75rem;align-items:center;">
+  <label>$w$: <span id="sg-w-value">1.00</span>
+    <input id="sg-w-slider" type="range" min="-4" max="4" step="0.05" value="1">
+  </label>
+  <label>$x$: <span id="sg-x-value">2.00</span>
+    <input id="sg-x-slider" type="range" min="-4" max="4" step="0.05" value="2">
+  </label>
+  <label>$b$: <span id="sg-b-value">0.50</span>
+    <input id="sg-b-slider" type="range" min="-4" max="4" step="0.05" value="0.5">
+  </label>
+</div>
+<div id="scalar-graph-summary" style="font-weight:600;margin-top:0.5rem;"></div>
+<script>
+(function(){
+  function linspace(a,b,n){ const out=[]; for(let i=0;i<n;i++) out.push(a+(b-a)*i/(n-1)); return out; }
+  function update(){
+    if(typeof Plotly === 'undefined') return;
+    const w = Number(document.getElementById('sg-w-slider').value);
+    const x = Number(document.getElementById('sg-x-slider').value);
+    const b = Number(document.getElementById('sg-b-slider').value);
+    document.getElementById('sg-w-value').innerText = w.toFixed(2);
+    document.getElementById('sg-x-value').innerText = x.toFixed(2);
+    document.getElementById('sg-b-value').innerText = b.toFixed(2);
+    const ws = linspace(-4,4,200);
+    const fs = ws.map(t => Math.pow(t*x+b,2));
+    const u = w*x;
+    const v = u+b;
+    const f = v*v;
+    const dfdb = 2*v;
+    const dfdw = 2*v*x;
+    const dfdx = 2*v*w;
+    const trace = {x:ws,y:fs,mode:'lines',name:'f(w)=(wx+b)^2'};
+    const point = {x:[w],y:[f],mode:'markers',marker:{size:12},name:'current w'};
+    Plotly.react('scalar-graph-plot',[trace,point],{
+      margin:{t:35,r:20,b:45,l:55},
+      title:'Scalar computational graph and derivative with respect to w',
+      xaxis:{title:'w'},
+      yaxis:{title:'f(w,x,b)'},
+      showlegend:true
+    },{responsive:true});
+    document.getElementById('scalar-graph-summary').innerHTML =
+      'Forward: u=wx=' + u.toFixed(3) + ', v=u+b=' + v.toFixed(3) + ', f=v²=' + f.toFixed(3) +
+      '<br>Backward: ∂f/∂w=' + dfdw.toFixed(3) + ', ∂f/∂x=' + dfdx.toFixed(3) + ', ∂f/∂b=' + dfdb.toFixed(3);
+  }
+  ['sg-w-slider','sg-x-slider','sg-b-slider'].forEach(id => document.getElementById(id).addEventListener('input',update));
+  update();
+})();
+</script>
+:::
+
+## Multivariable chain rule
+
+For neural networks, variables are usually vectors or matrices. The chain rule still works, but we must track dimensions carefully.
+
+Suppose
+
+$$
+z=g(\theta),
+\qquad
+J=f(z),
+$$
+
+where $\theta\in\mathbb{R}^p$ and $z\in\mathbb{R}^m$. Then
+
+$$
+\frac{\partial J}{\partial \theta_j}
+=
+\sum_{k=1}^m
+\frac{\partial J}{\partial z_k}
+\frac{\partial z_k}{\partial \theta_j}.
+$$
+
+In vector notation,
+
+$$
+\nabla_\theta J
+=
+\left(\frac{\partial z}{\partial \theta}\right)^T
+\nabla_z J.
+$$
+
+Backpropagation repeatedly applies this rule from the output layer back to the input layer.
+
+## Row-wise notation for dense networks
+
+We will use the following row-wise convention because it matches common Python data matrices.
+
+Let
+
+$$
+X\in\mathbb{R}^{n\times d}
+$$
+
+be the input matrix. Each row is one observation. Define
+
+$$
+A^{(0)}=X.
+$$
+
+For layer $\ell=1,\ldots,L$, let
+
+$$
+W^{(\ell)}\in\mathbb{R}^{d_{\ell-1}\times d_\ell},
+\qquad
+b^{(\ell)}\in\mathbb{R}^{d_\ell}.
+$$
+
+The pre-activation matrix is
+
+$$
+Z^{(\ell)}
+=
+A^{(\ell-1)}W^{(\ell)}+\mathbf{1}(b^{(\ell)})^T,
+$$
+
+where $\mathbf{1}\in\mathbb{R}^n$ is the vector of all ones. The activation matrix is
+
+$$
+A^{(\ell)}=\phi^{(\ell)}(Z^{(\ell)}),
+$$
+
+where the activation is applied entrywise unless otherwise specified.
+
+The output is
+
+$$
+\widehat{Y}=A^{(L)}.
+$$
+
+### Shape table
+
+For layer $\ell$:
+
+| Quantity | Shape | Meaning |
+|---|---:|---|
+| $A^{(\ell-1)}$ | $n\times d_{\ell-1}$ | inputs to layer $\ell$ |
+| $W^{(\ell)}$ | $d_{\ell-1}\times d_\ell$ | weights |
+| $b^{(\ell)}$ | $d_\ell$ | biases |
+| $Z^{(\ell)}$ | $n\times d_\ell$ | pre-activations |
+| $A^{(\ell)}$ | $n\times d_\ell$ | activations |
+
+::: {.callout-tip}
+Most backpropagation bugs are shape bugs. Before debugging values, check every matrix dimension.
+:::
+
+## Local derivatives for dense layers
+
+Consider one affine layer:
+
+$$
+Z=AW+\mathbf{1}b^T.
+$$
+
+Suppose the backward pass gives us
+
+$$
+G_Z=\frac{\partial J}{\partial Z}
+\in\mathbb{R}^{n\times m}.
+$$
+
+Then the gradients are
+
+$$
+\frac{\partial J}{\partial W}=A^T G_Z,
+$$
+
+$$
+\frac{\partial J}{\partial b}=\sum_{i=1}^n (G_Z)_{i,:},
+$$
+
+and the gradient passed to the previous layer is
+
+$$
+\frac{\partial J}{\partial A}=G_Z W^T.
+$$
+
+If $A=\phi(Z_{\text{prev}})$, then
+
+$$
+G_{Z_{\text{prev}}}
+=
+G_A\odot \phi'(Z_{\text{prev}}),
+$$
+
+where $\odot$ denotes elementwise multiplication.
+
+::: {.math-anchor}
+Dense-layer backpropagation is a sequence of matrix multiplications and elementwise products.
+:::
+
+## Backpropagation for a dense network
+
+For a network with layers
+
+$$
+A^{(0)}=X,
+$$
+
+$$
+Z^{(\ell)}=A^{(\ell-1)}W^{(\ell)}+\mathbf{1}(b^{(\ell)})^T,
+$$
+
+$$
+A^{(\ell)}=\phi^{(\ell)}(Z^{(\ell)}),
+$$
+
+we compute a forward pass and store all $A^{(\ell)}$ and $Z^{(\ell)}$. Then we compute a backward pass.
+
+For the final layer, start with
+
+$$
+G_{A^{(L)}}=\frac{\partial J}{\partial A^{(L)}}.
+$$
+
+For each layer $\ell=L,L-1,\ldots,1$:
+
+1. compute
+
+$$
+G_{Z^{(\ell)}}=G_{A^{(\ell)}}\odot (\phi^{(\ell)})'(Z^{(\ell)});
+$$
+
+2. compute
+
+$$
+G_{W^{(\ell)}}=(A^{(\ell-1)})^T G_{Z^{(\ell)}};
+$$
+
+3. compute
+
+$$
+G_{b^{(\ell)}}=\sum_{i=1}^n (G_{Z^{(\ell)}})_{i,:};
+$$
+
+4. propagate to the previous layer:
+
+$$
+G_{A^{(\ell-1)}}=G_{Z^{(\ell)}}(W^{(\ell)})^T.
+$$
+
+These are the core backpropagation equations for fully connected layers.
+
+## Softmax plus cross-entropy simplification
+
+For multiclass classification, the final scores are logits
+
+$$
+Z\in\mathbb{R}^{n\times K}.
+$$
+
+The softmax probabilities are
+
+$$
+P_{ik}
+=
+\frac{e^{Z_{ik}}}{\sum_{j=1}^K e^{Z_{ij}}}.
+$$
+
+For one-hot labels $Y\in\mathbb{R}^{n\times K}$, the average cross-entropy loss is
+
+$$
+J
+=
+-
+\frac{1}{n}
+\sum_{i=1}^n\sum_{k=1}^K
+Y_{ik}\log P_{ik}.
+$$
+
+A very important simplification is
+
+$$
+\frac{\partial J}{\partial Z}
+=
+\frac{1}{n}(P-Y).
+$$
+
+This is why softmax regression, neural networks, and CNN classifiers usually combine softmax with cross-entropy.
+
+::: {.callout-note}
+In many libraries, the loss function expects logits rather than already-softmaxed probabilities. This improves numerical stability.
+:::
+
+## Binary sigmoid plus cross-entropy simplification
+
+For binary classification, let
+
+$$
+p=\sigma(z)=\frac{1}{1+e^{-z}},
+$$
+
+and
+
+$$
+J=-\frac{1}{n}\sum_{i=1}^n
+\left[y_i\log p_i+(1-y_i)\log(1-p_i)\right].
+$$
+
+Then
+
+$$
+\frac{\partial J}{\partial z_i}
+=
+\frac{1}{n}(p_i-y_i).
+$$
+
+This is the binary version of the same simplification.
+
+## Interactive example 2: activation derivatives
+
+Gradient flow depends strongly on activation derivatives. The following visualization compares common activation functions and their derivatives.
+
+::: {.ml-interactive}
+<div id="activation-derivative-plot" style="width:100%;height:520px;"></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;align-items:center;">
+  <label>Activation:
+    <select id="act-select">
+      <option value="sigmoid">sigmoid</option>
+      <option value="tanh">tanh</option>
+      <option value="relu">ReLU</option>
+      <option value="leakyrelu">leaky ReLU</option>
+    </select>
+  </label>
+  <label>Input marker $z$: <span id="act-z-value">0.00</span>
+    <input id="act-z-slider" type="range" min="-6" max="6" step="0.05" value="0">
+  </label>
+</div>
+<div id="activation-derivative-summary" style="font-weight:600;margin-top:0.5rem;"></div>
+<script>
+(function(){
+  function linspace(a,b,n){ const out=[]; for(let i=0;i<n;i++) out.push(a+(b-a)*i/(n-1)); return out; }
+  function sigmoid(z){ return 1/(1+Math.exp(-z)); }
+  function val(kind,z){
+    if(kind==='sigmoid') return sigmoid(z);
+    if(kind==='tanh') return Math.tanh(z);
+    if(kind==='relu') return Math.max(0,z);
+    if(kind==='leakyrelu') return z>=0 ? z : 0.1*z;
+  }
+  function der(kind,z){
+    if(kind==='sigmoid'){ const s=sigmoid(z); return s*(1-s); }
+    if(kind==='tanh'){ const t=Math.tanh(z); return 1-t*t; }
+    if(kind==='relu') return z>0 ? 1 : 0;
+    if(kind==='leakyrelu') return z>=0 ? 1 : 0.1;
+  }
+  function update(){
+    if(typeof Plotly === 'undefined') return;
+    const kind = document.getElementById('act-select').value;
+    const z0 = Number(document.getElementById('act-z-slider').value);
+    document.getElementById('act-z-value').innerText = z0.toFixed(2);
+    const zs = linspace(-6,6,300);
+    const ys = zs.map(z => val(kind,z));
+    const ds = zs.map(z => der(kind,z));
+    const y0 = val(kind,z0);
+    const d0 = der(kind,z0);
+    const trace1 = {x:zs,y:ys,mode:'lines',name:'activation'};
+    const trace2 = {x:zs,y:ds,mode:'lines',name:'derivative'};
+    const point = {x:[z0],y:[y0],mode:'markers',marker:{size:12},name:'current activation'};
+    Plotly.react('activation-derivative-plot',[trace1,trace2,point],{
+      margin:{t:35,r:20,b:45,l:55},
+      title:'Activation function and derivative',
+      xaxis:{title:'z'},
+      yaxis:{title:'value'},
+      showlegend:true
+    },{responsive:true});
+    document.getElementById('activation-derivative-summary').innerHTML =
+      'At z=' + z0.toFixed(2) + ': activation=' + y0.toFixed(4) + ', derivative=' + d0.toFixed(4) +
+      '. Small derivatives can shrink gradients during backpropagation.';
+  }
+  document.getElementById('act-select').addEventListener('change',update);
+  document.getElementById('act-z-slider').addEventListener('input',update);
+  update();
+})();
+</script>
+:::
+
+## Vanishing and exploding gradients
+
+Consider a simplified scalar chain
+
+$$
+h_L
+=
+\phi_L(w_L\phi_{L-1}(w_{L-1}\cdots \phi_1(w_1 x))).
+$$
+
+The derivative contains a product of many local factors:
+
+$$
+\frac{\partial h_L}{\partial x}
+=
+\prod_{\ell=1}^L
+w_\ell \phi_\ell'(z_\ell).
+$$
+
+If most factors have magnitude less than $1$, the gradient can shrink exponentially with depth. This is called the **vanishing-gradient problem**.
+
+If many factors have magnitude greater than $1$, the gradient can grow exponentially. This is called the **exploding-gradient problem**.
+
+These problems are especially important for recurrent neural networks, where the same transition is repeated over many time steps. They also motivate careful initialization, normalization, residual connections, and gated architectures such as LSTM and GRU.
+
+## Interactive example 3: gradient flow through depth
+
+The following visualization shows the magnitude of a simple gradient product. It is not a full neural network, but it captures the key idea: gradients multiply through layers.
+
+::: {.ml-interactive}
+<div id="gradient-flow-plot" style="width:100%;height:500px;"></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;align-items:center;">
+  <label>Average local derivative magnitude: <span id="gf-r-value">0.80</span>
+    <input id="gf-r-slider" type="range" min="0.1" max="1.5" step="0.01" value="0.8">
+  </label>
+  <label>Maximum depth: <span id="gf-depth-value">30</span>
+    <input id="gf-depth-slider" type="range" min="2" max="80" step="1" value="30">
+  </label>
+</div>
+<div id="gradient-flow-summary" style="font-weight:600;margin-top:0.5rem;"></div>
+<script>
+(function(){
+  function update(){
+    if(typeof Plotly === 'undefined') return;
+    const r = Number(document.getElementById('gf-r-slider').value);
+    const depth = Number(document.getElementById('gf-depth-slider').value);
+    document.getElementById('gf-r-value').innerText = r.toFixed(2);
+    document.getElementById('gf-depth-value').innerText = depth.toString();
+    const xs=[]; const ys=[];
+    for(let k=1;k<=depth;k++){ xs.push(k); ys.push(Math.pow(r,k)); }
+    const trace = {x:xs,y:ys,mode:'lines+markers',name:'|gradient factor| ≈ r^depth'};
+    Plotly.react('gradient-flow-plot',[trace],{
+      margin:{t:35,r:20,b:45,l:60},
+      title:'Gradient magnitude through repeated chain-rule factors',
+      xaxis:{title:'depth'},
+      yaxis:{title:'relative gradient magnitude',type:'log'},
+      showlegend:true
+    },{responsive:true});
+    let status = 'stable-ish';
+    if(r < 0.9) status = 'vanishing';
+    if(r > 1.1) status = 'exploding';
+    document.getElementById('gradient-flow-summary').innerHTML =
+      'With average factor r=' + r.toFixed(2) + ', the depth-' + depth + ' product is approximately ' + Math.pow(r,depth).toExponential(3) +
+      '. This is a simplified model of ' + status + ' gradient behavior.';
+  }
+  ['gf-r-slider','gf-depth-slider'].forEach(id => document.getElementById(id).addEventListener('input',update));
+  update();
+})();
+</script>
+:::
+
+## Initialization and gradient scale
+
+Because gradients propagate through products of weights and derivatives, initialization matters.
+
+If weights are too small, signals and gradients may vanish. If weights are too large, activations and gradients may explode.
+
+Two common initialization ideas are:
+
+### Xavier/Glorot initialization
+
+Often used with tanh-like activations:
+
+$$
+W_{jk}\sim \operatorname{Uniform}\left(-\sqrt{\frac{6}{d_{\text{in}}+d_{\text{out}}}},\sqrt{\frac{6}{d_{\text{in}}+d_{\text{out}}}}\right).
+$$
+
+### He initialization
+
+Often used with ReLU-like activations:
+
+$$
+W_{jk}\sim N\left(0,\frac{2}{d_{\text{in}}}\right).
+$$
+
+These formulas are designed to keep the scale of activations and gradients more stable as information moves through layers.
+
+## Gradient checking
+
+Gradient checking compares an analytic or backpropagated gradient with a finite-difference approximation.
+
+For a scalar objective $J(\theta)$, choose a coordinate $j$ and compute
+
+$$
+g_j^{\text{num}}
+=
+\frac{J(\theta+h e_j)-J(\theta-h e_j)}{2h}.
+$$
+
+Compare it with the backpropagated value
+
+$$
+g_j^{\text{bp}}
+=
+\frac{\partial J}{\partial \theta_j}.
+$$
+
+A common relative-error measure is
+
+$$
+\frac{|g_j^{\text{num}}-g_j^{\text{bp}}|}
+{\max(1,|g_j^{\text{num}}|,|g_j^{\text{bp}}|)}.
+$$
+
+If the relative error is small, the derivative is likely implemented correctly.
+
+::: {.callout-tip}
+When writing a neural network from scratch, always gradient-check a small network before training a large one.
+:::
+
+## Python example 1: scalar computational graph by hand
+
+```{python}
+import numpy as np
+
+w = 1.0
+x = 2.0
+b = 0.5
+
+# Forward pass
+u = w * x
+v = u + b
+f = v ** 2
+
+# Backward pass
+df_dv = 2 * v
+dv_du = 1.0
+dv_db = 1.0
+du_dw = x
+du_dx = w
+
+df_du = df_dv * dv_du
+df_dw = df_du * du_dw
+df_dx = df_du * du_dx
+df_db = df_dv * dv_db
+
+print("f =", f)
+print("df/dw =", df_dw)
+print("df/dx =", df_dx)
+print("df/db =", df_db)
+```
+
+The direct derivative is
+
+$$
+\frac{\partial}{\partial w}(wx+b)^2=2(wx+b)x.
+$$
+
+The backpropagation calculation gives the same result, but it does so by local rules.
+
+## Python example 2: finite-difference gradient checking
+
+```{python}
+import numpy as np
+
+def f(theta):
+    w, x, b = theta
+    return (w * x + b) ** 2
+
+def analytic_grad(theta):
+    w, x, b = theta
+    v = w * x + b
+    return np.array([2 * v * x, 2 * v * w, 2 * v])
+
+def numerical_grad(f, theta, h=1e-5):
+    grad = np.zeros_like(theta, dtype=float)
+    for j in range(len(theta)):
+        step = np.zeros_like(theta, dtype=float)
+        step[j] = h
+        grad[j] = (f(theta + step) - f(theta - step)) / (2 * h)
+    return grad
+
+theta = np.array([1.0, 2.0, 0.5])
+g1 = analytic_grad(theta)
+g2 = numerical_grad(f, theta)
+
+print("analytic gradient:", g1)
+print("numerical gradient:", g2)
+print("difference:", g1 - g2)
+```
+
+Finite differences are not training algorithms for deep networks. They are diagnostic tools.
+
+## Python example 3: forward pass for a two-layer network
+
+We now implement a small two-layer network using row-wise matrices.
+
+```{python}
+import numpy as np
+
+rng = np.random.default_rng(7)
+
+# Synthetic batch: n observations, d input features
+n = 5
+d_in = 3
+d_hidden = 4
+d_out = 2
+
+X = rng.normal(size=(n, d_in))
+W1 = rng.normal(scale=0.5, size=(d_in, d_hidden))
+b1 = np.zeros(d_hidden)
+W2 = rng.normal(scale=0.5, size=(d_hidden, d_out))
+b2 = np.zeros(d_out)
+
+def relu(Z):
+    return np.maximum(0, Z)
+
+def softmax_logits(Z):
+    Z_shift = Z - Z.max(axis=1, keepdims=True)
+    expZ = np.exp(Z_shift)
+    return expZ / expZ.sum(axis=1, keepdims=True)
+
+Z1 = X @ W1 + b1
+A1 = relu(Z1)
+Z2 = A1 @ W2 + b2
+P = softmax_logits(Z2)
+
+print("X shape:", X.shape)
+print("Z1 shape:", Z1.shape)
+print("A1 shape:", A1.shape)
+print("Z2 shape:", Z2.shape)
+print("P shape:", P.shape)
+print("row sums of probabilities:", P.sum(axis=1))
+```
+
+The probability rows should each sum to $1$.
+
+## Python example 4: backpropagation for a two-layer classifier
+
+Let $Y$ be one-hot encoded. For softmax plus cross-entropy,
+
+$$
+G_{Z^{(2)}}=\frac{1}{n}(P-Y).
+$$
+
+Then apply the dense-layer backpropagation formulas.
+
+```{python}
+import numpy as np
+
+rng = np.random.default_rng(11)
+
+n = 6
+d_in = 2
+d_hidden = 5
+d_out = 3
+
+X = rng.normal(size=(n, d_in))
+y = rng.integers(0, d_out, size=n)
+Y = np.eye(d_out)[y]
+
+W1 = rng.normal(scale=0.3, size=(d_in, d_hidden))
+b1 = np.zeros(d_hidden)
+W2 = rng.normal(scale=0.3, size=(d_hidden, d_out))
+b2 = np.zeros(d_out)
+
+def relu(Z):
+    return np.maximum(0, Z)
+
+def relu_prime(Z):
+    return (Z > 0).astype(float)
+
+def softmax(Z):
+    Z_shift = Z - Z.max(axis=1, keepdims=True)
+    expZ = np.exp(Z_shift)
+    return expZ / expZ.sum(axis=1, keepdims=True)
+
+def cross_entropy(P, Y, eps=1e-12):
+    return -np.mean(np.sum(Y * np.log(P + eps), axis=1))
+
+# Forward pass
+Z1 = X @ W1 + b1
+A1 = relu(Z1)
+Z2 = A1 @ W2 + b2
+P = softmax(Z2)
+loss = cross_entropy(P, Y)
+
+# Backward pass
+dZ2 = (P - Y) / n
+dW2 = A1.T @ dZ2
+db2 = dZ2.sum(axis=0)
+dA1 = dZ2 @ W2.T
+dZ1 = dA1 * relu_prime(Z1)
+dW1 = X.T @ dZ1
+db1 = dZ1.sum(axis=0)
+
+print("loss:", loss)
+print("dW1 shape:", dW1.shape)
+print("db1 shape:", db1.shape)
+print("dW2 shape:", dW2.shape)
+print("db2 shape:", db2.shape)
+```
+
+Check that every gradient has the same shape as its corresponding parameter.
+
+## Python example 5: training a small neural network from scratch
+
+We train a two-layer network on a small nonlinear classification problem.
+
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.datasets import make_moons
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+
+rng = np.random.default_rng(42)
+
+X, y = make_moons(n_samples=400, noise=0.20, random_state=42)
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.30, random_state=42, stratify=y
+)
+
+scaler = StandardScaler()
+X_train = scaler.fit_transform(X_train)
+X_test = scaler.transform(X_test)
+
+Y_train = np.eye(2)[y_train]
+Y_test = np.eye(2)[y_test]
+
+n, d_in = X_train.shape
+d_hidden = 12
+d_out = 2
+
+# He-style initialization for ReLU
+W1 = rng.normal(scale=np.sqrt(2 / d_in), size=(d_in, d_hidden))
+b1 = np.zeros(d_hidden)
+W2 = rng.normal(scale=np.sqrt(2 / d_hidden), size=(d_hidden, d_out))
+b2 = np.zeros(d_out)
+
+def relu(Z):
+    return np.maximum(0, Z)
+
+def relu_prime(Z):
+    return (Z > 0).astype(float)
+
+def softmax(Z):
+    Z_shift = Z - Z.max(axis=1, keepdims=True)
+    expZ = np.exp(Z_shift)
+    return expZ / expZ.sum(axis=1, keepdims=True)
+
+def loss_and_grads(Xb, Yb):
+    m = Xb.shape[0]
+    Z1 = Xb @ W1 + b1
+    A1 = relu(Z1)
+    Z2 = A1 @ W2 + b2
+    P = softmax(Z2)
+    loss = -np.mean(np.sum(Yb * np.log(P + 1e-12), axis=1))
+
+    dZ2 = (P - Yb) / m
+    dW2 = A1.T @ dZ2
+    db2 = dZ2.sum(axis=0)
+    dA1 = dZ2 @ W2.T
+    dZ1 = dA1 * relu_prime(Z1)
+    dW1 = Xb.T @ dZ1
+    db1 = dZ1.sum(axis=0)
+    return loss, (dW1, db1, dW2, db2)
+
+def predict(Xb):
+    A1 = relu(Xb @ W1 + b1)
+    P = softmax(A1 @ W2 + b2)
+    return np.argmax(P, axis=1)
+
+lr = 0.05
+history = []
+
+for epoch in range(600):
+    loss, grads = loss_and_grads(X_train, Y_train)
+    dW1, db1, dW2, db2 = grads
+    W1 -= lr * dW1
+    b1 -= lr * db1
+    W2 -= lr * dW2
+    b2 -= lr * db2
+    if epoch % 20 == 0:
+        train_acc = np.mean(predict(X_train) == y_train)
+        test_acc = np.mean(predict(X_test) == y_test)
+        history.append((epoch, loss, train_acc, test_acc))
+
+history[:5], history[-1]
+```
+
+```{python}
+history_arr = np.array(history)
+plt.figure(figsize=(7, 4))
+plt.plot(history_arr[:, 0], history_arr[:, 1], marker="o")
+plt.xlabel("epoch")
+plt.ylabel("training loss")
+plt.title("Training loss for a two-layer neural network")
+plt.show()
+
+print("Final train accuracy:", np.mean(predict(X_train) == y_train))
+print("Final test accuracy:", np.mean(predict(X_test) == y_test))
+```
+
+This model is small, but the training structure is the same as larger neural networks.
+
+## Python example 6: gradient checking a network parameter
+
+We now check one entry of $W_1$ numerically.
+
+```{python}
+# Reuse the current trained parameters from the previous example.
+# For a clean gradient check, use a tiny subset.
+X_small = X_train[:5]
+Y_small = Y_train[:5]
+
+def current_loss():
+    Z1 = X_small @ W1 + b1
+    A1 = relu(Z1)
+    Z2 = A1 @ W2 + b2
+    P = softmax(Z2)
+    return -np.mean(np.sum(Y_small * np.log(P + 1e-12), axis=1))
+
+loss, grads = loss_and_grads(X_small, Y_small)
+dW1, db1, dW2, db2 = grads
+
+j, k = 0, 0
+h = 1e-5
+original = W1[j, k]
+
+W1[j, k] = original + h
+loss_plus = current_loss()
+
+W1[j, k] = original - h
+loss_minus = current_loss()
+
+W1[j, k] = original
+
+num_grad = (loss_plus - loss_minus) / (2 * h)
+bp_grad = dW1[j, k]
+rel_error = abs(num_grad - bp_grad) / max(1.0, abs(num_grad), abs(bp_grad))
+
+print("numerical gradient:", num_grad)
+print("backprop gradient:", bp_grad)
+print("relative error:", rel_error)
+```
+
+If the relative error is very small, the backpropagation implementation is likely correct for that parameter. In practice, check several randomly selected parameters.
+
+## Python example 7: using PyTorch automatic differentiation
+
+Modern libraries build a computational graph automatically and compute gradients through reverse-mode autodiff.
+
+```{python}
+try:
+    import torch
+
+    x = torch.tensor(2.0, requires_grad=True)
+    w = torch.tensor(1.0, requires_grad=True)
+    b = torch.tensor(0.5, requires_grad=True)
+
+    f = (w * x + b) ** 2
+    f.backward()
+
+    print("f =", f.item())
+    print("df/dw =", w.grad.item())
+    print("df/dx =", x.grad.item())
+    print("df/db =", b.grad.item())
+except ImportError:
+    print("PyTorch is not installed in this environment. The same idea applies in PyTorch, TensorFlow, and JAX.")
+```
+
+The library does not guess the derivative. It records operations and applies the chain rule.
+
+## Python example 8: a PyTorch training skeleton
+
+The following code gives a minimal neural-network training pattern. It is similar to what students will later use for CNNs.
+
+```{python}
+try:
+    import torch
+    import torch.nn as nn
+    import torch.optim as optim
+    from sklearn.datasets import make_moons
+    from sklearn.model_selection import train_test_split
+    from sklearn.preprocessing import StandardScaler
+
+    X, y = make_moons(n_samples=500, noise=0.25, random_state=0)
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.3, random_state=0, stratify=y
+    )
+
+    scaler = StandardScaler()
+    X_train = scaler.fit_transform(X_train)
+    X_test = scaler.transform(X_test)
+
+    X_train_t = torch.tensor(X_train, dtype=torch.float32)
+    y_train_t = torch.tensor(y_train, dtype=torch.long)
+    X_test_t = torch.tensor(X_test, dtype=torch.float32)
+    y_test_t = torch.tensor(y_test, dtype=torch.long)
+
+    model = nn.Sequential(
+        nn.Linear(2, 16),
+        nn.ReLU(),
+        nn.Linear(16, 2)
+    )
+
+    criterion = nn.CrossEntropyLoss()
+    optimizer = optim.Adam(model.parameters(), lr=0.01)
+
+    for epoch in range(100):
+        optimizer.zero_grad()
+        logits = model(X_train_t)
+        loss = criterion(logits, y_train_t)
+        loss.backward()
+        optimizer.step()
+
+    with torch.no_grad():
+        pred = model(X_test_t).argmax(dim=1)
+        acc = (pred == y_test_t).float().mean().item()
+
+    print("Test accuracy:", acc)
+except ImportError:
+    print("PyTorch is not installed in this environment.")
+```
+
+The important training loop is:
+
+1. compute predictions;
+2. compute loss;
+3. clear old gradients;
+4. call backward;
+5. update parameters.
+
+## Common backpropagation mistakes
+
+### Mistake 1: forgetting the averaging factor
+
+If the loss is averaged over $n$ samples, the gradient should usually contain a factor $1/n$.
+
+For softmax cross-entropy,
+
+$$
+G_Z=\frac{1}{n}(P-Y).
+$$
+
+If the $1/n$ factor is omitted, the effective learning rate depends on batch size.
+
+### Mistake 2: applying softmax before cross-entropy in the wrong place
+
+Many libraries expect logits. For example, PyTorch's `CrossEntropyLoss` combines log-softmax and negative log-likelihood internally.
+
+Passing already-softmaxed probabilities can make training less stable.
+
+### Mistake 3: wrong orientation of data matrix
+
+Some books use columns as samples. Many Python libraries use rows as samples. If $X$ is $n\times d$, then the dense-layer forward pass is
+
+$$
+Z=XW+b.
+$$
+
+If $X$ is $d\times n$, then the formula changes.
+
+::: {.callout-caution}
+Always state whether samples are rows or columns before deriving backpropagation formulas.
+:::
+
+### Mistake 4: using ReLU derivative incorrectly at zero
+
+The ReLU derivative is
+
+$$
+\frac{d}{dz}\max(0,z)
+=
+\begin{cases}
+1, & z>0,\\
+0, & z<0.
+\end{cases}
+$$
+
+At $z=0$, it is not differentiable. In practice, libraries choose a subgradient, often $0$.
+
+### Mistake 5: not storing forward-pass values
+
+Backpropagation needs values such as $Z^{(\ell)}$ and $A^{(\ell)}$. If these are not stored during the forward pass, they must be recomputed.
+
+## AI-assisted learning component
+
+AI tools can be useful for backpropagation, but they often make subtle derivative or shape mistakes. Use AI as a collaborator, not as an authority.
+
+### Prompt 1: derivative verification
+
+> I am using row-wise data matrices. Let $Z=A W + b$, where $A$ has shape $n\times d$ and $W$ has shape $d\times m$. If $G_Z=\partial J/\partial Z$ has shape $n\times m$, derive $\partial J/\partial W$, $\partial J/\partial b$, and $\partial J/\partial A$. Check all shapes.
+
+### Prompt 2: debugging a NumPy backpropagation implementation
+
+> Here is my NumPy forward and backward pass for a two-layer ReLU-softmax network. Please check only the dimensions and the chain-rule steps. Do not rewrite the whole program unless necessary. Identify the first likely bug and explain how to test it with finite differences.
+
+### Prompt 3: gradient-checking support
+
+> Write a finite-difference gradient checker for one randomly selected parameter in a neural network. The model uses row-wise data. Use central differences. Explain what relative error threshold would be concerning.
+
+### Prompt 4: CNN preparation
+
+> Explain how the training loop for a dense neural network changes when the first layers are convolutional layers. Focus on forward pass, loss, backward pass, and parameter update. Do not discuss advanced architectures yet.
+
+### AI verification checklist
+
+When using AI for this chapter, students should check:
+
+1. Are samples treated as rows or columns?
+2. Do gradient shapes match parameter shapes?
+3. Is the loss summed or averaged?
+4. Is the output layer sigmoid, softmax, or linear?
+5. Is cross-entropy applied to logits or probabilities?
+6. Did the AI confuse automatic differentiation with finite differences?
+7. Can the gradient be checked numerically on a tiny network?
+
+::: {.callout-warning}
+A convincing explanation of backpropagation can still contain an incorrect transpose. Shape checking is not optional.
+:::
+
+## Project connection
+
+Backpropagation is the computational engine behind many final-project models.
+
+For a CNN image-classification project, students should be able to explain:
+
+1. what the input tensor represents;
+2. what the model computes in the forward pass;
+3. which loss function is used;
+4. how gradients are computed;
+5. which optimizer updates the weights;
+6. how validation performance is monitored;
+7. how overfitting is detected;
+8. why pretrained models can be fine-tuned.
+
+Even when using a high-level library, students should understand that the library performs the same conceptual sequence:
+
+$$
+\text{forward pass}
+\to
+\text{loss}
+\to
+\text{backward pass}
+\to
+\text{optimizer step}.
+$$
+
+## Exercises
+
+### Conceptual exercises
+
+1. Explain why finite differences are too expensive for training a neural network with one million parameters.
+2. In your own words, explain why backpropagation is an application of the chain rule.
+3. Describe the difference between symbolic differentiation and automatic differentiation.
+4. Why do we store $Z^{(\ell)}$ and $A^{(\ell)}$ during the forward pass?
+5. What does it mean for a gradient to vanish? Why can this slow learning?
+6. What does it mean for a gradient to explode? Why can this make training unstable?
+7. Why does softmax plus cross-entropy simplify to $\frac{1}{n}(P-Y)$?
+8. Why should `CrossEntropyLoss` in many libraries receive logits instead of probabilities?
+
+### Mathematical exercises
+
+1. Let $f(w,x,b)=(wx+b)^3$. Derive $\partial f/\partial w$, $\partial f/\partial x$, and $\partial f/\partial b$ using a computational graph.
+2. Let $Z=AW+b$ with row-wise data. Derive $\partial J/\partial W$, $\partial J/\partial b$, and $\partial J/\partial A$ using differentials.
+3. For $\sigma(z)=1/(1+e^{-z})$, prove that $\sigma'(z)=\sigma(z)(1-\sigma(z))$.
+4. For $\tanh(z)$, prove that $\frac{d}{dz}\tanh(z)=1-\tanh^2(z)$.
+5. Derive the gradient of binary cross-entropy with sigmoid output.
+6. Derive the gradient of softmax cross-entropy for one observation.
+7. Suppose every local derivative has magnitude $0.8$. Approximate the gradient magnitude after $20$ layers.
+8. Suppose every local derivative has magnitude $1.2$. Approximate the gradient magnitude after $20$ layers.
+
+### Coding exercises
+
+1. Implement finite-difference gradient checking for a two-parameter function.
+2. Implement forward and backward passes for a one-hidden-layer ReLU network.
+3. Verify your gradients using finite differences on a network with one hidden unit.
+4. Train a two-layer network on `make_moons` and plot train/test accuracy.
+5. Replace ReLU with tanh and compare training behavior.
+6. Try three different initializations and compare loss curves.
+7. Implement mini-batch gradient descent for the two-layer network.
+8. Use PyTorch to reproduce your NumPy model and compare the result.
+
+### AI-use exercises
+
+1. Ask an AI tool to derive dense-layer backpropagation using row-wise notation. Check every shape.
+2. Ask an AI tool to identify a bug in your backward pass. Verify the suggested fix by gradient checking.
+3. Ask an AI tool to explain why a training loss might become `nan`. Classify each suggestion as mathematical, numerical, or coding-related.
+4. Ask an AI tool to explain the difference between `loss.backward()` and `optimizer.step()`. Rewrite the answer in your own words.
+
+## Chapter summary
+
+Backpropagation is the efficient computation of gradients through a computational graph. It is based on the chain rule and organized as a forward pass followed by a backward pass.
+
+The key formulas for a dense layer
+
+$$
+Z=AW+b
+$$
+
+are
+
+$$
+\frac{\partial J}{\partial W}=A^T G_Z,
+$$
+
+$$
+\frac{\partial J}{\partial b}=\sum_{i=1}^n (G_Z)_{i,:},
+$$
+
+and
+
+$$
+\frac{\partial J}{\partial A}=G_Z W^T.
+$$
+
+For softmax plus cross-entropy,
+
+$$
+G_Z=\frac{1}{n}(P-Y).
+$$
+
+For sigmoid plus binary cross-entropy,
+
+$$
+G_z=\frac{1}{n}(p-y).
+$$
+
+Automatic differentiation implements these ideas by differentiating the computational graph of a program. Modern libraries automate the backward pass, but students should still understand the mathematics, especially for debugging, interpreting training behavior, and preparing CNN final projects.
+
+::: {.callout-note}
+The next chapter applies these same ideas to convolutional neural networks, where the layers are designed for image and spatial data.
+:::

@@ -1,0 +1,1253 @@
+# Perceptron and Artificial Neural Networks
+
+::: {.ml-note}
+**Source lecture-note connection:** This chapter follows the **Section 10 Artificial Neural Network** lecture notes. The lecture notes introduce the biological motivation for artificial neurons, activation functions, the perceptron, neural-network architectures, and the transition from linear models to multilayer nonlinear models. This e-book version expands those ideas into a full chapter with mathematical theory, interactive visualizations, Python examples, AI-assisted learning activities, and final-project guidance.
+:::
+
+## Chapter overview
+
+The previous chapters developed a strong foundation in linear regression, logistic regression, softmax regression, generative classifiers, model evaluation, optimization, and resampling. We are now ready for the first deep-learning chapter.
+
+A neural network is built from simple pieces:
+
+1. affine transformations;
+2. nonlinear activation functions;
+3. compositions of layers;
+4. a loss function;
+5. an optimization algorithm.
+
+The important idea is not that a neural network is mysterious. The important idea is that it is a **parametric function family** that can represent much richer functions than a single linear model.
+
+::: {.math-anchor}
+A linear model learns one affine map. A neural network learns a composition of affine maps and nonlinear maps.
+:::
+
+In this chapter, we start from the perceptron and then build up to feedforward artificial neural networks. The next chapter will study backpropagation and automatic differentiation in detail. Chapter 16 will specialize these ideas to convolutional neural networks for image data.
+
+::: {.callout-important}
+This chapter is placed early because many final projects will use CNNs or other neural-network models. Students should understand neural networks before choosing final-project architectures.
+:::
+
+## Learning goals
+
+After studying this chapter, students should be able to:
+
+1. describe the perceptron as a linear threshold classifier;
+2. distinguish a linear score, an activation function, and a prediction rule;
+3. write a single artificial neuron in mathematical notation;
+4. explain why nonlinear activations are necessary;
+5. compute a forward pass through a multilayer feedforward network;
+6. distinguish regression, binary-classification, and multiclass neural-network outputs;
+7. connect neural-network losses to MSE, binary cross-entropy, and multiclass cross-entropy;
+8. explain the role of width, depth, and activation functions;
+9. identify overfitting in neural networks using training and validation curves;
+10. implement a perceptron from scratch;
+11. implement a simple multilayer neural network using Python tools;
+12. use AI tools to debug neural-network code without accepting unsupported explanations.
+
+## From linear classifiers to neural networks
+
+Recall binary logistic regression. Given a feature vector $x\in\mathbb{R}^d$, we form a linear score
+
+$$
+z = w^T x + b.
+$$
+
+Then logistic regression converts the score into a probability
+
+$$
+P(Y=1\mid X=x)=\sigma(z)=\frac{1}{1+e^{-z}}.
+$$
+
+The decision boundary is the hyperplane
+
+$$
+w^T x+b=0.
+$$
+
+This is powerful, but it is limited. A single linear classifier can only separate classes by one hyperplane in the original feature space. If the classes are not linearly separable, logistic regression needs feature engineering, such as polynomial features or kernel-like transformations.
+
+A neural network learns feature transformations internally. Instead of using only
+
+$$
+x\mapsto w^T x+b,
+$$
+
+we use a composition such as
+
+$$
+x
+\mapsto
+h^{(1)}
+\mapsto
+h^{(2)}
+\mapsto
+\cdots
+\mapsto
+h^{(L)}
+\mapsto
+\widehat{y}.
+$$
+
+Each hidden layer constructs a new representation of the data.
+
+::: {.math-anchor}
+Neural networks can be viewed as learned feature maps followed by a prediction layer.
+:::
+
+## The perceptron
+
+The **perceptron** is one of the earliest neural-network models. For binary classification, assume labels
+
+$$
+y_i\in\{-1,+1\}.
+$$
+
+Given parameters $w\in\mathbb{R}^d$ and $b\in\mathbb{R}$, the perceptron prediction is
+
+$$
+\widehat{y}=\operatorname{sign}(w^T x+b).
+$$
+
+The score
+
+$$
+z=w^T x+b
+$$
+
+is positive on one side of the hyperplane and negative on the other side. Thus the perceptron is a **linear threshold unit**.
+
+The decision boundary is
+
+$$
+\{x\in\mathbb{R}^d:w^T x+b=0\}.
+$$
+
+In two dimensions, this is a line. In three dimensions, it is a plane. In higher dimensions, it is a hyperplane.
+
+### Perceptron update rule
+
+The perceptron is trained by correcting mistakes. Suppose the current model misclassifies $(x_i,y_i)$, meaning
+
+$$
+y_i(w^T x_i+b)\le 0.
+$$
+
+Then the perceptron update is
+
+$$
+w\leftarrow w+\eta y_i x_i,
+\qquad
+b\leftarrow b+\eta y_i,
+$$
+
+where $\eta>0$ is the learning rate.
+
+If the point is classified correctly, no update is made.
+
+::: {.callout-note}
+The perceptron update moves the decision boundary so that the misclassified point is more likely to be on the correct side next time.
+:::
+
+### Perceptron as mistake-driven learning
+
+The perceptron does not directly minimize a smooth loss such as cross-entropy. Instead, it uses a simple mistake-driven rule. A common perceptron loss is
+
+$$
+L(w,b)
+=
+\sum_{i=1}^n
+\max\{0,-y_i(w^T x_i+b)\}.
+$$
+
+Only misclassified points or points on the boundary contribute to this loss.
+
+If $y_i(w^T x_i+b)>0$, the point is classified correctly and contributes zero loss. If $y_i(w^T x_i+b)\le 0$, the point contributes positive loss.
+
+::: {.math-anchor}
+The quantity $y_i(w^Tx_i+b)$ is the signed confidence of the classifier.
+:::
+
+### Perceptron convergence theorem
+
+A classical result says that if the data are linearly separable, then the perceptron algorithm finds a separating hyperplane after finitely many mistakes.
+
+More precisely, suppose there exists a vector $w_*$ with $\|w_*\|=1$ and a margin $\gamma>0$ such that
+
+$$
+y_i w_*^T x_i\ge \gamma
+\quad\text{for all }i,
+$$
+
+and suppose $\|x_i\|\le R$ for all $i$. Then the number of perceptron mistakes is at most
+
+$$
+\left(\frac{R}{\gamma}\right)^2.
+$$
+
+This theorem is important because it gives one of the first examples of a learning guarantee.
+
+::: {.callout-caution}
+The perceptron convergence theorem assumes linear separability. If the data are not linearly separable, the basic perceptron may keep updating indefinitely.
+:::
+
+## Interactive example 1: perceptron decision boundary
+
+The following interactive visualization shows a two-dimensional perceptron. Move the weights and bias to change the linear decision boundary.
+
+::: {.ml-interactive}
+<div id="perceptron-boundary-plot" style="width:100%;height:520px;"></div>
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0.75rem;align-items:center;">
+  <label>$w_1$: <span id="perc-w1-value">1.00</span>
+    <input id="perc-w1-slider" type="range" min="-4" max="4" step="0.05" value="1">
+  </label>
+  <label>$w_2$: <span id="perc-w2-value">1.00</span>
+    <input id="perc-w2-slider" type="range" min="-4" max="4" step="0.05" value="1">
+  </label>
+  <label>$b$: <span id="perc-b-value">0.00</span>
+    <input id="perc-b-slider" type="range" min="-4" max="4" step="0.05" value="0">
+  </label>
+</div>
+<div id="perceptron-boundary-summary" style="font-weight:600;margin-top:0.5rem;"></div>
+<script>
+(function(){
+  const pos = [[1.2,1.4],[1.8,0.9],[2.2,1.7],[1.0,2.0],[2.5,2.2],[1.7,2.6]];
+  const neg = [[-1.1,-1.2],[-1.8,-0.8],[-2.0,-1.7],[-0.8,-2.1],[-2.4,-2.2],[-1.6,-2.6]];
+  function linspace(a,b,n){ const out=[]; for(let i=0;i<n;i++) out.push(a+(b-a)*i/(n-1)); return out; }
+  function update(){
+    if(typeof Plotly === 'undefined') return;
+    const w1 = Number(document.getElementById('perc-w1-slider').value);
+    const w2 = Number(document.getElementById('perc-w2-slider').value);
+    const b = Number(document.getElementById('perc-b-slider').value);
+    document.getElementById('perc-w1-value').textContent = w1.toFixed(2);
+    document.getElementById('perc-w2-value').textContent = w2.toFixed(2);
+    document.getElementById('perc-b-value').textContent = b.toFixed(2);
+    const xs = linspace(-3.2,3.2,80);
+    const boundaryY = xs.map(x => Math.abs(w2)<1e-8 ? null : -(w1*x+b)/w2);
+    let correct = 0;
+    pos.forEach(p => { if(w1*p[0]+w2*p[1]+b >= 0) correct += 1; });
+    neg.forEach(p => { if(w1*p[0]+w2*p[1]+b < 0) correct += 1; });
+    const traces = [
+      {x: pos.map(p=>p[0]), y: pos.map(p=>p[1]), mode:'markers', name:'Class +1', marker:{size:11, symbol:'circle'}},
+      {x: neg.map(p=>p[0]), y: neg.map(p=>p[1]), mode:'markers', name:'Class -1', marker:{size:11, symbol:'x'}},
+      {x: xs, y: boundaryY, mode:'lines', name:'Decision boundary', line:{width:3}},
+      {x: [0,w1], y: [0,w2], mode:'lines+markers', name:'Normal vector w', line:{dash:'dot', width:3}}
+    ];
+    const layout = {
+      title:'Perceptron classifier: sign(w₁x₁+w₂x₂+b)',
+      xaxis:{title:'x₁', range:[-3.2,3.2], zeroline:true},
+      yaxis:{title:'x₂', range:[-3.2,3.2], zeroline:true},
+      margin:{t:50,l:50,r:20,b:50}
+    };
+    Plotly.react('perceptron-boundary-plot', traces, layout, {responsive:true});
+    document.getElementById('perceptron-boundary-summary').textContent =
+      `Training accuracy on this toy dataset: ${correct}/12 = ${(correct/12).toFixed(2)}.`;
+  }
+  ['perc-w1-slider','perc-w2-slider','perc-b-slider'].forEach(id => document.getElementById(id).addEventListener('input', update));
+  update();
+})();
+</script>
+:::
+
+The perceptron is useful, but it has an obvious limitation: it is still linear in the original feature space. Neural networks overcome this limitation by composing many neurons with nonlinear activation functions.
+
+## Artificial neurons
+
+An artificial neuron takes an input vector $x\in\mathbb{R}^d$ and computes
+
+$$
+z=w^Tx+b.
+$$
+
+Then it applies an activation function $\phi:\mathbb{R}\to\mathbb{R}$:
+
+$$
+a=\phi(z)=\phi(w^Tx+b).
+$$
+
+Here:
+
+- $x$ is the input vector;
+- $w$ is the weight vector;
+- $b$ is the bias;
+- $z$ is the pre-activation;
+- $a$ is the activation or output of the neuron.
+
+The choice of activation function matters. Common examples include:
+
+| Activation | Formula | Typical role |
+|---|---|---|
+| step | $\phi(z)=\mathbb{I}\{z\ge 0\}$ | original perceptron |
+| sigmoid | $\sigma(z)=1/(1+e^{-z})$ | probabilities, gates |
+| tanh | $\tanh(z)$ | centered hidden units, RNNs |
+| ReLU | $\operatorname{ReLU}(z)=\max\{0,z\}$ | modern hidden layers |
+| leaky ReLU | $\max\{\alpha z,z\}$ | avoids fully dead units |
+| softmax | $e^{z_k}/\sum_j e^{z_j}$ | multiclass output layer |
+
+::: {.callout-note}
+The affine part $w^Tx+b$ is linear geometry. The activation function introduces nonlinearity.
+:::
+
+## Why nonlinear activation functions are necessary
+
+Suppose we stack two affine layers without a nonlinear activation:
+
+$$
+h^{(1)}=W^{(1)}x+b^{(1)},
+$$
+
+and
+
+$$
+\widehat{y}=W^{(2)}h^{(1)}+b^{(2)}.
+$$
+
+Substitute the first equation into the second:
+
+$$
+\widehat{y}
+=
+W^{(2)}(W^{(1)}x+b^{(1)})+b^{(2)}
+=
+(W^{(2)}W^{(1)})x+(W^{(2)}b^{(1)}+b^{(2)}).
+$$
+
+This is still an affine function of $x$. Therefore, without nonlinear activations, a deep network collapses to a single linear model.
+
+::: {.math-anchor}
+Depth without nonlinearity does not create nonlinear modeling power.
+:::
+
+This is why hidden layers usually use activation functions such as ReLU, sigmoid, or tanh.
+
+## Interactive example 2: activation functions
+
+The following visualization compares common activation functions. Notice how each one changes both the range of outputs and the shape of gradients.
+
+::: {.ml-interactive}
+<div id="activation-functions-plot" style="width:100%;height:520px;"></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;align-items:center;">
+  <label>Horizontal scale: <span id="act-scale-value">1.00</span>
+    <input id="act-scale-slider" type="range" min="0.25" max="3" step="0.05" value="1">
+  </label>
+  <label>Leaky ReLU slope $\alpha$: <span id="act-alpha-value">0.10</span>
+    <input id="act-alpha-slider" type="range" min="0" max="0.5" step="0.01" value="0.10">
+  </label>
+</div>
+<script>
+(function(){
+  function linspace(a,b,n){ const out=[]; for(let i=0;i<n;i++) out.push(a+(b-a)*i/(n-1)); return out; }
+  function sigmoid(z){ return 1/(1+Math.exp(-z)); }
+  function update(){
+    if(typeof Plotly === 'undefined') return;
+    const scale = Number(document.getElementById('act-scale-slider').value);
+    const alpha = Number(document.getElementById('act-alpha-slider').value);
+    document.getElementById('act-scale-value').textContent = scale.toFixed(2);
+    document.getElementById('act-alpha-value').textContent = alpha.toFixed(2);
+    const xs = linspace(-6,6,300);
+    const zs = xs.map(x=>scale*x);
+    const traces = [
+      {x:xs, y:zs.map(sigmoid), mode:'lines', name:'sigmoid'},
+      {x:xs, y:zs.map(z=>Math.tanh(z)), mode:'lines', name:'tanh'},
+      {x:xs, y:zs.map(z=>Math.max(0,z)), mode:'lines', name:'ReLU'},
+      {x:xs, y:zs.map(z=>z>=0 ? z : alpha*z), mode:'lines', name:'leaky ReLU'},
+      {x:xs, y:zs.map(z=>z>=0 ? 1 : 0), mode:'lines', name:'step'}
+    ];
+    const layout = {
+      title:'Common activation functions',
+      xaxis:{title:'input z', range:[-6,6], zeroline:true},
+      yaxis:{title:'activation φ(z)', zeroline:true},
+      margin:{t:50,l:50,r:20,b:50}
+    };
+    Plotly.react('activation-functions-plot', traces, layout, {responsive:true});
+  }
+  ['act-scale-slider','act-alpha-slider'].forEach(id => document.getElementById(id).addEventListener('input', update));
+  update();
+})();
+</script>
+:::
+
+## Feedforward neural networks
+
+A feedforward neural network is a composition of layers. Let
+
+$$
+h^{(0)}=x.
+$$
+
+For layer $\ell=1,\dots,L$, define
+
+$$
+z^{(\ell)}=W^{(\ell)}h^{(\ell-1)}+b^{(\ell)},
+$$
+
+and
+
+$$
+h^{(\ell)}=\phi^{(\ell)}(z^{(\ell)}).
+$$
+
+The final prediction is often written as
+
+$$
+\widehat{y}=h_\Theta(x),
+$$
+
+where
+
+$$
+\Theta=\{W^{(1)},b^{(1)},\dots,W^{(L)},b^{(L)}\}
+$$
+
+is the set of all trainable parameters.
+
+For a network with input dimension $d$, one hidden layer of width $m$, and one scalar output, a common architecture is
+
+$$
+h=\phi(Wx+b),
+\qquad
+\widehat{y}=v^T h+c,
+$$
+
+where
+
+$$
+W\in\mathbb{R}^{m\times d},
+\quad
+b\in\mathbb{R}^{m},
+\quad
+v\in\mathbb{R}^{m},
+\quad
+c\in\mathbb{R}.
+$$
+
+This model can be written as
+
+$$
+\widehat{y}
+=
+\sum_{j=1}^m v_j\phi(w_j^Tx+b_j)+c.
+$$
+
+This formula is important: a one-hidden-layer network is a weighted sum of nonlinear transformed features.
+
+::: {.math-anchor}
+Hidden units are learned nonlinear basis functions.
+:::
+
+## Dimensions and parameter counting
+
+Dimension checking is essential in neural networks. Suppose a layer maps
+
+$$
+h^{(\ell-1)}\in\mathbb{R}^{m_{\ell-1}}
+$$
+
+to
+
+$$
+h^{(\ell)}\in\mathbb{R}^{m_\ell}.
+$$
+
+Then
+
+$$
+W^{(\ell)}\in\mathbb{R}^{m_\ell\times m_{\ell-1}},
+\qquad
+b^{(\ell)}\in\mathbb{R}^{m_\ell}.
+$$
+
+The number of trainable parameters in this layer is
+
+$$
+m_\ell m_{\ell-1}+m_\ell
+=
+m_\ell(m_{\ell-1}+1).
+$$
+
+For a network with layer widths
+
+$$
+d=m_0,m_1,m_2,\dots,m_L,
+$$
+
+the total number of parameters is
+
+$$
+\sum_{\ell=1}^L m_\ell(m_{\ell-1}+1).
+$$
+
+::: {.callout-important}
+A network can have many more parameters than training observations. Generalization then depends on architecture, regularization, optimization, data augmentation, validation, and the structure of the problem.
+:::
+
+## Neural networks for regression
+
+For regression, the final layer often uses a linear activation:
+
+$$
+\widehat{y}=h_\Theta(x)\in\mathbb{R}.
+$$
+
+A common loss is mean squared error:
+
+$$
+J(\Theta)
+=
+\frac{1}{n}\sum_{i=1}^n
+\left(h_\Theta(x_i)-y_i\right)^2.
+$$
+
+This resembles linear regression, but $h_\Theta$ is now nonlinear in $x$ and nonlinear in the parameters $\Theta$.
+
+## Neural networks for binary classification
+
+For binary classification, we often use a scalar score
+
+$$
+z=h_\Theta(x)
+$$
+
+and convert it into a probability by the sigmoid function:
+
+$$
+\widehat{p}=P(Y=1\mid X=x)=\sigma(z).
+$$
+
+The binary cross-entropy loss is
+
+$$
+J(\Theta)
+=
+-rac{1}{n}
+\sum_{i=1}^n
+\left[
+y_i\log(\widehat{p}_i)
++
+(1-y_i)\log(1-\widehat{p}_i)
+\right].
+$$
+
+This is the same likelihood principle used in logistic regression. The difference is that the score $z$ is produced by a nonlinear network instead of one linear function.
+
+## Neural networks for multiclass classification
+
+For $K$ classes, the final layer usually outputs scores
+
+$$
+z\in\mathbb{R}^K.
+$$
+
+The softmax function converts scores into probabilities:
+
+$$
+\widehat{p}_k
+=
+\frac{e^{z_k}}{\sum_{j=1}^K e^{z_j}}.
+$$
+
+The multiclass cross-entropy loss is
+
+$$
+J(\Theta)
+=
+-rac{1}{n}
+\sum_{i=1}^n
+\sum_{k=1}^K
+\mathbb{I}\{y_i=k\}
+\log(\widehat{p}_{ik}).
+$$
+
+Again, this is the same softmax-regression loss from Chapter 9. Neural networks replace the linear score map $x\mapsto W^Tx+b$ with a learned nonlinear map.
+
+::: {.math-anchor}
+Linear classifier: $x\mapsto z$ is affine. Neural classifier: $x\mapsto z$ is a learned nonlinear composition.
+:::
+
+## Interactive example 3: one-hidden-layer network as learned features
+
+A one-hidden-layer network with ReLU units can build a piecewise-linear function. Change the hidden-unit weights and watch the nonlinear function change.
+
+::: {.ml-interactive}
+<div id="one-hidden-layer-plot" style="width:100%;height:520px;"></div>
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0.75rem;align-items:center;">
+  <label>Hidden width: <span id="nn-width-value">4</span>
+    <input id="nn-width-slider" type="range" min="1" max="10" step="1" value="4">
+  </label>
+  <label>Weight scale: <span id="nn-scale-value">1.00</span>
+    <input id="nn-scale-slider" type="range" min="0.2" max="3" step="0.05" value="1">
+  </label>
+  <label>Output mixing: <span id="nn-mix-value">1.00</span>
+    <input id="nn-mix-slider" type="range" min="0.2" max="3" step="0.05" value="1">
+  </label>
+</div>
+<div id="one-hidden-layer-summary" style="font-weight:600;margin-top:0.5rem;"></div>
+<script>
+(function(){
+  function linspace(a,b,n){ const out=[]; for(let i=0;i<n;i++) out.push(a+(b-a)*i/(n-1)); return out; }
+  function relu(z){ return Math.max(0,z); }
+  function truef(x){ return Math.sin(2*x)+0.2*x*x-0.5; }
+  function update(){
+    if(typeof Plotly === 'undefined') return;
+    const width = Number(document.getElementById('nn-width-slider').value);
+    const scale = Number(document.getElementById('nn-scale-slider').value);
+    const mix = Number(document.getElementById('nn-mix-slider').value);
+    document.getElementById('nn-width-value').textContent = width;
+    document.getElementById('nn-scale-value').textContent = scale.toFixed(2);
+    document.getElementById('nn-mix-value').textContent = mix.toFixed(2);
+    const xs = linspace(-3,3,300);
+    const knots = linspace(-2.5,2.5,width);
+    const yhat = xs.map(x => {
+      let s = -0.4;
+      for(let j=0;j<width;j++){
+        const sign = (j%2===0) ? 1 : -1;
+        const w = scale * sign;
+        const b = -w * knots[j];
+        const v = mix * (0.35 + 0.12*j) * sign;
+        s += v * relu(w*x+b);
+      }
+      return s;
+    });
+    const traces = [
+      {x:xs, y:xs.map(truef), mode:'lines', name:'target curve'},
+      {x:xs, y:yhat, mode:'lines', name:'one-hidden-layer ReLU network', line:{width:3}},
+      {x:knots, y:knots.map(()=>0), mode:'markers', name:'hidden-unit breakpoints', marker:{size:10}}
+    ];
+    const layout = {
+      title:'A ReLU network creates a flexible piecewise-linear function',
+      xaxis:{title:'x', zeroline:true},
+      yaxis:{title:'output', zeroline:true},
+      margin:{t:50,l:50,r:20,b:50}
+    };
+    Plotly.react('one-hidden-layer-plot', traces, layout, {responsive:true});
+    document.getElementById('one-hidden-layer-summary').textContent =
+      `The hidden layer creates ${width} nonlinear features. The output layer combines them linearly.`;
+  }
+  ['nn-width-slider','nn-scale-slider','nn-mix-slider'].forEach(id => document.getElementById(id).addEventListener('input', update));
+  update();
+})();
+</script>
+:::
+
+This example is not training a network. It visualizes the representational idea: a hidden layer transforms the input into nonlinear features, and the final layer combines those features.
+
+## Geometry of hidden layers
+
+A hidden layer maps the original feature vector $x$ to a new vector
+
+$$
+h=\phi(Wx+b).
+$$
+
+This can be interpreted as a learned coordinate system. Each row $w_j^T$ of $W$ defines a direction in input space. The pre-activation
+
+$$
+z_j=w_j^Tx+b_j
+$$
+
+measures how strongly $x$ activates hidden unit $j$. The activation $\phi(z_j)$ transforms this response.
+
+For ReLU activation,
+
+$$
+h_j=\max\{0,w_j^Tx+b_j\}.
+$$
+
+This is zero on one side of a hyperplane and positive on the other side. Therefore, ReLU networks partition space into many regions and fit different affine behavior on different regions.
+
+::: {.callout-note}
+A ReLU network is globally nonlinear but piecewise linear. This makes it both expressive and computationally efficient.
+:::
+
+## Expressive power and the universal approximation idea
+
+A classical universal approximation theorem says, roughly, that a feedforward neural network with one sufficiently wide hidden layer and an appropriate nonlinear activation can approximate many continuous functions on a compact set arbitrarily well.
+
+Informally, for many continuous functions $f$ on a compact domain $K\subset\mathbb{R}^d$ and for any tolerance $\varepsilon>0$, there exists a neural network $h_\Theta$ such that
+
+$$
+\sup_{x\in K}|f(x)-h_\Theta(x)|<\varepsilon.
+$$
+
+This theorem is important, but it should not be misunderstood.
+
+::: {.callout-caution}
+Universal approximation does not say that gradient descent will find the best network, that the network will generalize, or that the network will be computationally efficient. It is a representation theorem, not a complete learning guarantee.
+:::
+
+For machine learning, we need more than representation. We need:
+
+1. enough data;
+2. a useful architecture;
+3. a trainable optimization problem;
+4. regularization and validation;
+5. careful evaluation on held-out data.
+
+## Width, depth, and architecture
+
+Neural networks are described by their architecture. Important choices include:
+
+- number of layers;
+- number of units per layer;
+- activation functions;
+- output layer;
+- loss function;
+- regularization methods;
+- optimization algorithm;
+- learning-rate schedule;
+- batch size;
+- number of training epochs.
+
+A shallow network has few layers. A deep network has many layers. Depth can allow a model to represent hierarchical features. For example, in image recognition, early layers may detect edges, middle layers may detect shapes, and later layers may detect object parts.
+
+::: {.math-anchor}
+Architecture is part of the model assumption.
+:::
+
+Choosing an architecture is similar to choosing polynomial degree, regularization strength, or kernel type in earlier chapters. It controls the bias--variance tradeoff.
+
+## Neural-network training objective
+
+Given data
+
+$$
+\mathcal{D}=\{(x_i,y_i):i=1,\dots,n\},
+$$
+
+we choose parameters $\Theta$ to minimize empirical risk:
+
+$$
+\widehat{\Theta}
+=
+\arg\min_\Theta
+J(\Theta),
+$$
+
+where
+
+$$
+J(\Theta)
+=
+\frac{1}{n}\sum_{i=1}^n
+\ell(h_\Theta(x_i),y_i)
++
+\lambda\Omega(\Theta).
+$$
+
+Here:
+
+- $\ell$ is the data-fitting loss;
+- $\Omega(\Theta)$ is a regularization penalty;
+- $\lambda\ge 0$ controls regularization strength.
+
+A common $L^2$ penalty is
+
+$$
+\Omega(\Theta)=\sum_{\ell=1}^L\|W^{(\ell)}\|_F^2.
+$$
+
+This is the neural-network analogue of ridge regression.
+
+## Optimization is nonconvex
+
+For linear regression, ridge regression, logistic regression, and softmax regression, the loss functions are convex in the model parameters under standard formulations.
+
+For neural networks, the objective is usually nonconvex. There may be many local minima, saddle points, and flat regions.
+
+Even for a one-hidden-layer network,
+
+$$
+h_\Theta(x)=\sum_{j=1}^m v_j\phi(w_j^Tx+b_j)+c,
+$$
+
+the parameters multiply and compose with nonlinear activations. This makes $J(\Theta)$ nonconvex.
+
+::: {.callout-important}
+Training a neural network is not just solving a closed-form equation. It is an iterative optimization problem.
+:::
+
+In practice, neural networks are trained using gradient-based algorithms, especially mini-batch stochastic gradient descent and variants such as Adam. The next chapter explains how gradients are computed efficiently by backpropagation.
+
+## Regularization in neural networks
+
+Neural networks can overfit, especially when the model is large and the dataset is small. Important regularization tools include:
+
+| Method | Idea |
+|---|---|
+| weight decay | penalize large weights, similar to ridge regression |
+| early stopping | stop training when validation loss stops improving |
+| dropout | randomly remove hidden units during training |
+| data augmentation | create transformed training examples |
+| batch normalization | stabilize intermediate activations |
+| smaller architecture | reduce model complexity |
+| transfer learning | use features learned from large datasets |
+
+In CNN projects, data augmentation and transfer learning are especially important. Many student projects have limited data. Training a large CNN from scratch may overfit badly.
+
+## Training curves
+
+A neural-network training process usually records:
+
+- training loss;
+- validation loss;
+- training accuracy;
+- validation accuracy.
+
+Typical patterns:
+
+| Pattern | Interpretation |
+|---|---|
+| training and validation loss both high | underfitting |
+| training loss low, validation loss high | overfitting |
+| both losses decrease and stabilize | good learning behavior |
+| loss oscillates or explodes | learning rate may be too large |
+| validation accuracy unstable | dataset may be small or split may be noisy |
+
+::: {.callout-note}
+A neural network should be evaluated using the same principles from Chapters 11 and 13: held-out data, cross-validation when appropriate, no leakage, and careful metric choice.
+:::
+
+## Python example 1: perceptron from scratch
+
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+
+# Toy linearly separable data
+rng = np.random.default_rng(7243)
+X_pos = rng.normal(loc=[2, 2], scale=0.45, size=(30, 2))
+X_neg = rng.normal(loc=[-2, -2], scale=0.45, size=(30, 2))
+X = np.vstack([X_pos, X_neg])
+y = np.hstack([np.ones(30), -np.ones(30)])
+
+# Add a bias coordinate so theta = [b, w1, w2]
+X_aug = np.column_stack([np.ones(X.shape[0]), X])
+
+theta = np.zeros(X_aug.shape[1])
+eta = 0.1
+mistakes_by_epoch = []
+
+for epoch in range(30):
+    mistakes = 0
+    for xi, yi in zip(X_aug, y):
+        if yi * (theta @ xi) <= 0:
+            theta = theta + eta * yi * xi
+            mistakes += 1
+    mistakes_by_epoch.append(mistakes)
+
+print("theta =", theta)
+print("mistakes by epoch =", mistakes_by_epoch)
+
+# Plot data and final boundary
+xx = np.linspace(-3.5, 3.5, 200)
+b, w1, w2 = theta
+boundary = -(b + w1 * xx) / w2
+
+plt.figure(figsize=(7, 5))
+plt.scatter(X_pos[:, 0], X_pos[:, 1], label="+1")
+plt.scatter(X_neg[:, 0], X_neg[:, 1], label="-1")
+plt.plot(xx, boundary, label="perceptron boundary")
+plt.xlabel("x1")
+plt.ylabel("x2")
+plt.legend()
+plt.title("Perceptron trained from scratch")
+plt.show()
+
+plt.figure(figsize=(7, 4))
+plt.plot(mistakes_by_epoch, marker="o")
+plt.xlabel("epoch")
+plt.ylabel("mistakes")
+plt.title("Mistakes decrease when data are linearly separable")
+plt.show()
+```
+
+This code implements the perceptron exactly as a mathematical algorithm. It is useful because students can see every update.
+
+## Python example 2: activation functions and derivatives
+
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+
+z = np.linspace(-6, 6, 500)
+
+sigmoid = 1 / (1 + np.exp(-z))
+tanh = np.tanh(z)
+relu = np.maximum(0, z)
+leaky_relu = np.where(z >= 0, z, 0.1 * z)
+
+plt.figure(figsize=(8, 5))
+plt.plot(z, sigmoid, label="sigmoid")
+plt.plot(z, tanh, label="tanh")
+plt.plot(z, relu, label="ReLU")
+plt.plot(z, leaky_relu, label="leaky ReLU")
+plt.axhline(0, linewidth=0.8)
+plt.axvline(0, linewidth=0.8)
+plt.xlabel("z")
+plt.ylabel("activation")
+plt.legend()
+plt.title("Activation functions")
+plt.show()
+
+# Derivatives
+sigmoid_prime = sigmoid * (1 - sigmoid)
+tanh_prime = 1 - tanh**2
+relu_prime = (z > 0).astype(float)
+
+plt.figure(figsize=(8, 5))
+plt.plot(z, sigmoid_prime, label="sigmoid derivative")
+plt.plot(z, tanh_prime, label="tanh derivative")
+plt.plot(z, relu_prime, label="ReLU derivative")
+plt.xlabel("z")
+plt.ylabel("derivative")
+plt.legend()
+plt.title("Activation derivatives")
+plt.show()
+```
+
+This example prepares students for Chapter 15. Backpropagation repeatedly multiplies derivatives of layer maps.
+
+## Python example 3: forward pass through a small neural network
+
+```{python}
+import numpy as np
+
+rng = np.random.default_rng(7243)
+
+# Batch of 5 observations, each with 3 features
+X = rng.normal(size=(5, 3))
+
+# Network architecture: 3 -> 4 -> 2
+W1 = rng.normal(scale=0.5, size=(3, 4))
+b1 = np.zeros(4)
+W2 = rng.normal(scale=0.5, size=(4, 2))
+b2 = np.zeros(2)
+
+def relu(Z):
+    return np.maximum(0, Z)
+
+def softmax(Z):
+    Z_shifted = Z - Z.max(axis=1, keepdims=True)
+    exp_Z = np.exp(Z_shifted)
+    return exp_Z / exp_Z.sum(axis=1, keepdims=True)
+
+Z1 = X @ W1 + b1
+H1 = relu(Z1)
+Z2 = H1 @ W2 + b2
+P = softmax(Z2)
+
+print("X shape:", X.shape)
+print("Z1 shape:", Z1.shape)
+print("H1 shape:", H1.shape)
+print("Z2 shape:", Z2.shape)
+print("P shape:", P.shape)
+print("Predicted probabilities:\n", P)
+print("Row sums:", P.sum(axis=1))
+```
+
+Shape checking is one of the most important debugging habits in neural-network code.
+
+## Python example 4: one-hidden-layer classifier with scikit-learn
+
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.datasets import make_moons
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import Pipeline
+from sklearn.neural_network import MLPClassifier
+from sklearn.metrics import accuracy_score, ConfusionMatrixDisplay
+
+X, y = make_moons(n_samples=500, noise=0.25, random_state=7243)
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.3, stratify=y, random_state=7243
+)
+
+clf = Pipeline([
+    ("scaler", StandardScaler()),
+    ("mlp", MLPClassifier(
+        hidden_layer_sizes=(20,),
+        activation="relu",
+        alpha=1e-3,
+        max_iter=2000,
+        random_state=7243
+    ))
+])
+
+clf.fit(X_train, y_train)
+y_pred = clf.predict(X_test)
+print("test accuracy:", accuracy_score(y_test, y_pred))
+
+ConfusionMatrixDisplay.from_predictions(y_test, y_pred)
+plt.title("MLP classifier confusion matrix")
+plt.show()
+
+# Plot decision regions
+xx, yy = np.meshgrid(
+    np.linspace(X[:, 0].min() - 0.5, X[:, 0].max() + 0.5, 250),
+    np.linspace(X[:, 1].min() - 0.5, X[:, 1].max() + 0.5, 250)
+)
+grid = np.c_[xx.ravel(), yy.ravel()]
+probs = clf.predict_proba(grid)[:, 1].reshape(xx.shape)
+
+plt.figure(figsize=(7, 5))
+plt.contourf(xx, yy, probs, levels=20, alpha=0.7)
+plt.contour(xx, yy, probs, levels=[0.5], linewidths=2)
+plt.scatter(X_test[:, 0], X_test[:, 1], c=y_test, edgecolor="k")
+plt.title("Nonlinear decision boundary from a one-hidden-layer network")
+plt.xlabel("x1")
+plt.ylabel("x2")
+plt.show()
+```
+
+This example shows why neural networks are useful after linear classifiers: the decision boundary can be nonlinear.
+
+## Python example 5: training and validation curves
+
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.datasets import make_classification
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.neural_network import MLPClassifier
+from sklearn.metrics import log_loss
+
+X, y = make_classification(
+    n_samples=800,
+    n_features=20,
+    n_informative=8,
+    n_redundant=4,
+    random_state=7243
+)
+
+X_train, X_val, y_train, y_val = train_test_split(
+    X, y, test_size=0.3, stratify=y, random_state=7243
+)
+
+scaler = StandardScaler()
+X_train_s = scaler.fit_transform(X_train)
+X_val_s = scaler.transform(X_val)
+
+model = MLPClassifier(
+    hidden_layer_sizes=(50, 50),
+    activation="relu",
+    solver="sgd",
+    learning_rate_init=0.01,
+    alpha=1e-4,
+    max_iter=1,
+    warm_start=True,
+    random_state=7243
+)
+
+train_losses = []
+val_losses = []
+train_accs = []
+val_accs = []
+
+for epoch in range(80):
+    model.fit(X_train_s, y_train)
+    p_train = model.predict_proba(X_train_s)
+    p_val = model.predict_proba(X_val_s)
+    train_losses.append(log_loss(y_train, p_train))
+    val_losses.append(log_loss(y_val, p_val))
+    train_accs.append(model.score(X_train_s, y_train))
+    val_accs.append(model.score(X_val_s, y_val))
+
+plt.figure(figsize=(8, 5))
+plt.plot(train_losses, label="training loss")
+plt.plot(val_losses, label="validation loss")
+plt.xlabel("epoch")
+plt.ylabel("cross-entropy loss")
+plt.legend()
+plt.title("Training and validation loss")
+plt.show()
+
+plt.figure(figsize=(8, 5))
+plt.plot(train_accs, label="training accuracy")
+plt.plot(val_accs, label="validation accuracy")
+plt.xlabel("epoch")
+plt.ylabel("accuracy")
+plt.legend()
+plt.title("Training and validation accuracy")
+plt.show()
+```
+
+Students should learn to inspect these curves before reporting a final-project result.
+
+## Python example 6: optional PyTorch version
+
+The following example uses PyTorch if it is installed. It builds the same conceptual model: affine layer, activation, affine layer, softmax-compatible loss.
+
+```{python}
+try:
+    import torch
+    import torch.nn as nn
+    import torch.optim as optim
+    from sklearn.datasets import make_moons
+    from sklearn.model_selection import train_test_split
+    from sklearn.preprocessing import StandardScaler
+
+    X, y = make_moons(n_samples=500, noise=0.25, random_state=7243)
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.3, stratify=y, random_state=7243
+    )
+
+    scaler = StandardScaler()
+    X_train = scaler.fit_transform(X_train)
+    X_test = scaler.transform(X_test)
+
+    X_train_t = torch.tensor(X_train, dtype=torch.float32)
+    y_train_t = torch.tensor(y_train, dtype=torch.long)
+    X_test_t = torch.tensor(X_test, dtype=torch.float32)
+    y_test_t = torch.tensor(y_test, dtype=torch.long)
+
+    net = nn.Sequential(
+        nn.Linear(2, 20),
+        nn.ReLU(),
+        nn.Linear(20, 2)
+    )
+
+    loss_fn = nn.CrossEntropyLoss()
+    optimizer = optim.Adam(net.parameters(), lr=0.01)
+
+    for epoch in range(300):
+        logits = net(X_train_t)
+        loss = loss_fn(logits, y_train_t)
+        optimizer.zero_grad()
+        loss.backward()
+        optimizer.step()
+
+    with torch.no_grad():
+        test_logits = net(X_test_t)
+        test_pred = test_logits.argmax(dim=1)
+        test_acc = (test_pred == y_test_t).float().mean().item()
+
+    print("PyTorch test accuracy:", test_acc)
+
+except ImportError:
+    print("PyTorch is not installed in this environment. The same ideas are implemented above with scikit-learn.")
+```
+
+This code also previews the next chapter: `loss.backward()` triggers automatic differentiation and backpropagation.
+
+## AI-assisted learning: useful prompts and verification rules
+
+AI tools can help students understand neural networks, but they can also produce misleading explanations. Students should use AI as a tutor and debugging partner, not as an authority.
+
+### Prompt 1: explain the architecture
+
+**Good AI prompt:**
+
+> I am studying a neural network with input dimension 20, hidden layers of sizes 50 and 30, and output dimension 3. Compute the number of parameters in each layer and the total number of parameters. Show the shapes of all weight matrices and bias vectors.
+
+**Verification rule:** Check the formula
+
+$$
+\sum_{\ell=1}^L m_\ell(m_{\ell-1}+1).
+$$
+
+### Prompt 2: debug a shape error
+
+**Good AI prompt:**
+
+> Here are the shapes in my forward pass: X has shape (128, 20), W1 has shape (20, 50), b1 has shape (50,), W2 has shape (50, 3), and y has shape (128,). I am using cross-entropy loss. Identify the expected shape of each intermediate variable and where a shape error could occur.
+
+**Verification rule:** Every matrix multiplication must match inner dimensions.
+
+### Prompt 3: diagnose overfitting
+
+**Good AI prompt:**
+
+> My neural network has training accuracy 0.99 and validation accuracy 0.72. Training loss keeps decreasing, but validation loss started increasing after epoch 15. Explain what this indicates and list three changes I can try. Do not suggest using the test set for model selection.
+
+**Verification rule:** Test data should not guide architecture or hyperparameter choices.
+
+### Prompt 4: compare logistic regression and neural networks
+
+**Good AI prompt:**
+
+> Compare logistic regression and a one-hidden-layer neural network for binary classification. Use mathematical notation to show how the score function differs. Explain when logistic regression may be preferable.
+
+**Verification rule:** Logistic regression is not obsolete. It is often better for small datasets, interpretability, and strong linear signals.
+
+## Common AI mistakes in this chapter
+
+Students should watch for the following mistakes:
+
+1. **Claiming neural networks always outperform classical models.** They do not.
+2. **Forgetting the validation set.** Hyperparameters must not be tuned on the test set.
+3. **Confusing softmax with sigmoid.** Sigmoid is common for binary output; softmax is common for multiclass output.
+4. **Ignoring preprocessing.** Scaling is often important for neural-network optimization.
+5. **Claiming universal approximation means guaranteed learning.** It does not.
+6. **Mixing up dimensions.** Many neural-network bugs are shape errors.
+7. **Reporting accuracy only.** Imbalanced classification may require recall, precision, F1, ROC-AUC, PR-AUC, or domain-specific costs.
+
+## Exercises
+
+### Conceptual exercises
+
+1. Explain why a neural network without nonlinear activation functions collapses to a linear model.
+2. For labels $y\in\{-1,+1\}$, explain the meaning of $y(w^Tx+b)>0$.
+3. Compare the perceptron prediction rule with the logistic-regression probability model.
+4. Why is ReLU popular in hidden layers?
+5. What is the difference between a hidden layer and an output layer?
+6. Why can a large neural network overfit even if training accuracy is high?
+7. Explain why validation loss is more important than training loss for model selection.
+
+### Mathematical exercises
+
+1. A network has layer widths $10,20,5,3$. Compute the number of trainable parameters.
+2. Show algebraically that the composition of two affine maps is affine.
+3. For a single neuron $a=\sigma(w^Tx+b)$, compute $a$ when $w=(1,-2)$, $b=0.5$, and $x=(3,1)$.
+4. For binary cross-entropy, explain why predictions close to $0$ are heavily penalized when $y=1$.
+5. Let $h_\Theta(x)=\sum_{j=1}^m v_j\operatorname{ReLU}(w_jx+b_j)+c$. Explain why this is piecewise linear as a function of one-dimensional $x$.
+
+### Coding exercises
+
+1. Implement the perceptron algorithm for a nonlinearly separable dataset. Plot the number of mistakes per epoch. What happens?
+2. Modify the perceptron code to shuffle the observations at each epoch. Compare results.
+3. Train an `MLPClassifier` on `make_moons` for hidden widths $5,10,50,100$. Compare validation accuracy.
+4. Use `MLPClassifier` with `activation="logistic"`, `activation="tanh"`, and `activation="relu"`. Compare training behavior.
+5. Create a train/validation/test split. Tune hidden-layer size using the validation set. Report final performance only once on the test set.
+6. For a small image-like dataset such as digits, flatten the images and train a dense neural network. This will prepare for CNNs in Chapter 16.
+
+## Project connection
+
+This chapter is the entry point for neural-network final projects. A good project should not begin with a complicated model. It should begin with a clear baseline.
+
+For an image-classification project, a reasonable sequence is:
+
+1. define the prediction problem;
+2. create train/validation/test splits;
+3. train a simple baseline such as logistic regression or random forest on extracted features;
+4. train a small dense neural network if images are flattened;
+5. move to CNNs in Chapter 16;
+6. use transfer learning if the dataset is small;
+7. evaluate using appropriate metrics;
+8. report failures and limitations honestly.
+
+::: {.callout-important}
+For final projects, a neural network is not a result by itself. The result is the complete modeling argument: data, assumptions, baseline, architecture, training process, validation, test evaluation, and interpretation.
+:::
+
+## Chapter summary
+
+This chapter introduced the first neural-network models.
+
+Key points:
+
+- The perceptron is a linear threshold classifier.
+- A neuron computes an affine score followed by an activation function.
+- Nonlinear activations are necessary; otherwise deep affine networks collapse to one affine map.
+- A feedforward network is a composition of affine maps and nonlinear activations.
+- Hidden layers can be interpreted as learned feature maps.
+- Neural networks for regression often use MSE.
+- Neural networks for binary classification often use sigmoid output and binary cross-entropy.
+- Neural networks for multiclass classification often use softmax output and multiclass cross-entropy.
+- Neural-network training is usually nonconvex and iterative.
+- Validation curves are essential for detecting overfitting.
+- AI tools can help debug shapes and explain models, but students must verify all mathematical and experimental claims.
+
+The next chapter explains how gradients are computed efficiently using computational graphs, chain rule, backpropagation, and automatic differentiation.

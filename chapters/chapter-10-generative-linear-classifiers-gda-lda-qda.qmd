@@ -1,0 +1,1394 @@
+# Generative Linear Classifiers: GDA, LDA, and QDA
+
+::: {.ml-note}
+**Source lecture-note connection:** This chapter follows the **Gaussian Discriminant Analysis** lecture notes. The main ideas are Bayes' rule, prior probabilities, Gaussian likelihood models, Linear Discriminant Analysis (LDA), Quadratic Discriminant Analysis (QDA), and the comparison between generative classifiers and logistic regression.
+:::
+
+## Chapter overview
+
+The previous two chapters studied **discriminative linear classifiers**. Logistic regression and softmax regression model the posterior probability directly:
+
+$$
+P(Y=k\mid X=x).
+$$
+
+In this chapter we study a different strategy. Instead of modeling the posterior directly, we model how the data are generated inside each class:
+
+$$
+P(Y=k), \qquad p(X=x\mid Y=k).
+$$
+
+Then we recover the posterior probability by Bayes' rule:
+
+$$
+P(Y=k\mid X=x)
+=
+\frac{p(X=x\mid Y=k)P(Y=k)}{\sum_{j=1}^K p(X=x\mid Y=j)P(Y=j)}.
+$$
+
+This is the central idea of **generative classification**.
+
+The most important generative linear classifiers in this chapter are:
+
+- **Gaussian Discriminant Analysis (GDA):** model $X\mid Y=k$ as a Gaussian distribution.
+- **Linear Discriminant Analysis (LDA):** GDA with a common covariance matrix across classes.
+- **Quadratic Discriminant Analysis (QDA):** GDA with a separate covariance matrix for each class.
+
+::: {.callout-important}
+LDA is called **linear** because its decision boundaries are hyperplanes. QDA is called **quadratic** because its decision boundaries are quadratic surfaces.
+:::
+
+## Learning goals
+
+After studying this chapter, students should be able to:
+
+1. distinguish discriminative and generative classifiers;
+2. use Bayes' rule to compute posterior class probabilities;
+3. define Gaussian class-conditional likelihoods;
+4. write the multivariate normal density and interpret its mean and covariance;
+5. estimate class priors, class means, and covariance matrices from data;
+6. derive the LDA discriminant function;
+7. explain why LDA decision boundaries are linear;
+8. derive the QDA discriminant function;
+9. explain why QDA decision boundaries are quadratic;
+10. compare LDA, QDA, logistic regression, and softmax regression;
+11. implement LDA and QDA from scratch in NumPy;
+12. use `scikit-learn` to fit LDA and QDA on real data;
+13. diagnose when the Gaussian assumptions are reasonable or unreasonable;
+14. use AI tools to check derivations without surrendering mathematical judgment.
+
+## Motivating problem: classification by class distributions
+
+Suppose we measure two features from each observation:
+
+$$
+x=
+\begin{bmatrix}
+x_1\\
+x_2
+\end{bmatrix}
+\in \mathbb{R}^2.
+$$
+
+For example:
+
+- $x_1$ = average pixel intensity in a region of an image;
+- $x_2$ = texture score or edge score;
+- $Y$ = class label, such as normal vs abnormal, or digit class.
+
+A discriminative classifier asks:
+
+$$
+P(Y=k\mid X=x)=?
+$$
+
+A generative classifier asks instead:
+
+> If an observation belongs to class $k$, what distribution would its features follow?
+
+That is, we model
+
+$$
+p(X=x\mid Y=k).
+$$
+
+If class $1$ produces points clustered around one center and class $2$ produces points clustered around another center, then classification can be performed by comparing the two likelihoods.
+
+::: {.callout-note}
+This viewpoint is especially useful when the class distributions are meaningful. For example, in medical imaging, one class may have a different feature distribution from another class. In text classification, one class may generate certain words more often than another class.
+:::
+
+## Discriminative versus generative learning
+
+A **discriminative classifier** models the boundary or posterior probability directly:
+
+$$
+P(Y=k\mid X=x).
+$$
+
+Examples include:
+
+- logistic regression;
+- softmax regression;
+- support vector machines;
+- many neural networks.
+
+A **generative classifier** models the joint distribution indirectly through
+
+$$
+P(Y=k), \qquad p(X=x\mid Y=k).
+$$
+
+Then the joint density is
+
+$$
+p(X=x,Y=k)=p(X=x\mid Y=k)P(Y=k),
+$$
+
+and the posterior is obtained by Bayes' rule.
+
+Examples include:
+
+- Gaussian Discriminant Analysis;
+- LDA and QDA;
+- Naive Bayes;
+- Gaussian mixture models with labels.
+
+::: {.math-anchor}
+**Generative classification rule:**
+$$
+\widehat{y}(x)
+=
+\arg\max_{k\in\{1,\dots,K\}}
+\ p(X=x\mid Y=k)P(Y=k).
+$$
+:::
+
+The denominator in Bayes' rule is the same for all classes, so for prediction we do not need to compute it.
+
+## Bayes' rule for classification
+
+For classes $1,2,\dots,K$, Bayes' rule gives
+
+$$
+P(Y=k\mid X=x)
+=
+\frac{p(X=x\mid Y=k)P(Y=k)}{p(X=x)}.
+$$
+
+The evidence term is
+
+$$
+p(X=x)=\sum_{j=1}^K p(X=x\mid Y=j)P(Y=j).
+$$
+
+Therefore,
+
+$$
+P(Y=k\mid X=x)
+=
+\frac{p(X=x\mid Y=k)P(Y=k)}{\sum_{j=1}^K p(X=x\mid Y=j)P(Y=j)}.
+$$
+
+The prediction rule is
+
+$$
+\widehat{y}(x)
+=
+\arg\max_k P(Y=k\mid X=x).
+$$
+
+Equivalently,
+
+$$
+\widehat{y}(x)
+=
+\arg\max_k \left\{p(X=x\mid Y=k)P(Y=k)\right\}.
+$$
+
+Because logarithm is increasing, we usually classify by maximizing the **log posterior score**:
+
+$$
+\widehat{y}(x)
+=
+\arg\max_k \left\{\log p(X=x\mid Y=k)+\log P(Y=k)\right\}.
+$$
+
+This is numerically more stable and mathematically easier.
+
+## Interactive example 1: prior, likelihood, and posterior
+
+The next interactive shows a two-class Gaussian generative classifier in one dimension. Move the sliders to see how the class prior and the test point affect the posterior probability.
+
+::: {.ml-interactive}
+<div id="gda-bayes-posterior" style="width:100%;height:520px;"></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;align-items:center;">
+  <label>Test point x: <span id="gda-x-value">0.00</span><input id="gda-x-slider" type="range" min="-5" max="5" step="0.05" value="0"></label>
+  <label>Prior P(Y=1): <span id="gda-prior-value">0.50</span><input id="gda-prior-slider" type="range" min="0.05" max="0.95" step="0.01" value="0.50"></label>
+</div>
+<script>
+(function(){
+  function normalPdf(x, mu, sigma){
+    return Math.exp(-0.5*Math.pow((x-mu)/sigma,2))/(sigma*Math.sqrt(2*Math.PI));
+  }
+  function linspace(a,b,n){
+    const arr=[];
+    for(let i=0;i<n;i++) arr.push(a+(b-a)*i/(n-1));
+    return arr;
+  }
+  function update(){
+    if(typeof Plotly === 'undefined') return;
+    const x0 = parseFloat(document.getElementById('gda-x-slider').value);
+    const p1 = parseFloat(document.getElementById('gda-prior-slider').value);
+    const p0 = 1-p1;
+    const mu0=-1.2, s0=1.0, mu1=1.4, s1=1.25;
+    const xs = linspace(-5,5,300);
+    const f0 = xs.map(x => normalPdf(x,mu0,s0));
+    const f1 = xs.map(x => normalPdf(x,mu1,s1));
+    const post1 = xs.map(x => {
+      const a = p1*normalPdf(x,mu1,s1);
+      const b = p0*normalPdf(x,mu0,s0);
+      return a/(a+b);
+    });
+    const l0 = p0*normalPdf(x0,mu0,s0);
+    const l1 = p1*normalPdf(x0,mu1,s1);
+    const posterior = l1/(l0+l1);
+    document.getElementById('gda-x-value').innerText = x0.toFixed(2);
+    document.getElementById('gda-prior-value').innerText = p1.toFixed(2);
+    const traces = [
+      {x:xs,y:f0,mode:'lines',name:'p(x | Y=0)',line:{width:3}},
+      {x:xs,y:f1,mode:'lines',name:'p(x | Y=1)',line:{width:3}},
+      {x:xs,y:post1,mode:'lines',name:'P(Y=1 | x)',yaxis:'y2',line:{width:3,dash:'dot'}},
+      {x:[x0,x0],y:[0,Math.max(...f0.concat(f1))],mode:'lines',name:'test x',line:{width:3,dash:'dash'}},
+      {x:[x0],y:[posterior],mode:'markers+text',name:'posterior at x',yaxis:'y2',text:[`P(Y=1|x)=${posterior.toFixed(3)}`],textposition:'top center',marker:{size:11}}
+    ];
+    const layout = {
+      title:'Bayes classification: likelihood × prior → posterior',
+      xaxis:{title:'x'},
+      yaxis:{title:'density'},
+      yaxis2:{title:'posterior probability',overlaying:'y',side:'right',range:[0,1]},
+      margin:{t:50,l:55,r:65,b:50},
+      legend:{orientation:'h'}
+    };
+    Plotly.react('gda-bayes-posterior', traces, layout, {responsive:true});
+  }
+  document.getElementById('gda-x-slider').addEventListener('input', update);
+  document.getElementById('gda-prior-slider').addEventListener('input', update);
+  update();
+})();
+</script>
+:::
+
+::: {.callout-tip}
+Changing the prior changes the decision boundary even when the class likelihoods stay fixed. A class that is more common has a larger prior probability and therefore needs less likelihood evidence to be predicted.
+:::
+
+## Review: the Gaussian distribution
+
+### One-dimensional Gaussian
+
+A random variable $X$ has a normal distribution with mean $\mu$ and variance $\sigma^2$, written
+
+$$
+X\sim N(\mu,\sigma^2),
+$$
+
+if its density is
+
+$$
+f(x)
+=
+\frac{1}{\sqrt{2\pi}\sigma}
+\exp\left(-\frac{(x-\mu)^2}{2\sigma^2}\right).
+$$
+
+The mean controls location and the variance controls spread:
+
+$$
+E[X]=\mu,
+\qquad
+\operatorname{Var}(X)=\sigma^2.
+$$
+
+### Multivariate Gaussian
+
+A random vector $X\in\mathbb{R}^d$ has a multivariate normal distribution with mean vector $\mu\in\mathbb{R}^d$ and covariance matrix $\Sigma\in\mathbb{R}^{d\times d}$, written
+
+$$
+X\sim N(\mu,\Sigma),
+$$
+
+if its density is
+
+$$
+f(x)
+=
+\frac{1}{(2\pi)^{d/2}|\Sigma|^{1/2}}
+\exp\left(
+-\frac{1}{2}(x-\mu)^T\Sigma^{-1}(x-\mu)
+\right).
+$$
+
+The quantity
+
+$$
+(x-\mu)^T\Sigma^{-1}(x-\mu)
+$$
+
+is the squared **Mahalanobis distance** from $x$ to the center $\mu$.
+
+::: {.callout-note}
+Euclidean distance treats all directions equally. Mahalanobis distance adjusts for the covariance structure. Directions with larger variance are penalized less, and directions with smaller variance are penalized more.
+:::
+
+The covariance matrix must be symmetric positive definite for the density formula to define a nondegenerate Gaussian distribution. In practice, covariance matrices may be nearly singular when $d$ is large compared with $n$. This matters for LDA and QDA.
+
+## Gaussian Discriminant Analysis setup
+
+The training data are
+
+$$
+\mathcal{D}_n=\{(x^{(i)},y^{(i)})\}_{i=1}^n,
+\qquad
+x^{(i)}\in\mathbb{R}^d,
+\qquad
+ y^{(i)}\in\{1,2,\dots,K\}.
+$$
+
+GDA assumes:
+
+1. The class label follows a categorical distribution:
+
+$$
+P(Y=k)=\pi_k,
+\qquad
+\pi_k\ge 0,
+\qquad
+\sum_{k=1}^K \pi_k=1.
+$$
+
+2. Given the class, the feature vector follows a Gaussian distribution:
+
+$$
+X\mid Y=k \sim N(\mu_k,\Sigma_k).
+$$
+
+Thus the class-conditional density is
+
+$$
+p(x\mid Y=k)
+=
+\frac{1}{(2\pi)^{d/2}|\Sigma_k|^{1/2}}
+\exp\left(
+-\frac{1}{2}(x-\mu_k)^T\Sigma_k^{-1}(x-\mu_k)
+\right).
+$$
+
+The posterior probability is
+
+$$
+P(Y=k\mid X=x)
+=
+\frac{\pi_k p(x\mid Y=k)}{\sum_{j=1}^K \pi_j p(x\mid Y=j)}.
+$$
+
+The classifier predicts
+
+$$
+\widehat{y}(x)
+=
+\arg\max_k \pi_k p(x\mid Y=k).
+$$
+
+## Maximum likelihood estimation
+
+Let
+
+$$
+\mathcal{I}_k=\{i:y^{(i)}=k\},
+\qquad
+n_k=|\mathcal{I}_k|.
+$$
+
+The maximum likelihood estimate of the prior probability is
+
+$$
+\widehat{\pi}_k=\frac{n_k}{n}.
+$$
+
+The maximum likelihood estimate of the class mean is
+
+$$
+\widehat{\mu}_k
+=
+\frac{1}{n_k}\sum_{i\in\mathcal{I}_k}x^{(i)}.
+$$
+
+For QDA, each class has its own covariance matrix:
+
+$$
+\widehat{\Sigma}_k
+=
+\frac{1}{n_k}\sum_{i\in\mathcal{I}_k}
+(x^{(i)}-\widehat{\mu}_k)(x^{(i)}-\widehat{\mu}_k)^T.
+$$
+
+For LDA, all classes share one covariance matrix. The pooled estimate is
+
+$$
+\widehat{\Sigma}
+=
+\frac{1}{n}\sum_{k=1}^K\sum_{i\in\mathcal{I}_k}
+(x^{(i)}-\widehat{\mu}_k)(x^{(i)}-\widehat{\mu}_k)^T.
+$$
+
+Some software uses denominator $n-K$ instead of $n$ for an unbiased covariance estimate. For classification, the difference is usually small when $n$ is large.
+
+::: {.callout-important}
+The main difference between LDA and QDA is the covariance assumption:
+
+$$
+\text{LDA: } \Sigma_1=\cdots=\Sigma_K=\Sigma,
+\qquad
+\text{QDA: } \Sigma_k \text{ may depend on } k.
+$$
+:::
+
+## Linear Discriminant Analysis
+
+LDA assumes
+
+$$
+X\mid Y=k\sim N(\mu_k,\Sigma),
+$$
+
+where the covariance matrix $\Sigma$ is the same for all classes.
+
+The log posterior score, up to terms that do not depend on $k$, is
+
+$$
+\delta_k(x)
+=
+\log \pi_k+
+\log p(x\mid Y=k).
+$$
+
+Using the multivariate Gaussian density,
+
+$$
+\log p(x\mid Y=k)
+=
+-\frac{d}{2}\log(2\pi)
+-\frac{1}{2}\log|\Sigma|
+-\frac{1}{2}(x-\mu_k)^T\Sigma^{-1}(x-\mu_k).
+$$
+
+The first two terms do not depend on $k$ under the LDA assumption, so for classification we can drop them. Expand the quadratic term:
+
+$$
+(x-\mu_k)^T\Sigma^{-1}(x-\mu_k)
+=
+x^T\Sigma^{-1}x
+-2x^T\Sigma^{-1}\mu_k
++\mu_k^T\Sigma^{-1}\mu_k.
+$$
+
+The term $x^T\Sigma^{-1}x$ does not depend on $k$, so it can also be dropped. Therefore the LDA discriminant function is
+
+$$
+\delta_k(x)
+=
+x^T\Sigma^{-1}\mu_k
+-
+\frac{1}{2}\mu_k^T\Sigma^{-1}\mu_k
++
+\log \pi_k.
+$$
+
+::: {.math-anchor}
+**LDA discriminant function:**
+$$
+\delta_k(x)
+=
+x^T\Sigma^{-1}\mu_k
+-
+\frac{1}{2}\mu_k^T\Sigma^{-1}\mu_k
++
+\log \pi_k.
+$$
+:::
+
+The LDA classifier is
+
+$$
+\widehat{y}(x)=\arg\max_k \delta_k(x).
+$$
+
+Because $\delta_k(x)$ is linear in $x$, LDA has linear decision boundaries.
+
+### Binary LDA decision boundary
+
+For two classes, the boundary is the set of points where
+
+$$
+\delta_1(x)=\delta_2(x).
+$$
+
+That is,
+
+$$
+x^T\Sigma^{-1}\mu_1
+-
+\frac{1}{2}\mu_1^T\Sigma^{-1}\mu_1
++
+\log \pi_1
+=
+
+x^T\Sigma^{-1}\mu_2
+-
+\frac{1}{2}\mu_2^T\Sigma^{-1}\mu_2
++
+\log \pi_2.
+$$
+
+Rearranging,
+
+$$
+x^T\Sigma^{-1}(\mu_1-\mu_2)
+-
+\frac{1}{2}\left(\mu_1^T\Sigma^{-1}\mu_1-\mu_2^T\Sigma^{-1}\mu_2\right)
++
+\log\frac{\pi_1}{\pi_2}
+=0.
+$$
+
+This has the form
+
+$$
+w^Tx+b=0.
+$$
+
+Thus the LDA boundary is a hyperplane.
+
+## Quadratic Discriminant Analysis
+
+QDA assumes
+
+$$
+X\mid Y=k\sim N(\mu_k,\Sigma_k),
+$$
+
+where each class may have a different covariance matrix.
+
+The QDA discriminant function is
+
+$$
+\delta_k^{Q}(x)
+=
+-\frac{1}{2}\log|\Sigma_k|
+-\frac{1}{2}(x-\mu_k)^T\Sigma_k^{-1}(x-\mu_k)
++
+\log\pi_k.
+$$
+
+::: {.math-anchor}
+**QDA discriminant function:**
+$$
+\delta_k^{Q}(x)
+=
+-\frac{1}{2}\log|\Sigma_k|
+-\frac{1}{2}(x-\mu_k)^T\Sigma_k^{-1}(x-\mu_k)
++
+\log\pi_k.
+$$
+:::
+
+The QDA classifier is
+
+$$
+\widehat{y}(x)=\arg\max_k \delta_k^{Q}(x).
+$$
+
+Because $\Sigma_k$ changes with $k$, the term
+
+$$
+x^T\Sigma_k^{-1}x
+$$
+
+cannot be canceled across classes. Therefore the boundary between two classes is generally quadratic.
+
+::: {.callout-tip}
+LDA has higher bias but lower variance because it estimates one shared covariance matrix. QDA has lower bias but higher variance because it estimates a separate covariance matrix for each class.
+:::
+
+## Interactive example 2: LDA versus QDA boundaries
+
+Use the selector to compare shared covariance and class-specific covariance. LDA gives linear boundaries; QDA can bend the boundary when the covariance matrices differ.
+
+::: {.ml-interactive}
+<div style="display:flex;gap:1rem;align-items:center;flex-wrap:wrap;margin-bottom:0.5rem;">
+  <label>Model:
+    <select id="lda-qda-model-select">
+      <option value="lda">LDA: shared covariance</option>
+      <option value="qda">QDA: separate covariances</option>
+    </select>
+  </label>
+  <label>Prior P(Y=1): <span id="lda-qda-prior-display">0.50</span>
+    <input id="lda-qda-prior-slider" type="range" min="0.10" max="0.90" step="0.01" value="0.50">
+  </label>
+</div>
+<div id="lda-qda-boundary" style="width:100%;height:560px;"></div>
+<script>
+(function(){
+  function inv2(S){
+    const a=S[0][0], b=S[0][1], c=S[1][0], d=S[1][1];
+    const det=a*d-b*c;
+    return [[d/det,-b/det],[-c/det,a/det]];
+  }
+  function logdet2(S){
+    return Math.log(S[0][0]*S[1][1]-S[0][1]*S[1][0]);
+  }
+  function quad(x,mu,Sinv){
+    const dx0=x[0]-mu[0], dx1=x[1]-mu[1];
+    return dx0*(Sinv[0][0]*dx0+Sinv[0][1]*dx1)+dx1*(Sinv[1][0]*dx0+Sinv[1][1]*dx1);
+  }
+  function delta(x,mu,S,prior){
+    const Sinv=inv2(S);
+    return -0.5*logdet2(S)-0.5*quad(x,mu,Sinv)+Math.log(prior);
+  }
+  function mvnGridPoint(mu,S,angleIndex,radialIndex){
+    const theta = 2*Math.PI*angleIndex/80;
+    const r = radialIndex;
+    const a=S[0][0], b=S[0][1], d=S[1][1];
+    const trace=a+d;
+    const disc=Math.sqrt(Math.pow(a-d,2)+4*b*b);
+    const l1=(trace+disc)/2, l2=(trace-disc)/2;
+    let v1=[b, l1-a];
+    if(Math.abs(v1[0])+Math.abs(v1[1])<1e-8) v1=[1,0];
+    const n=Math.sqrt(v1[0]*v1[0]+v1[1]*v1[1]);
+    v1=[v1[0]/n,v1[1]/n];
+    const v2=[-v1[1],v1[0]];
+    return [
+      mu[0]+r*(Math.sqrt(l1)*Math.cos(theta)*v1[0]+Math.sqrt(l2)*Math.sin(theta)*v2[0]),
+      mu[1]+r*(Math.sqrt(l1)*Math.cos(theta)*v1[1]+Math.sqrt(l2)*Math.sin(theta)*v2[1])
+    ];
+  }
+  function contourPoints(mu,S,r){
+    const xs=[], ys=[];
+    for(let i=0;i<=80;i++){
+      const p=mvnGridPoint(mu,S,i,r);
+      xs.push(p[0]); ys.push(p[1]);
+    }
+    return {x:xs,y:ys};
+  }
+  function sample(mu,S,n){
+    const ptsx=[], ptsy=[];
+    for(let i=0;i<n;i++){
+      const u1=Math.max(1e-12, ((i*9301+49297)%233280)/233280);
+      const u2=((i*233+12345)%100000)/100000;
+      const z1=Math.sqrt(-2*Math.log(u1))*Math.cos(2*Math.PI*u2);
+      const z2=Math.sqrt(-2*Math.log(u1))*Math.sin(2*Math.PI*u2);
+      const a=S[0][0], b=S[0][1], d=S[1][1];
+      const L00=Math.sqrt(a);
+      const L10=b/L00;
+      const L11=Math.sqrt(Math.max(d-L10*L10,1e-8));
+      ptsx.push(mu[0]+L00*z1);
+      ptsy.push(mu[1]+L10*z1+L11*z2);
+    }
+    return {x:ptsx,y:ptsy};
+  }
+  function update(){
+    if(typeof Plotly === 'undefined') return;
+    const model=document.getElementById('lda-qda-model-select').value;
+    const p1=parseFloat(document.getElementById('lda-qda-prior-slider').value);
+    const p0=1-p1;
+    document.getElementById('lda-qda-prior-display').innerText=p1.toFixed(2);
+    const mu0=[-1.3,0.0], mu1=[1.4,0.4];
+    const Sshared=[[1.1,0.35],[0.35,0.8]];
+    const S0=model==='lda'?Sshared:[[1.2,0.65],[0.65,0.9]];
+    const S1=model==='lda'?Sshared:[[0.55,-0.25],[-0.25,1.3]];
+    const c0=contourPoints(mu0,S0,2.0), c1=contourPoints(mu1,S1,2.0);
+    const pts0=sample(mu0,S0,55), pts1=sample(mu1,S1,55);
+    const xvals=[], yvals=[], z=[];
+    for(let i=0;i<90;i++) xvals.push(-4+8*i/89);
+    for(let j=0;j<90;j++) yvals.push(-4+8*j/89);
+    for(let j=0;j<yvals.length;j++){
+      const row=[];
+      for(let i=0;i<xvals.length;i++){
+        const x=[xvals[i],yvals[j]];
+        row.push(delta(x,mu1,S1,p1)-delta(x,mu0,S0,p0));
+      }
+      z.push(row);
+    }
+    const traces=[
+      {x:pts0.x,y:pts0.y,mode:'markers',name:'class 0 sample',marker:{size:7,opacity:0.75}},
+      {x:pts1.x,y:pts1.y,mode:'markers',name:'class 1 sample',marker:{size:7,opacity:0.75}},
+      {x:c0.x,y:c0.y,mode:'lines',name:'class 0 contour',line:{width:3}},
+      {x:c1.x,y:c1.y,mode:'lines',name:'class 1 contour',line:{width:3}},
+      {x:xvals,y:yvals,z:z,type:'contour',name:'decision boundary',showscale:false,contours:{start:0,end:0,size:1,coloring:'lines'},line:{width:4}}
+    ];
+    const layout={
+      title:(model==='lda'?'LDA: linear boundary':'QDA: quadratic boundary'),
+      xaxis:{title:'x1',range:[-4,4]},
+      yaxis:{title:'x2',range:[-4,4],scaleanchor:'x'},
+      margin:{t:50,l:55,r:25,b:50},
+      legend:{orientation:'h'}
+    };
+    Plotly.react('lda-qda-boundary',traces,layout,{responsive:true});
+  }
+  document.getElementById('lda-qda-model-select').addEventListener('change',update);
+  document.getElementById('lda-qda-prior-slider').addEventListener('input',update);
+  update();
+})();
+</script>
+:::
+
+## Posterior probabilities from discriminant scores
+
+The discriminant functions give scores. To obtain actual posterior probabilities, use a softmax-type normalization:
+
+$$
+P(Y=k\mid X=x)
+=
+\frac{\exp(\delta_k(x))}{\sum_{j=1}^K \exp(\delta_j(x))}.
+$$
+
+This formula is valid when $\delta_k(x)$ represents the log unnormalized posterior score.
+
+For LDA,
+
+$$
+\delta_k(x)
+=
+x^T\Sigma^{-1}\mu_k
+-
+\frac{1}{2}\mu_k^T\Sigma^{-1}\mu_k
++
+\log\pi_k.
+$$
+
+For QDA,
+
+$$
+\delta_k^Q(x)
+=
+-\frac{1}{2}\log|\Sigma_k|
+-\frac{1}{2}(x-\mu_k)^T\Sigma_k^{-1}(x-\mu_k)
++
+\log\pi_k.
+$$
+
+In numerical code, one should use the stable softmax trick:
+
+$$
+\operatorname{softmax}(a)_k
+=
+\frac{e^{a_k-c}}{\sum_j e^{a_j-c}},
+\qquad
+c=\max_j a_j.
+$$
+
+## LDA and logistic regression
+
+For binary classification, LDA and logistic regression can produce similar-looking linear boundaries, but they are trained differently.
+
+Logistic regression assumes
+
+$$
+P(Y=1\mid X=x)=\sigma(\theta^T\widetilde{x}),
+$$
+
+and estimates $\theta$ by optimizing conditional likelihood.
+
+LDA assumes
+
+$$
+X\mid Y=k\sim N(\mu_k,\Sigma),
+$$
+
+and estimates $\mu_k$, $\Sigma$, and $\pi_k$ by Gaussian maximum likelihood.
+
+Under the LDA assumptions, the log posterior odds are linear:
+
+$$
+\log\frac{P(Y=1\mid X=x)}{P(Y=0\mid X=x)}
+=
+\delta_1(x)-\delta_0(x)
+=
+w^Tx+b.
+$$
+
+Therefore LDA implies a logistic form for the posterior probability:
+
+$$
+P(Y=1\mid X=x)
+=
+\frac{1}{1+e^{-(w^Tx+b)}}.
+$$
+
+But the parameters are obtained from a generative Gaussian model, not from minimizing cross-entropy directly.
+
+::: {.callout-warning}
+If the Gaussian class-conditional assumption is badly wrong, LDA can be less robust than logistic regression. Logistic regression makes weaker distributional assumptions because it directly models $P(Y\mid X)$.
+:::
+
+## Bias-variance comparison
+
+The choice among logistic regression, LDA, and QDA is partly a bias-variance choice.
+
+| Method | Boundary | Main assumption | Strength | Risk |
+|---|---:|---|---|---|
+| Logistic regression | linear | log odds are linear | robust conditional model | needs numerical optimization |
+| LDA | linear | Gaussian classes with common covariance | stable for small data | can be biased if covariances differ |
+| QDA | quadratic | Gaussian classes with separate covariances | flexible boundary | high variance when data are small |
+
+A practical rule:
+
+- use **LDA** when the classes have roughly similar covariance structure;
+- use **QDA** when class spreads and orientations differ and each class has enough data;
+- use **logistic regression** as a robust linear baseline;
+- compare them by validation or cross-validation.
+
+## Interactive example 3: covariance geometry and Mahalanobis distance
+
+This interactive shows how covariance correlation changes Gaussian contours and Mahalanobis distance.
+
+::: {.ml-interactive}
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;align-items:center;">
+  <label>Correlation rho: <span id="cov-rho-display">0.00</span><input id="cov-rho-slider" type="range" min="-0.90" max="0.90" step="0.01" value="0.00"></label>
+  <label>Test point x1: <span id="cov-x-display">1.50</span><input id="cov-x-slider" type="range" min="-3" max="3" step="0.05" value="1.50"></label>
+</div>
+<div id="cov-mahalanobis" style="width:100%;height:540px;"></div>
+<script>
+(function(){
+  function inv2(S){
+    const a=S[0][0], b=S[0][1], c=S[1][0], d=S[1][1];
+    const det=a*d-b*c;
+    return [[d/det,-b/det],[-c/det,a/det]];
+  }
+  function quad(x,S){
+    const I=inv2(S);
+    return x[0]*(I[0][0]*x[0]+I[0][1]*x[1])+x[1]*(I[1][0]*x[0]+I[1][1]*x[1]);
+  }
+  function linspace(a,b,n){const arr=[]; for(let i=0;i<n;i++) arr.push(a+(b-a)*i/(n-1)); return arr;}
+  function update(){
+    if(typeof Plotly === 'undefined') return;
+    const rho=parseFloat(document.getElementById('cov-rho-slider').value);
+    const x0=parseFloat(document.getElementById('cov-x-slider').value);
+    document.getElementById('cov-rho-display').innerText=rho.toFixed(2);
+    document.getElementById('cov-x-display').innerText=x0.toFixed(2);
+    const S=[[1.0,rho],[rho,1.0]];
+    const xs=linspace(-3,3,90), ys=linspace(-3,3,90), z=[];
+    for(let j=0;j<ys.length;j++){
+      const row=[];
+      for(let i=0;i<xs.length;i++) row.push(quad([xs[i],ys[j]],S));
+      z.push(row);
+    }
+    const d2=quad([x0,1.0],S);
+    const traces=[
+      {x:xs,y:ys,z:z,type:'contour',name:'Mahalanobis contours',contours:{coloring:'lines'},showscale:false},
+      {x:[0],y:[0],mode:'markers+text',name:'mean',text:['mu'],textposition:'top center',marker:{size:12}},
+      {x:[x0],y:[1.0],mode:'markers+text',name:'test point',text:[`d_M^2=${d2.toFixed(2)}`],textposition:'top center',marker:{size:12}}
+    ];
+    const layout={
+      title:'Covariance changes geometry: Mahalanobis contours',
+      xaxis:{title:'x1',range:[-3,3]},
+      yaxis:{title:'x2',range:[-3,3],scaleanchor:'x'},
+      margin:{t:50,l:55,r:20,b:50},
+      legend:{orientation:'h'}
+    };
+    Plotly.react('cov-mahalanobis',traces,layout,{responsive:true});
+  }
+  document.getElementById('cov-rho-slider').addEventListener('input',update);
+  document.getElementById('cov-x-slider').addEventListener('input',update);
+  update();
+})();
+</script>
+:::
+
+## Python example 1: Gaussian density and Bayes posterior
+
+```{python}
+#| label: py-gda-gaussian-posterior
+#| echo: true
+#| eval: false
+
+import numpy as np
+from scipy.stats import norm
+
+mu0, sigma0 = -1.2, 1.0
+mu1, sigma1 =  1.4, 1.25
+pi0, pi1 = 0.5, 0.5
+
+x = np.linspace(-5, 5, 400)
+lik0 = norm.pdf(x, loc=mu0, scale=sigma0)
+lik1 = norm.pdf(x, loc=mu1, scale=sigma1)
+
+post1 = pi1 * lik1 / (pi0 * lik0 + pi1 * lik1)
+
+# Prediction rule: choose class 1 when posterior is at least 0.5
+pred = (post1 >= 0.5).astype(int)
+print(post1[:5])
+```
+
+The formula in the code is exactly
+
+$$
+P(Y=1\mid X=x)
+=
+\frac{\pi_1 f_1(x)}{\pi_0 f_0(x)+\pi_1 f_1(x)}.
+$$
+
+## Python example 2: LDA from scratch
+
+The following implementation fits binary or multiclass LDA using only NumPy.
+
+```{python}
+#| label: py-lda-from-scratch
+#| echo: true
+#| eval: false
+
+import numpy as np
+
+class LDAFromScratch:
+    def __init__(self, reg=1e-6):
+        self.reg = reg
+
+    def fit(self, X, y):
+        X = np.asarray(X, dtype=float)
+        y = np.asarray(y)
+        self.classes_ = np.unique(y)
+        n, d = X.shape
+        K = len(self.classes_)
+
+        self.priors_ = np.zeros(K)
+        self.means_ = np.zeros((K, d))
+        pooled = np.zeros((d, d))
+
+        for idx, cls in enumerate(self.classes_):
+            Xk = X[y == cls]
+            nk = Xk.shape[0]
+            self.priors_[idx] = nk / n
+            self.means_[idx] = Xk.mean(axis=0)
+            centered = Xk - self.means_[idx]
+            pooled += centered.T @ centered
+
+        self.cov_ = pooled / n
+        self.cov_ += self.reg * np.eye(d)
+        self.cov_inv_ = np.linalg.inv(self.cov_)
+        return self
+
+    def decision_function(self, X):
+        X = np.asarray(X, dtype=float)
+        scores = []
+        for pi, mu in zip(self.priors_, self.means_):
+            linear = X @ self.cov_inv_ @ mu
+            constant = -0.5 * mu @ self.cov_inv_ @ mu + np.log(pi)
+            scores.append(linear + constant)
+        return np.column_stack(scores)
+
+    def predict(self, X):
+        scores = self.decision_function(X)
+        return self.classes_[np.argmax(scores, axis=1)]
+
+    def predict_proba(self, X):
+        scores = self.decision_function(X)
+        scores = scores - scores.max(axis=1, keepdims=True)
+        exp_scores = np.exp(scores)
+        return exp_scores / exp_scores.sum(axis=1, keepdims=True)
+```
+
+The key line is the LDA score:
+
+$$
+\delta_k(x)
+=
+x^T\widehat{\Sigma}^{-1}\widehat{\mu}_k
+-
+\frac{1}{2}\widehat{\mu}_k^T\widehat{\Sigma}^{-1}\widehat{\mu}_k
++
+\log \widehat{\pi}_k.
+$$
+
+## Python example 3: QDA from scratch
+
+QDA differs from LDA only in the covariance estimate and discriminant function.
+
+```{python}
+#| label: py-qda-from-scratch
+#| echo: true
+#| eval: false
+
+import numpy as np
+
+class QDAFromScratch:
+    def __init__(self, reg=1e-6):
+        self.reg = reg
+
+    def fit(self, X, y):
+        X = np.asarray(X, dtype=float)
+        y = np.asarray(y)
+        self.classes_ = np.unique(y)
+        n, d = X.shape
+        K = len(self.classes_)
+
+        self.priors_ = np.zeros(K)
+        self.means_ = np.zeros((K, d))
+        self.covs_ = np.zeros((K, d, d))
+        self.cov_invs_ = np.zeros((K, d, d))
+        self.logdets_ = np.zeros(K)
+
+        for idx, cls in enumerate(self.classes_):
+            Xk = X[y == cls]
+            nk = Xk.shape[0]
+            self.priors_[idx] = nk / n
+            self.means_[idx] = Xk.mean(axis=0)
+            centered = Xk - self.means_[idx]
+            cov = centered.T @ centered / nk
+            cov = cov + self.reg * np.eye(d)
+            self.covs_[idx] = cov
+            self.cov_invs_[idx] = np.linalg.inv(cov)
+            sign, logdet = np.linalg.slogdet(cov)
+            if sign <= 0:
+                raise ValueError("Covariance matrix must be positive definite.")
+            self.logdets_[idx] = logdet
+        return self
+
+    def decision_function(self, X):
+        X = np.asarray(X, dtype=float)
+        scores = []
+        for pi, mu, cov_inv, logdet in zip(
+            self.priors_, self.means_, self.cov_invs_, self.logdets_
+        ):
+            centered = X - mu
+            mahal = np.sum((centered @ cov_inv) * centered, axis=1)
+            score = -0.5 * logdet - 0.5 * mahal + np.log(pi)
+            scores.append(score)
+        return np.column_stack(scores)
+
+    def predict(self, X):
+        scores = self.decision_function(X)
+        return self.classes_[np.argmax(scores, axis=1)]
+
+    def predict_proba(self, X):
+        scores = self.decision_function(X)
+        scores = scores - scores.max(axis=1, keepdims=True)
+        exp_scores = np.exp(scores)
+        return exp_scores / exp_scores.sum(axis=1, keepdims=True)
+```
+
+## Python example 4: LDA and QDA with scikit-learn
+
+```{python}
+#| label: py-sklearn-lda-qda
+#| echo: true
+#| eval: false
+
+import numpy as np
+from sklearn.datasets import load_iris
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import accuracy_score, confusion_matrix, classification_report
+from sklearn.discriminant_analysis import LinearDiscriminantAnalysis, QuadraticDiscriminantAnalysis
+
+iris = load_iris()
+X = iris.data
+y = iris.target
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.30, random_state=42, stratify=y
+)
+
+lda = LinearDiscriminantAnalysis()
+qda = QuadraticDiscriminantAnalysis(reg_param=0.01)
+
+lda.fit(X_train, y_train)
+qda.fit(X_train, y_train)
+
+for name, model in [("LDA", lda), ("QDA", qda)]:
+    y_pred = model.predict(X_test)
+    print("\n", name)
+    print("accuracy:", accuracy_score(y_test, y_pred))
+    print(confusion_matrix(y_test, y_pred))
+    print(classification_report(y_test, y_pred, target_names=iris.target_names))
+```
+
+::: {.callout-warning}
+The code above intentionally uses `reg_param=0.01` for QDA. QDA estimates one covariance matrix per class. A small regularization term can help when covariance estimates are unstable.
+:::
+
+::: {.ai-box}
+**AI verification habit:** When AI writes code, do not only inspect the mathematical idea. Also check small syntax issues, shape errors, indentation, and whether train/test splitting is done before model fitting.
+:::
+
+## Python example 5: plotting LDA and QDA boundaries in two dimensions
+
+```{python}
+#| label: py-lda-qda-boundary-plot
+#| echo: true
+#| eval: false
+
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.datasets import make_classification
+from sklearn.discriminant_analysis import LinearDiscriminantAnalysis, QuadraticDiscriminantAnalysis
+
+X, y = make_classification(
+    n_samples=300,
+    n_features=2,
+    n_redundant=0,
+    n_informative=2,
+    n_clusters_per_class=1,
+    class_sep=1.2,
+    random_state=7,
+)
+
+models = {
+    "LDA": LinearDiscriminantAnalysis(),
+    "QDA": QuadraticDiscriminantAnalysis(reg_param=0.02),
+}
+
+for name, model in models.items():
+    model.fit(X, y)
+
+    x_min, x_max = X[:, 0].min() - 1, X[:, 0].max() + 1
+    y_min, y_max = X[:, 1].min() - 1, X[:, 1].max() + 1
+    xx, yy = np.meshgrid(
+        np.linspace(x_min, x_max, 300),
+        np.linspace(y_min, y_max, 300),
+    )
+    grid = np.c_[xx.ravel(), yy.ravel()]
+    Z = model.predict(grid).reshape(xx.shape)
+
+    plt.figure(figsize=(6, 5))
+    plt.contourf(xx, yy, Z, alpha=0.25)
+    plt.scatter(X[:, 0], X[:, 1], c=y, edgecolor="k", s=35)
+    plt.title(f"{name} decision regions")
+    plt.xlabel("x1")
+    plt.ylabel("x2")
+    plt.show()
+```
+
+This plot helps students see the geometric difference between linear and quadratic boundaries.
+
+## Practical issues
+
+### 1. Singular covariance matrices
+
+The covariance matrix estimate may be singular or nearly singular when
+
+$$
+d \ge n_k
+$$
+
+for some class $k$. This happens frequently in image problems, genomics, and text classification, where the number of features can be much larger than the number of samples.
+
+Common repairs include:
+
+$$
+\widehat{\Sigma}_{\lambda}
+=
+(1-\lambda)\widehat{\Sigma}+\lambda I,
+$$
+
+or
+
+$$
+\widehat{\Sigma}_{\lambda}
+=
+\widehat{\Sigma}+\lambda I.
+$$
+
+This is covariance regularization.
+
+### 2. Feature scaling
+
+LDA and QDA are sensitive to covariance structure. If features are measured on very different scales, the covariance matrix may be dominated by large-scale features.
+
+Use scaling inside a pipeline:
+
+```{python}
+#| label: py-lda-pipeline-scaling
+#| echo: true
+#| eval: false
+
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
+
+pipe = Pipeline([
+    ("scaler", StandardScaler()),
+    ("lda", LinearDiscriminantAnalysis())
+])
+
+pipe.fit(X_train, y_train)
+y_pred = pipe.predict(X_test)
+```
+
+### 3. Class imbalance
+
+The priors $\pi_k$ matter. If classes are imbalanced, the empirical priors
+
+$$
+\widehat{\pi}_k=\frac{n_k}{n}
+$$
+
+may cause the classifier to favor the majority class. This may be correct for accuracy but harmful for recall on rare classes.
+
+For medical or fraud applications, choose evaluation metrics carefully and consider custom priors or decision thresholds.
+
+### 4. Gaussian assumption
+
+LDA and QDA do not require the entire dataset to be Gaussian. They require each class-conditional distribution to be approximately Gaussian:
+
+$$
+X\mid Y=k \approx N(\mu_k,\Sigma_k).
+$$
+
+This can be checked using:
+
+- pair plots by class;
+- histograms by class;
+- covariance ellipse plots;
+- Q-Q plots of projected features;
+- validation performance against logistic regression and tree-based models.
+
+## AI-assisted learning component
+
+Generative classification is an ideal topic for AI-assisted study because the derivations are short but easy to get slightly wrong. The most common mistakes are:
+
+- forgetting the prior term $\log \pi_k$;
+- keeping terms that cancel across classes;
+- incorrectly claiming QDA has linear boundaries;
+- using $\Sigma$ instead of $\Sigma_k$ in QDA;
+- confusing $p(X\mid Y)$ with $P(Y\mid X)$;
+- using Euclidean distance instead of Mahalanobis distance;
+- forgetting numerical stability in posterior probability computation.
+
+::: {.ai-box}
+**Good AI prompt:**
+
+> I am studying Gaussian Discriminant Analysis. Derive the LDA discriminant function from Bayes' rule and the multivariate Gaussian density. Clearly show which terms cancel because they do not depend on the class $k$. Then explain why the decision boundary is linear.
+:::
+
+::: {.ai-box}
+**Verification checklist for AI answers:**
+
+1. Does the posterior start from Bayes' rule?
+2. Is the Gaussian density written with $|\Sigma|$ and $\Sigma^{-1}$?
+3. Are only class-independent terms removed?
+4. Does LDA use a shared $\Sigma$?
+5. Does QDA use class-specific $\Sigma_k$?
+6. Does the LDA discriminant have the form $x^T\Sigma^{-1}\mu_k - \frac12\mu_k^T\Sigma^{-1}\mu_k + \log\pi_k$?
+7. Does the final classification rule use $\arg\max_k$?
+:::
+
+::: {.callout-note}
+Students should ask AI to explain the derivation in two ways: first using probability, and second using geometry. A correct answer should connect likelihood to Mahalanobis distance and boundaries to equal discriminant scores.
+:::
+
+## Mini-project connection
+
+This chapter supports several project directions:
+
+1. **Medical classification baseline:** Use LDA/QDA as interpretable baselines before CNN or neural-network models.
+2. **Image-feature classification:** Extract simple image features or CNN embeddings, then compare logistic regression, LDA, and QDA.
+3. **Small-sample classification:** Test whether LDA outperforms flexible models when data are limited.
+4. **Covariance comparison:** Study whether classes differ mainly in their means or in their covariance structure.
+5. **Dimensionality reduction plus classification:** Apply PCA first, then fit LDA/QDA in the low-dimensional representation.
+
+For final CNN projects, LDA can still be useful. A CNN can be used as a feature extractor, and LDA can classify the learned feature vectors. This gives students a way to compare deep features with classical statistical classifiers.
+
+## Exercises
+
+### Conceptual exercises
+
+1. Explain the difference between modeling $P(Y\mid X)$ and modeling $p(X\mid Y)P(Y)$.
+2. Why does the denominator in Bayes' rule not affect the predicted class?
+3. What is the role of the class prior $\pi_k$?
+4. Why does LDA produce linear decision boundaries?
+5. Why does QDA produce quadratic decision boundaries?
+6. When might QDA overfit?
+7. When might LDA be preferable to logistic regression?
+8. When might logistic regression be preferable to LDA?
+
+### Mathematical exercises
+
+1. Starting from the multivariate Gaussian density, derive the QDA discriminant function.
+2. Starting from the LDA discriminant functions, derive the binary decision boundary in the form $w^Tx+b=0$.
+3. Show that if $\Sigma=\sigma^2 I$, then LDA classifies by a shifted Euclidean nearest-centroid rule.
+4. Derive the posterior probability formula
+
+$$
+P(Y=k\mid X=x)
+=
+\frac{\exp(\delta_k(x))}{\sum_j\exp(\delta_j(x))}.
+$$
+
+5. For two classes with equal priors and common covariance, show how the boundary depends on $\mu_1-\mu_0$.
+
+### Coding exercises
+
+1. Implement a binary LDA classifier from scratch.
+2. Implement QDA from scratch using `np.linalg.slogdet` and `np.linalg.solve` instead of directly computing matrix inverses.
+3. Compare logistic regression, LDA, and QDA on the Iris dataset.
+4. Simulate two Gaussian classes with equal covariance and compare LDA/QDA.
+5. Simulate two Gaussian classes with different covariance and compare LDA/QDA.
+6. Add covariance regularization and study its effect when $n$ is small.
+7. Use PCA followed by LDA on a high-dimensional dataset.
+
+## Common mistakes
+
+::: {.callout-warning}
+**Mistake 1:** Saying LDA assumes all classes have the same mean.  
+LDA assumes all classes share the same covariance matrix, not the same mean.
+:::
+
+::: {.callout-warning}
+**Mistake 2:** Dropping $\log|\Sigma_k|$ in QDA.  
+In QDA, $\Sigma_k$ depends on $k$, so $\log|\Sigma_k|$ affects classification.
+:::
+
+::: {.callout-warning}
+**Mistake 3:** Thinking Gaussian generative classifiers cannot output probabilities.  
+They can output posterior probabilities by Bayes' rule.
+:::
+
+::: {.callout-warning}
+**Mistake 4:** Using the test set to estimate means and covariance matrices.  
+All preprocessing and parameter estimation must be learned from the training set only.
+:::
+
+## Chapter summary
+
+This chapter introduced generative linear classifiers.
+
+The central idea is to model
+
+$$
+P(Y=k)
+\quad\text{and}\quad
+p(X=x\mid Y=k),
+$$
+
+then use Bayes' rule to compute
+
+$$
+P(Y=k\mid X=x).
+$$
+
+For Gaussian Discriminant Analysis, we assume
+
+$$
+X\mid Y=k\sim N(\mu_k,\Sigma_k).
+$$
+
+LDA uses a shared covariance matrix:
+
+$$
+\Sigma_1=\cdots=\Sigma_K=\Sigma.
+$$
+
+This gives the linear discriminant function
+
+$$
+\delta_k(x)
+=
+x^T\Sigma^{-1}\mu_k
+-
+\frac{1}{2}\mu_k^T\Sigma^{-1}\mu_k
++
+\log\pi_k.
+$$
+
+QDA uses class-specific covariance matrices and the discriminant function
+
+$$
+\delta_k^Q(x)
+=
+-\frac{1}{2}\log|\Sigma_k|
+-\frac{1}{2}(x-\mu_k)^T\Sigma_k^{-1}(x-\mu_k)
++
+\log\pi_k.
+$$
+
+LDA is simpler and more stable. QDA is more flexible but requires more data. Both are important classical models and useful baselines before neural networks and CNNs.

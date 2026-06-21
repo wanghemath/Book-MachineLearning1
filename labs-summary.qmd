@@ -1,0 +1,147 @@
+# Python Labs {-}
+
+This page collects the Python computer labs for **MATH 7243 Machine Learning and Statistical Learning Theory I**.  The labs are designed for independent study and for project preparation.  Each lab should help students move from the mathematical model to an executable workflow: data representation, implementation, visualization, evaluation, and interpretation.
+
+The GitHub repository for the book is:
+
+<https://github.com/wanghemath/Book-MachineLearning1>
+
+## How to use the labs
+
+Each lab can be opened in **Google Colab** directly from GitHub.  This is the recommended workflow for students who do not want to install a local Python environment.
+
+The general Colab link format is
+
+```text
+https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/<notebook-name>.ipynb
+```
+
+For local work, clone the repository and open the notebooks in JupyterLab:
+
+```bash
+git clone https://github.com/wanghemath/Book-MachineLearning1.git
+cd Book-MachineLearning1
+conda env create -f environment.yml
+conda activate math7243-mlbook
+jupyter lab
+```
+
+The labs use the same basic scientific Python stack throughout the course:
+
+```python
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+Later labs also use `scikit-learn`, `scipy`, and, when appropriate, optional deep-learning libraries such as PyTorch.  When a lab contains optional deep-learning code, students may run the mathematical and `scikit-learn` parts first and then use Colab GPU runtime for the neural-network sections.
+
+::: {.callout-tip title="Recommended lab routine"}
+Before asking AI for help, run the notebook once, read the error message carefully, and identify the exact cell that fails.  Then ask a specific question that includes the mathematical goal, the code cell, the shapes of the arrays/tensors, and the error message.
+:::
+
+::: {.callout-warning title="Do not skip verification"}
+AI can help explain code, debug errors, and suggest improvements, but it can also produce plausible incorrect code.  Always verify dimensions, train/validation/test separation, leakage-safe preprocessing, loss definitions, and evaluation metrics.
+:::
+
+## Lab map
+
+### Part I. Foundations and the Machine Learning Workflow
+
+| Ch. | Lab | Main purpose | Open |
+|---:|---|---|---|
+| 1 | First ML Workflow | Python/Jupyter setup, data-to-model workflow, train/test split, first supervised-learning example | [Notebook](labs/chapter-01-first-ml-workflow.ipynb) · [Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-01-first-ml-workflow.ipynb) |
+| 2 | Data Preparation | Data matrices, feature vectors, labels, categorical variables, scaling, leakage-safe preprocessing | [Notebook](labs/chapter-02-data-preparation.ipynb) · [Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-02-data-preparation.ipynb) |
+| 3 | Mathematical Toolkit | NumPy linear algebra, norms, distances, projections, gradients, covariance, SVD | [Notebook](labs/chapter-03-math-review.ipynb) · [Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-03-math-review.ipynb) |
+
+### Part II. Linear Methods for Regression and Classification
+
+| Ch. | Lab | Main purpose | Open |
+|---:|---|---|---|
+| 4 | Linear Regression from Scratch | Simple and multiple linear regression, design matrix, RSS/MSE, normal equations | [Notebook](labs/chapter-04-linear-regression-scratch.ipynb) · [Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-04-linear-regression-scratch.ipynb) |
+| 5 | Least Squares Geometry | Projection view, normal equations, QR/SVD solvers, pseudoinverse, numerical conditioning | [Notebook](labs/chapter-05-least-squares-geometry.ipynb) · [Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-05-least-squares-geometry.ipynb) |
+| 6 | Regression Diagnostics | Residual plots, nonlinearity, heteroscedasticity, normality, leverage, Cook's distance | [Notebook](labs/chapter-06-regression-diagnostics.ipynb) · [Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-06-regression-diagnostics.ipynb) |
+| 7 | Regularized Regression | Ridge, LASSO, elastic net, standardization, polynomial features, CV for regularization | [Notebook](labs/chapter-07-regularized-regression.ipynb) · [Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-07-regularized-regression.ipynb) |
+| 8 | Logistic Regression from Scratch | Sigmoid model, log-odds, binary cross-entropy, gradient descent, decision boundaries | [Notebook](labs/chapter-08-logistic-regression-scratch.ipynb) · [Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-08-logistic-regression-scratch.ipynb) |
+| 9 | Softmax Regression | Multiclass classification, one-hot labels, softmax probabilities, cross-entropy, stable implementation | [Notebook](labs/chapter-09-softmax-regression.ipynb) · [Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-09-softmax-regression.ipynb) |
+| 10 | LDA and QDA | Generative classification, Gaussian class models, Bayes rule, LDA/QDA decision boundaries | [Notebook](labs/chapter-10-lda-qda.ipynb) · [Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-10-lda-qda.ipynb) |
+
+### Part III. Evaluation, Optimization, and Generalization
+
+| Ch. | Lab | Main purpose | Open |
+|---:|---|---|---|
+| 11 | Classification Metrics | Confusion matrix, threshold tuning, precision/recall, F1, ROC/AUC, imbalanced data | [Notebook](labs/chapter-11-classification-metrics.ipynb) · [Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-11-classification-metrics.ipynb) |
+| 12 | Optimization Methods | Gradient descent, SGD, Newton's method, learning rate, conditioning, gradient checking | [Notebook](labs/chapter-12-optimization-methods.ipynb) · [Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-12-optimization-methods.ipynb) |
+| 13 | Cross-Validation and Bootstrap | Validation sets, $K$-fold CV, LOOCV, bootstrap intervals, leakage-safe pipelines, learning curves | [Notebook](labs/chapter-13-cross-validation-bootstrap.ipynb) · [Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-13-cross-validation-bootstrap.ipynb) |
+
+### Part IV. Neural Networks, CNNs, Sequence Models, and Modern AI
+
+| Ch. | Lab | Main purpose | Open |
+|---:|---|---|---|
+| 14 | Artificial Neural Networks from Scratch | Perceptron, activations, dense layers, forward pass, MLP classifier, training curves | [Notebook](labs/chapter-14-ann-scratch.ipynb) · [Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-14-ann-scratch.ipynb) |
+| 15 | Backpropagation | Computational graphs, chain rule, manual gradients, gradient checking, automatic differentiation | [Notebook](labs/chapter-15-backpropagation.ipynb) · [Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-15-backpropagation.ipynb) |
+| 16 | CNN for MNIST | Image tensors, convolution, pooling, CNN architecture, image classification workflow | [Notebook](labs/chapter-16-cnn-mnist.ipynb) · [Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-16-cnn-mnist.ipynb) |
+| 17 | CNN Transfer Learning | Image folders, train/validation/test split, pretrained CNNs, frozen features, fine-tuning | [Notebook](labs/chapter-17-cnn-transfer-learning.ipynb) · [Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-17-cnn-transfer-learning.ipynb) |
+| 18 | RNN Sequence Models | Sequence data, hidden states, RNN, LSTM, GRU, time-series or text prediction | [Notebook](labs/chapter-18-rnn-sequence-models.ipynb) · [Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-18-rnn-sequence-models.ipynb) |
+| 19 | Transformers and Embeddings | Tokens, embeddings, attention, causal masking, transformer components, AI-assisted ML workflows | [Notebook](labs/chapter-19-transformers-embeddings.ipynb) · [Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-19-transformers-embeddings.ipynb) |
+
+### Part V. Classical Nonlinear Supervised Methods
+
+| Ch. | Lab | Main purpose | Open |
+|---:|---|---|---|
+| 20 | Naive Bayes Text Classification | Bag-of-words, document-term matrix, multinomial/Bernoulli Naive Bayes, smoothing | [Notebook](labs/chapter-20-naive-bayes-text.ipynb) · [Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-20-naive-bayes-text.ipynb) |
+| 21 | k-Nearest Neighbors | Distance metrics, scaling, $k$ selection, weighted kNN, curse of dimensionality | [Notebook](labs/chapter-21-knn.ipynb) · [Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-21-knn.ipynb) |
+| 22 | Trees, Forests, and Boosting | Decision trees, impurity, pruning, random forests, gradient boosting, feature importance | [Notebook](labs/chapter-22-trees-forests-boosting.ipynb) · [Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-22-trees-forests-boosting.ipynb) |
+| 23 | SVM and Kernels | Margins, hinge loss, soft-margin SVM, kernel trick, linear/polynomial/RBF kernels | [Notebook](labs/chapter-23-svm-kernels.ipynb) · [Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-23-svm-kernels.ipynb) |
+
+### Part VI. Unsupervised Learning and Latent Structure
+
+| Ch. | Lab | Main purpose | Open |
+|---:|---|---|---|
+| 24 | PCA | Centering, covariance, eigenvectors, SVD, explained variance, low-rank reconstruction | [Notebook](labs/chapter-24-pca.ipynb) · [Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-24-pca.ipynb) |
+| 25 | Clustering | $K$-means, hierarchical clustering, DBSCAN, silhouette score, clustering after embeddings | [Notebook](labs/chapter-25-clustering.ipynb) · [Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-25-clustering.ipynb) |
+| 26 | GMM and EM | Gaussian mixtures, responsibilities, EM algorithm, model selection, soft clustering | [Notebook](labs/chapter-26-gmm-em.ipynb) · [Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-26-gmm-em.ipynb) |
+| 27 | Spectral Clustering | Similarity graphs, graph Laplacian, eigenvectors, spectral embedding, normalized cuts | [Notebook](labs/chapter-27-spectral-clustering.ipynb) · [Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-27-spectral-clustering.ipynb) |
+
+### Part VII. Learning Theory and Final Project Communication
+
+| Ch. | Lab | Main purpose | Open |
+|---:|---|---|---|
+| 28 | Final Project Portfolio | PAC/VC simulations, project checklist, reproducible repository, final report and presentation planning | [Notebook](labs/chapter-28-final-project-portfolio.ipynb) · [Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-28-final-project-portfolio.ipynb) |
+
+## Suggested lab progression
+
+Students do not need to complete every lab at the same depth on the first pass.  A useful progression is:
+
+1. **Core modeling path:** Labs 1--13.  These labs build the basic ML workflow, linear models, evaluation, optimization, and generalization.
+2. **Deep-learning project path:** Labs 14--19.  These labs prepare students for neural-network, CNN, sequence-model, and transformer-based projects.
+3. **Classical-model comparison path:** Labs 20--23.  These labs give strong baseline methods for text, tabular, and nonlinear classification problems.
+4. **Unsupervised-learning path:** Labs 24--27.  These labs support dimensionality reduction, clustering, mixture modeling, and graph-based learning.
+5. **Portfolio path:** Lab 28.  This lab helps students organize the final project for GitHub, a report, and a presentation.
+
+## AI-assisted lab prompt template
+
+Students may use AI as a tutor and debugging assistant, but each AI interaction should be specific and verifiable.  A good prompt has the following structure:
+
+```text
+I am working on MATH 7243 Lab <number>: <topic>.
+The mathematical goal is: <state the model, loss, or algorithm>.
+The code cell is supposed to: <state the computational task>.
+Here is the code: <paste the relevant cell only>.
+Here are the shapes of the main arrays/tensors: <list shapes>.
+Here is the error message or unexpected result: <paste output>.
+Please explain the issue and suggest a minimal correction.
+Also explain how I can verify the fix mathematically.
+```
+
+## What students should submit
+
+For a typical lab submission, students should include:
+
+- the completed notebook;
+- answers to conceptual questions in markdown cells;
+- clean plots with labeled axes and captions;
+- a short paragraph interpreting the result;
+- a final reflection on what was learned and what could go wrong in a real project.
+
+For project-related labs, students should additionally include a short note on how the method could become a baseline, feature extractor, evaluation tool, or final model in their project.

@@ -1,0 +1,1475 @@
+# Gaussian Mixture Models and EM
+
+::: {.ml-note}
+**Source lecture-note connection:** Section 18, *Discrete Latent Variables*.  
+Your lecture notes move from clustering review to latent variables, Gaussian mixture models, the EM algorithm, the general EM framework, and mixtures of Bernoulli distributions. This chapter follows that structure and expands it into a mathematically complete, interactive, project-ready chapter.
+:::
+
+## Chapter overview
+
+In Chapter 25, clustering assigned each observation to a group. The assignment was usually **hard**:
+
+$$
+c_i\in\{1,2,\ldots,K\}.
+$$
+
+Gaussian mixture models replace hard assignments with **probabilistic membership weights**. Instead of saying that a point belongs completely to cluster $k$, we estimate
+
+$$
+\gamma_{ik}=P(z_i=k\mid x_i),
+$$
+
+where $z_i$ is a hidden, or latent, cluster label.
+
+::: {.math-anchor}
+A Gaussian mixture model is a soft clustering model:
+
+$$
+p(x)=\sum_{k=1}^K \pi_k\,\mathcal N(x\mid \mu_k,\Sigma_k),
+\qquad
+\pi_k\ge 0,
+\qquad
+\sum_{k=1}^K\pi_k=1.
+$$
+:::
+
+This chapter has three main ideas.
+
+1. A mixture model is a **generative model** for data.
+2. The cluster label is a **latent variable**.
+3. The EM algorithm alternates between estimating latent-variable probabilities and updating model parameters.
+
+The result is a flexible clustering method that can model elliptical clusters, overlapping groups, and uncertainty in cluster membership.
+
+## Learning goals
+
+After studying this chapter, students should be able to:
+
+1. explain the difference between hard clustering and soft clustering;
+2. define latent variables in a Gaussian mixture model;
+3. write the Gaussian mixture density;
+4. compute posterior responsibilities using Bayes' rule;
+5. write the incomplete-data log-likelihood;
+6. explain why the sum inside the logarithm makes direct optimization difficult;
+7. write the complete-data likelihood using latent labels;
+8. derive the EM updates for mixture weights, means, and covariance matrices;
+9. explain the E-step and M-step in words and formulas;
+10. implement EM for a Gaussian mixture model in NumPy;
+11. compare Gaussian mixture models with $K$-means;
+12. identify singularity and initialization problems;
+13. choose the number of components using validation likelihood, AIC, or BIC;
+14. explain the general EM algorithm using the $Q$ function and Jensen's inequality;
+15. describe how Bernoulli mixtures extend the same idea to binary data;
+16. use AI tools to debug EM code while checking dimensions, likelihood monotonicity, and responsibility normalization.
+
+## Motivating problem: overlapping customer types
+
+Suppose a company surveys customers about two sauce preferences:
+
+$$
+x_i=\begin{bmatrix}\text{sweetness score}\\ \text{garlic score}\end{bmatrix}\in\mathbb R^2.
+$$
+
+A $K$-means model assigns each customer to exactly one segment. But real customers may not separate cleanly. One customer might be mostly in a “sweet sauce” group, but also partly similar to a “balanced sauce” group.
+
+A Gaussian mixture model gives a probability vector:
+
+$$
+(\gamma_{i1},\ldots,\gamma_{iK}),
+\qquad
+\gamma_{ik}\ge 0,
+\qquad
+\sum_{k=1}^K\gamma_{ik}=1.
+$$
+
+For example,
+
+$$
+(0.80,0.15,0.05)
+$$
+
+means that observation $i$ is mostly explained by component 1, but not with absolute certainty.
+
+::: {.callout-tip}
+## Interpretation
+
+A Gaussian mixture component is not always a “real group.” It is a probability model component. Sometimes components correspond to meaningful subpopulations. Sometimes they are only a useful approximation to a complicated density.
+:::
+
+## Latent variables
+
+A latent variable is a variable that affects the data but is not directly observed.
+
+For a Gaussian mixture model, introduce
+
+$$
+z_i\in\{1,2,\ldots,K\},
+$$
+
+where $z_i=k$ means that observation $x_i$ was generated from component $k$.
+
+The generative story is:
+
+1. choose a component
+
+$$
+z_i\sim \operatorname{Categorical}(\pi_1,\ldots,\pi_K);
+$$
+
+2. generate the observation from the selected Gaussian:
+
+$$
+x_i\mid z_i=k\sim \mathcal N(\mu_k,\Sigma_k).
+$$
+
+The parameters are
+
+$$
+\Theta=\{\pi_k,\mu_k,\Sigma_k:k=1,\ldots,K\}.
+$$
+
+The mixture weights satisfy
+
+$$
+\pi_k=P(z_i=k),
+\qquad
+\pi_k\ge 0,
+\qquad
+\sum_{k=1}^K\pi_k=1.
+$$
+
+## The multivariate Gaussian density
+
+For $x\in\mathbb R^d$, the multivariate Gaussian density is
+
+$$
+\mathcal N(x\mid \mu,\Sigma)
+=
+\frac{1}{(2\pi)^{d/2}|\Sigma|^{1/2}}
+\exp\left[-\frac12(x-\mu)^T\Sigma^{-1}(x-\mu)\right].
+$$
+
+The exponent contains the squared Mahalanobis distance:
+
+$$
+D_M^2(x,\mu)=(x-\mu)^T\Sigma^{-1}(x-\mu).
+$$
+
+The covariance matrix controls the shape of the component:
+
+- spherical covariance: same variance in every direction;
+- diagonal covariance: coordinate directions have different variances but no correlations;
+- full covariance: arbitrary ellipses in two dimensions and ellipsoids in higher dimensions.
+
+## The Gaussian mixture density
+
+The marginal density of $X$ is obtained by summing over the latent component:
+
+$$
+\begin{aligned}
+p(x)
+&=\sum_{k=1}^K P(z=k)p(x\mid z=k)\\
+&=\sum_{k=1}^K \pi_k\mathcal N(x\mid \mu_k,\Sigma_k).
+\end{aligned}
+$$
+
+This is why a Gaussian mixture can model non-Gaussian densities. It adds several Gaussian pieces together.
+
+### Interactive example 1: one-dimensional Gaussian mixtures
+
+The following module shows how a mixture density changes as the component means move apart. Plotly.js is assumed to be loaded once globally by the book header; this chapter does not load Plotly again.
+
+<div id="ch26-gmm-density-demo" class="ml-interactive" style="width:100%;max-width:900px;min-height:560px;">
+  <label for="ch26-gmm-density-sep"><strong>Component separation:</strong></label>
+  <input id="ch26-gmm-density-sep" type="range" min="0" max="5" step="0.1" value="2.4" style="width:60%;">
+  <span id="ch26-gmm-density-value">2.4</span>
+  <div id="ch26-gmm-density-plot" style="width:100%;height:500px;"></div>
+</div>
+
+<script>
+(function(){
+  const container = document.getElementById('ch26-gmm-density-demo');
+  const div = document.getElementById('ch26-gmm-density-plot');
+  const slider = document.getElementById('ch26-gmm-density-sep');
+  const value = document.getElementById('ch26-gmm-density-value');
+  if (!container || !div || !slider) return;
+  if (typeof Plotly === 'undefined') {
+    container.innerHTML = '<p><strong>Interactive module unavailable:</strong> Plotly.js was not found. Check that assets/html/plotly-header.html is included once in _quarto.yml.</p>';
+    return;
+  }
+
+  function normalPdf(x, mu, sigma){
+    return Math.exp(-0.5*Math.pow((x-mu)/sigma,2))/(sigma*Math.sqrt(2*Math.PI));
+  }
+
+  const xs = [];
+  for (let i=0; i<=400; i++) xs.push(-6 + 12*i/400);
+
+  function draw(){
+    const sep = Number(slider.value);
+    value.textContent = sep.toFixed(1);
+    const weights = [0.35, 0.45, 0.20];
+    const means = [-sep, 0.5, sep+0.7];
+    const sigmas = [0.75, 1.05, 0.55];
+    const comp = [];
+    for (let k=0;k<3;k++){
+      comp.push(xs.map(x => weights[k]*normalPdf(x, means[k], sigmas[k])));
+    }
+    const mixture = xs.map((x,i) => comp[0][i] + comp[1][i] + comp[2][i]);
+    const traces = [
+      {x:xs, y:comp[0], mode:'lines', type:'scatter', name:'pi1 N(mu1, sigma1)'},
+      {x:xs, y:comp[1], mode:'lines', type:'scatter', name:'pi2 N(mu2, sigma2)'},
+      {x:xs, y:comp[2], mode:'lines', type:'scatter', name:'pi3 N(mu3, sigma3)'},
+      {x:xs, y:mixture, mode:'lines', type:'scatter', name:'mixture density', line:{width:4}}
+    ];
+    Plotly.react(div, traces, {
+      title:'A Gaussian mixture is a weighted sum of Gaussian densities',
+      xaxis:{title:'x'},
+      yaxis:{title:'density'},
+      margin:{t:60,l:55,r:20,b:50}
+    }, {responsive:true, displayModeBar:false});
+  }
+  slider.addEventListener('input', draw);
+  draw();
+})();
+</script>
+
+## Posterior responsibilities
+
+The central quantity in soft clustering is the posterior probability that observation $x_i$ belongs to component $k$:
+
+$$
+\gamma_{ik}=P(z_i=k\mid x_i;\Theta).
+$$
+
+By Bayes' rule,
+
+$$
+\gamma_{ik}
+=
+\frac{P(z_i=k)p(x_i\mid z_i=k)}{\sum_{j=1}^K P(z_i=j)p(x_i\mid z_i=j)}.
+$$
+
+For a Gaussian mixture model,
+
+$$
+\boxed{
+\gamma_{ik}
+=
+\frac{\pi_k\mathcal N(x_i\mid \mu_k,\Sigma_k)}
+{\sum_{j=1}^K\pi_j\mathcal N(x_i\mid \mu_j,\Sigma_j)}
+}
+$$
+
+These values are called **responsibilities** because component $k$ takes responsibility $\gamma_{ik}$ for explaining point $x_i$.
+
+For each observation,
+
+$$
+\sum_{k=1}^K\gamma_{ik}=1.
+$$
+
+::: {.callout-warning}
+## Verification rule
+
+Whenever you compute responsibilities in code, check
+
+$$
+\Gamma\in\mathbb R^{n\times K}
+\qquad \text{and} \qquad
+\Gamma\mathbf 1_K=\mathbf 1_n.
+$$
+
+If the rows do not sum to one, the E-step is wrong.
+:::
+
+### Interactive example 2: responsibility surface
+
+The next module shows the posterior probability $P(z=1\mid x)$ for a two-component Gaussian mixture. Move the slider to change how separated the two Gaussian means are.
+
+<div id="ch26-responsibility-demo" class="ml-interactive" style="width:100%;max-width:900px;min-height:580px;">
+  <label for="ch26-responsibility-sep"><strong>Mean separation:</strong></label>
+  <input id="ch26-responsibility-sep" type="range" min="0.5" max="5" step="0.1" value="2.6" style="width:60%;">
+  <span id="ch26-responsibility-value">2.6</span>
+  <div id="ch26-responsibility-plot" style="width:100%;height:520px;"></div>
+</div>
+
+<script>
+(function(){
+  const container = document.getElementById('ch26-responsibility-demo');
+  const div = document.getElementById('ch26-responsibility-plot');
+  const slider = document.getElementById('ch26-responsibility-sep');
+  const value = document.getElementById('ch26-responsibility-value');
+  if (!container || !div || !slider) return;
+  if (typeof Plotly === 'undefined') {
+    container.innerHTML = '<p><strong>Interactive module unavailable:</strong> Plotly.js was not found. Check the global Plotly header include.</p>';
+    return;
+  }
+
+  function gaussian2(x, y, mx, my, sx, sy, rho){
+    const X = (x-mx)/sx;
+    const Y = (y-my)/sy;
+    const z = (X*X - 2*rho*X*Y + Y*Y)/(2*(1-rho*rho));
+    return Math.exp(-z)/(2*Math.PI*sx*sy*Math.sqrt(1-rho*rho));
+  }
+
+  const xs = [], ys = [];
+  for (let i=0;i<=80;i++) xs.push(-5 + 10*i/80);
+  for (let j=0;j<=80;j++) ys.push(-4 + 8*j/80);
+
+  function draw(){
+    const sep = Number(slider.value);
+    value.textContent = sep.toFixed(1);
+    const z = [];
+    for (let j=0;j<ys.length;j++){
+      const row = [];
+      for (let i=0;i<xs.length;i++){
+        const x = xs[i], y = ys[j];
+        const p1 = 0.55*gaussian2(x,y,-sep/2,0,1.1,0.75,0.45);
+        const p2 = 0.45*gaussian2(x,y, sep/2,0,1.0,1.2,-0.25);
+        row.push(p1/(p1+p2));
+      }
+      z.push(row);
+    }
+    const traces = [
+      {x:xs, y:ys, z:z, type:'heatmap', colorbar:{title:'P(z=1|x)'}, zmin:0, zmax:1},
+      {x:[-sep/2, sep/2], y:[0,0], mode:'markers+text', type:'scatter', text:['mu1','mu2'], textposition:'top center', marker:{size:14, symbol:'x'}, name:'means'}
+    ];
+    Plotly.react(div, traces, {
+      title:'Posterior responsibility surface for component 1',
+      xaxis:{title:'feature 1'},
+      yaxis:{title:'feature 2', scaleanchor:'x'},
+      margin:{t:60,l:55,r:20,b:50}
+    }, {responsive:true, displayModeBar:false});
+  }
+  slider.addEventListener('input', draw);
+  draw();
+})();
+</script>
+
+## The incomplete-data likelihood
+
+For unlabeled data
+
+$$
+X=\{x_1,\ldots,x_n\},
+$$
+
+we do not observe $z_i$. The likelihood is
+
+$$
+L(\Theta)
+=
+\prod_{i=1}^n p(x_i\mid \Theta)
+=
+\prod_{i=1}^n\sum_{k=1}^K\pi_k\mathcal N(x_i\mid \mu_k,\Sigma_k).
+$$
+
+The log-likelihood is
+
+$$
+\ell(\Theta)
+=
+\sum_{i=1}^n
+\log\left(
+\sum_{k=1}^K\pi_k\mathcal N(x_i\mid \mu_k,\Sigma_k)
+\right).
+$$
+
+The difficulty is the **sum inside the logarithm**. If we knew the hidden labels $z_i$, the maximum likelihood estimates would look like ordinary Gaussian estimates. But the labels are missing.
+
+This is exactly the type of problem EM is designed to solve.
+
+## Complete-data formulation
+
+It is often convenient to encode the latent label using indicators:
+
+$$
+z_{ik}=\begin{cases}
+1, & z_i=k,\\
+0, & z_i\ne k.
+\end{cases}
+$$
+
+Then
+
+$$
+\sum_{k=1}^K z_{ik}=1.
+$$
+
+The complete-data likelihood is
+
+$$
+p(X,Z\mid \Theta)
+=
+\prod_{i=1}^n\prod_{k=1}^K
+\left[
+\pi_k\mathcal N(x_i\mid\mu_k,\Sigma_k)
+\right]^{z_{ik}}.
+$$
+
+The complete-data log-likelihood is
+
+$$
+\log p(X,Z\mid\Theta)
+=
+\sum_{i=1}^n\sum_{k=1}^K
+z_{ik}
+\left[
+\log\pi_k+\log\mathcal N(x_i\mid\mu_k,\Sigma_k)
+\right].
+$$
+
+If $z_{ik}$ were observed, the estimates would be simple. EM replaces the unknown indicators $z_{ik}$ by their posterior expectations:
+
+$$
+E[z_{ik}\mid x_i;\Theta^{old}]=\gamma_{ik}.
+$$
+
+## The EM algorithm for Gaussian mixtures
+
+The EM algorithm alternates two steps.
+
+### E-step
+
+Using the current parameter values $\Theta^{old}$, compute responsibilities:
+
+$$
+\gamma_{ik}
+=
+\frac{\pi_k^{old}\mathcal N(x_i\mid \mu_k^{old},\Sigma_k^{old})}
+{\sum_{j=1}^K\pi_j^{old}\mathcal N(x_i\mid \mu_j^{old},\Sigma_j^{old})}.
+$$
+
+### M-step
+
+Update the parameters using weighted maximum likelihood. Define the effective sample size of component $k$:
+
+$$
+N_k=\sum_{i=1}^n\gamma_{ik}.
+$$
+
+Then
+
+$$
+\pi_k^{new}=\frac{N_k}{n},
+$$
+
+$$
+\mu_k^{new}=\frac{1}{N_k}\sum_{i=1}^n\gamma_{ik}x_i,
+$$
+
+and
+
+$$
+\Sigma_k^{new}
+=
+\frac{1}{N_k}\sum_{i=1}^n
+\gamma_{ik}(x_i-\mu_k^{new})(x_i-\mu_k^{new})^T.
+$$
+
+::: {.math-anchor}
+EM for Gaussian mixtures has a simple interpretation:
+
+$$
+\text{E-step: soft assignment}
+\qquad
+\text{M-step: weighted Gaussian fitting}.
+$$
+:::
+
+## Deriving the M-step updates
+
+The expected complete-data log-likelihood is
+
+$$
+Q(\Theta,\Theta^{old})
+=
+E_{Z\mid X,\Theta^{old}}
+\left[\log p(X,Z\mid\Theta)\right].
+$$
+
+Substituting $E[z_{ik}\mid X,\Theta^{old}]=\gamma_{ik}$ gives
+
+$$
+Q(\Theta,\Theta^{old})
+=
+\sum_{i=1}^n\sum_{k=1}^K
+\gamma_{ik}\left[
+\log\pi_k+\log\mathcal N(x_i\mid\mu_k,\Sigma_k)
+\right].
+$$
+
+### Mixture weights
+
+The part involving $\pi_k$ is
+
+$$
+\sum_{k=1}^K N_k\log\pi_k,
+\qquad
+\sum_{k=1}^K\pi_k=1.
+$$
+
+Using a Lagrange multiplier,
+
+$$
+\mathcal L(\pi,\lambda)
+=
+\sum_{k=1}^K N_k\log\pi_k+
+\lambda\left(\sum_{k=1}^K\pi_k-1\right).
+$$
+
+Differentiate:
+
+$$
+\frac{N_k}{\pi_k}+\lambda=0.
+$$
+
+So
+
+$$
+\pi_k=-\frac{N_k}{\lambda}.
+$$
+
+Because $\sum_k\pi_k=1$ and $\sum_k N_k=n$, we get
+
+$$
+\pi_k=\frac{N_k}{n}.
+$$
+
+### Means
+
+For fixed $\Sigma_k$, the mean update solves a weighted least-squares problem:
+
+$$
+\mu_k^{new}
+=
+\arg\min_{\mu}\sum_{i=1}^n\gamma_{ik}(x_i-\mu)^T\Sigma_k^{-1}(x_i-\mu).
+$$
+
+Differentiating and setting the gradient equal to zero gives
+
+$$
+\mu_k^{new}=\frac{\sum_{i=1}^n\gamma_{ik}x_i}{\sum_{i=1}^n\gamma_{ik}}.
+$$
+
+### Covariances
+
+The covariance update is the weighted covariance around the new mean:
+
+$$
+\Sigma_k^{new}
+=
+\frac{1}{N_k}\sum_{i=1}^n
+\gamma_{ik}(x_i-\mu_k^{new})(x_i-\mu_k^{new})^T.
+$$
+
+For numerical stability, practical implementations often use
+
+$$
+\Sigma_k^{new}\leftarrow \Sigma_k^{new}+\epsilon I.
+$$
+
+This prevents singular covariance matrices.
+
+## Algorithm summary
+
+**Input:** data matrix $X\in\mathbb R^{n\times d}$, number of components $K$.
+
+1. Initialize $\pi_k$, $\mu_k$, and $\Sigma_k$.
+2. Repeat until convergence:
+   - E-step: compute $\gamma_{ik}$ for all $i,k$;
+   - M-step: compute $N_k$, then update $\pi_k$, $\mu_k$, $\Sigma_k$;
+   - compute the log-likelihood.
+3. Return fitted parameters and responsibilities.
+
+::: {.callout-tip}
+## EM diagnostic
+
+For exact EM, the log-likelihood should not decrease from one iteration to the next. In code, always plot or print the log-likelihood sequence.
+:::
+
+### Interactive example 3: EM iterations in two dimensions
+
+This module runs a small Gaussian-mixture EM calculation in JavaScript and lets students inspect the iterations. The colors represent soft-cluster responsibilities, and the large $x$ symbols show the current component means.
+
+<div id="ch26-em-demo" class="ml-interactive" style="width:100%;max-width:900px;min-height:590px;">
+  <label for="ch26-em-iteration"><strong>EM iteration:</strong></label>
+  <input id="ch26-em-iteration" type="range" min="0" max="16" step="1" value="0" style="width:60%;">
+  <span id="ch26-em-iteration-value">0</span>
+  <div id="ch26-em-plot" style="width:100%;height:520px;"></div>
+</div>
+
+<script>
+(function(){
+  const container = document.getElementById('ch26-em-demo');
+  const div = document.getElementById('ch26-em-plot');
+  const slider = document.getElementById('ch26-em-iteration');
+  const value = document.getElementById('ch26-em-iteration-value');
+  if (!container || !div || !slider) return;
+  if (typeof Plotly === 'undefined') {
+    container.innerHTML = '<p><strong>Interactive module unavailable:</strong> Plotly.js was not found. Check the global Plotly header include.</p>';
+    return;
+  }
+
+  function rng(seed){
+    let s = seed >>> 0;
+    return function(){
+      s = (1664525*s + 1013904223) >>> 0;
+      return s/4294967296;
+    };
+  }
+  const rand = rng(2607243);
+  function normal(){
+    let u = Math.max(rand(),1e-12), v = Math.max(rand(),1e-12);
+    return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);
+  }
+  const X = [];
+  for (let i=0;i<70;i++) X.push([-2.0 + 0.65*normal(), -0.6 + 0.30*normal() + 0.20*normal()]);
+  for (let i=0;i<80;i++) X.push([ 1.5 + 0.55*normal(),  0.9 + 0.75*normal()]);
+  const K = 2;
+  let pi = [0.5, 0.5];
+  let mu = [[-3, 1.6], [2.8, -1.5]];
+  let sigma = [[[1.3,0],[0,1.3]], [[1.3,0],[0,1.3]]];
+  const history = [];
+
+  function det2(S){return S[0][0]*S[1][1]-S[0][1]*S[1][0];}
+  function inv2(S){
+    const d = det2(S);
+    return [[S[1][1]/d, -S[0][1]/d],[-S[1][0]/d, S[0][0]/d]];
+  }
+  function pdf2(x, m, S){
+    const inv = inv2(S), dx0=x[0]-m[0], dx1=x[1]-m[1];
+    const q = dx0*(inv[0][0]*dx0 + inv[0][1]*dx1) + dx1*(inv[1][0]*dx0 + inv[1][1]*dx1);
+    return Math.exp(-0.5*q)/(2*Math.PI*Math.sqrt(Math.max(det2(S),1e-12)));
+  }
+  function eStep(){
+    const gamma = [];
+    let ll = 0;
+    for (let i=0;i<X.length;i++){
+      const vals = [];
+      let denom = 0;
+      for (let k=0;k<K;k++){
+        const v = pi[k]*pdf2(X[i], mu[k], sigma[k]);
+        vals.push(v); denom += v;
+      }
+      gamma.push(vals.map(v => v/denom));
+      ll += Math.log(Math.max(denom,1e-300));
+    }
+    return {gamma, ll};
+  }
+  function mStep(gamma){
+    for (let k=0;k<K;k++){
+      let Nk = 0, m0 = 0, m1 = 0;
+      for (let i=0;i<X.length;i++){
+        Nk += gamma[i][k];
+        m0 += gamma[i][k]*X[i][0];
+        m1 += gamma[i][k]*X[i][1];
+      }
+      pi[k] = Nk/X.length;
+      mu[k] = [m0/Nk, m1/Nk];
+      let s00=0, s01=0, s11=0;
+      for (let i=0;i<X.length;i++){
+        const dx0 = X[i][0]-mu[k][0], dx1 = X[i][1]-mu[k][1];
+        s00 += gamma[i][k]*dx0*dx0;
+        s01 += gamma[i][k]*dx0*dx1;
+        s11 += gamma[i][k]*dx1*dx1;
+      }
+      sigma[k] = [[s00/Nk + 0.02, s01/Nk], [s01/Nk, s11/Nk + 0.02]];
+    }
+  }
+
+  for (let iter=0;iter<=16;iter++){
+    const out = eStep();
+    history.push({iter, ll:out.ll, gamma:out.gamma.map(row=>row.slice()), mu:mu.map(row=>row.slice())});
+    mStep(out.gamma);
+  }
+
+  function draw(){
+    const t = Number(slider.value);
+    value.textContent = String(t);
+    const state = history[t];
+    const xs = X.map(v=>v[0]);
+    const ys = X.map(v=>v[1]);
+    const color = state.gamma.map(r => r[0]);
+    const traces = [
+      {x:xs, y:ys, mode:'markers', type:'scatter', name:'data colored by gamma_i1', marker:{size:8, color:color, cmin:0, cmax:1, colorbar:{title:'gamma_i1'}, opacity:0.82}},
+      {x:state.mu.map(m=>m[0]), y:state.mu.map(m=>m[1]), mode:'markers+text', type:'scatter', name:'component means', text:['mu1','mu2'], textposition:'top center', marker:{size:18, symbol:'x', line:{width:4}}}
+    ];
+    Plotly.react(div, traces, {
+      title:'EM iteration '+t+'; log-likelihood = '+state.ll.toFixed(2),
+      xaxis:{title:'feature 1'},
+      yaxis:{title:'feature 2', scaleanchor:'x'},
+      margin:{t:70,l:55,r:20,b:50}
+    }, {responsive:true, displayModeBar:false});
+  }
+  slider.addEventListener('input', draw);
+  draw();
+})();
+</script>
+
+## Python example 1: simulate data from a Gaussian mixture
+
+```{python}
+#| label: ch26-simulate-gmm
+#| echo: true
+#| message: false
+
+import numpy as np
+import matplotlib.pyplot as plt
+
+rng = np.random.default_rng(7243)
+
+n = 450
+weights_true = np.array([0.35, 0.45, 0.20])
+means_true = np.array([
+    [-2.0, -0.2],
+    [ 1.3,  1.1],
+    [ 2.4, -1.3]
+])
+covs_true = np.array([
+    [[0.45,  0.18], [0.18, 0.35]],
+    [[0.80, -0.28], [-0.28, 0.55]],
+    [[0.25,  0.00], [0.00, 0.70]]
+])
+
+z_true = rng.choice(3, size=n, p=weights_true)
+X = np.vstack([
+    rng.multivariate_normal(means_true[k], covs_true[k])
+    for k in z_true
+])
+
+print("X shape:", X.shape)
+print("first five latent labels:", z_true[:5])
+print("empirical component proportions:", np.bincount(z_true) / n)
+```
+
+```{python}
+#| label: ch26-plot-simulated-gmm
+#| echo: true
+
+plt.figure(figsize=(6, 4))
+plt.scatter(X[:, 0], X[:, 1], c=z_true, s=18, alpha=0.75)
+plt.xlabel("feature 1")
+plt.ylabel("feature 2")
+plt.title("Synthetic data generated from a Gaussian mixture")
+plt.show()
+```
+
+## Python example 2: responsibilities from parameters
+
+The following code implements the Gaussian log density and responsibility calculation. Notice that the responsibilities are computed in log space for numerical stability.
+
+```{python}
+#| label: ch26-responsibilities-from-parameters
+#| echo: true
+
+def logsumexp(A, axis=1, keepdims=True):
+    """Stable log(sum(exp(A))) along an axis."""
+    Amax = np.max(A, axis=axis, keepdims=True)
+    return Amax + np.log(np.sum(np.exp(A - Amax), axis=axis, keepdims=True))
+
+
+def log_gaussian_pdf(X, mean, cov):
+    """Return log N(x | mean, cov) for all rows of X."""
+    X = np.asarray(X)
+    mean = np.asarray(mean)
+    cov = np.asarray(cov)
+    d = X.shape[1]
+    sign, logdet = np.linalg.slogdet(cov)
+    if sign <= 0:
+        raise ValueError("Covariance matrix must be positive definite.")
+    diff = X - mean
+    sol = np.linalg.solve(cov, diff.T).T
+    mahal = np.sum(diff * sol, axis=1)
+    return -0.5 * (d * np.log(2 * np.pi) + logdet + mahal)
+
+
+def responsibilities(X, weights, means, covs):
+    log_terms = []
+    for k in range(len(weights)):
+        log_terms.append(np.log(weights[k]) + log_gaussian_pdf(X, means[k], covs[k]))
+    log_terms = np.column_stack(log_terms)
+    log_norm = logsumexp(log_terms, axis=1, keepdims=True)
+    gamma = np.exp(log_terms - log_norm)
+    log_likelihood = np.sum(log_norm)
+    return gamma, log_likelihood
+
+gamma_true_param, ll_true_param = responsibilities(X, weights_true, means_true, covs_true)
+print("gamma shape:", gamma_true_param.shape)
+print("first five responsibility rows:\n", np.round(gamma_true_param[:5], 3))
+print("row sums:", np.round(gamma_true_param[:5].sum(axis=1), 6))
+print("log-likelihood under true parameters:", round(ll_true_param, 2))
+```
+
+## Python example 3: EM from scratch
+
+The next implementation is intentionally explicit. It is designed for students to read, modify, and debug.
+
+```{python}
+#| label: ch26-em-from-scratch
+#| echo: true
+
+from sklearn.cluster import KMeans
+
+
+def initialize_gmm_kmeans(X, K, random_state=0):
+    km = KMeans(n_clusters=K, n_init=10, random_state=random_state)
+    labels = km.fit_predict(X)
+    n, d = X.shape
+    weights = np.zeros(K)
+    means = km.cluster_centers_.copy()
+    covs = np.zeros((K, d, d))
+    global_cov = np.cov(X, rowvar=False) + 1e-3 * np.eye(d)
+    for k in range(K):
+        Xk = X[labels == k]
+        weights[k] = max(len(Xk), 1) / n
+        if len(Xk) > d:
+            covs[k] = np.cov(Xk, rowvar=False) + 1e-3 * np.eye(d)
+        else:
+            covs[k] = global_cov
+    weights = weights / weights.sum()
+    return weights, means, covs
+
+
+def fit_gmm_em(X, K, max_iter=100, tol=1e-5, random_state=0, reg_covar=1e-6):
+    X = np.asarray(X)
+    n, d = X.shape
+    weights, means, covs = initialize_gmm_kmeans(X, K, random_state=random_state)
+    log_likelihoods = []
+
+    for iteration in range(max_iter):
+        # E-step
+        gamma, ll = responsibilities(X, weights, means, covs)
+        log_likelihoods.append(ll)
+
+        # M-step
+        Nk = gamma.sum(axis=0) + 1e-12
+        weights = Nk / n
+        means = (gamma.T @ X) / Nk[:, None]
+        for k in range(K):
+            diff = X - means[k]
+            covs[k] = (gamma[:, k][:, None] * diff).T @ diff / Nk[k]
+            covs[k] += reg_covar * np.eye(d)
+
+        if iteration > 0 and abs(log_likelihoods[-1] - log_likelihoods[-2]) < tol:
+            break
+
+    gamma, ll = responsibilities(X, weights, means, covs)
+    log_likelihoods[-1] = ll
+    return {
+        "weights": weights,
+        "means": means,
+        "covs": covs,
+        "responsibilities": gamma,
+        "log_likelihoods": np.array(log_likelihoods),
+        "n_iter": len(log_likelihoods)
+    }
+
+fit = fit_gmm_em(X, K=3, max_iter=100, random_state=3)
+print("iterations:", fit["n_iter"])
+print("weights:", np.round(fit["weights"], 3))
+print("means:\n", np.round(fit["means"], 3))
+print("final log-likelihood:", round(fit["log_likelihoods"][-1], 2))
+print("responsibility row sums, first 5:", np.round(fit["responsibilities"][:5].sum(axis=1), 6))
+print("log-likelihood monotone:", np.all(np.diff(fit["log_likelihoods"]) >= -1e-7))
+```
+
+```{python}
+#| label: ch26-em-loglik-plot
+#| echo: true
+
+plt.figure(figsize=(6, 4))
+plt.plot(fit["log_likelihoods"], marker="o")
+plt.xlabel("EM iteration")
+plt.ylabel("log-likelihood")
+plt.title("EM should increase the log-likelihood")
+plt.show()
+```
+
+```{python}
+#| label: ch26-em-soft-cluster-plot
+#| echo: true
+
+labels_em = fit["responsibilities"].argmax(axis=1)
+confidence_em = fit["responsibilities"].max(axis=1)
+
+plt.figure(figsize=(6, 4))
+plt.scatter(X[:, 0], X[:, 1], c=labels_em, s=18, alpha=0.75)
+plt.scatter(fit["means"][:, 0], fit["means"][:, 1], marker="x", s=160, linewidths=3)
+plt.xlabel("feature 1")
+plt.ylabel("feature 2")
+plt.title("GMM hard labels from maximum responsibility")
+plt.show()
+
+print("average maximum responsibility:", round(confidence_em.mean(), 3))
+print("five least certain points:", np.round(np.sort(confidence_em)[:5], 3))
+```
+
+## Comparing GMM with $K$-means
+
+$K$-means can be viewed as a limiting case of a Gaussian mixture model with equal spherical covariance matrices and hard assignments. If
+
+$$
+\Sigma_k=\epsilon I
+\qquad \text{and} \qquad
+\epsilon\to 0,
+$$
+
+then the largest posterior responsibility tends to select the nearest mean. This resembles the $K$-means assignment step.
+
+However, Gaussian mixtures are more flexible.
+
+| Issue | $K$-means | Gaussian mixture model |
+|---|---|---|
+| assignment | hard | soft probabilities |
+| cluster shape | roughly spherical | spherical, diagonal, tied, or full covariance |
+| uncertainty | not modeled | modeled using responsibilities |
+| objective | within-cluster squared distance | likelihood |
+| outliers | can move centroids strongly | can receive low responsibility from all main components |
+| model selection | elbow/silhouette | validation likelihood, AIC, BIC |
+
+::: {.callout-warning}
+## Important limitation
+
+A Gaussian mixture model is still an assumption. If the true clusters are crescent-shaped, graph-shaped, or manifold-like, a GMM may need many components or may fail as a clustering model.
+:::
+
+## Python example 4: scikit-learn GaussianMixture
+
+```{python}
+#| label: ch26-sklearn-gmm
+#| echo: true
+
+from sklearn.mixture import GaussianMixture
+
+sk_gmm = GaussianMixture(
+    n_components=3,
+    covariance_type="full",
+    reg_covar=1e-6,
+    n_init=5,
+    random_state=7243
+)
+sk_gmm.fit(X)
+
+labels_sklearn = sk_gmm.predict(X)
+probs_sklearn = sk_gmm.predict_proba(X)
+
+print("converged:", sk_gmm.converged_)
+print("iterations:", sk_gmm.n_iter_)
+print("weights:", np.round(sk_gmm.weights_, 3))
+print("means:\n", np.round(sk_gmm.means_, 3))
+print("predict_proba shape:", probs_sklearn.shape)
+print("first five probability rows:\n", np.round(probs_sklearn[:5], 3))
+```
+
+## Python example 5: $K$-means versus GMM on elliptical data
+
+```{python}
+#| label: ch26-kmeans-vs-gmm
+#| echo: true
+#| message: false
+
+from sklearn.datasets import make_blobs
+from sklearn.preprocessing import StandardScaler
+
+X_blob, y_blob = make_blobs(n_samples=500, centers=3, random_state=10, cluster_std=1.0)
+A = np.array([[1.8, 1.1], [-0.6, 0.7]])
+X_elliptical = X_blob @ A.T
+X_elliptical = StandardScaler().fit_transform(X_elliptical)
+
+km = KMeans(n_clusters=3, n_init=20, random_state=10)
+labels_km = km.fit_predict(X_elliptical)
+
+gmm_full = GaussianMixture(n_components=3, covariance_type="full", n_init=5, random_state=10)
+labels_gmm = gmm_full.fit_predict(X_elliptical)
+
+fig, axes = plt.subplots(1, 2, figsize=(10, 4))
+axes[0].scatter(X_elliptical[:, 0], X_elliptical[:, 1], c=labels_km, s=14, alpha=0.75)
+axes[0].set_title("K-means")
+axes[0].set_xlabel("feature 1")
+axes[0].set_ylabel("feature 2")
+
+axes[1].scatter(X_elliptical[:, 0], X_elliptical[:, 1], c=labels_gmm, s=14, alpha=0.75)
+axes[1].set_title("GMM with full covariance")
+axes[1].set_xlabel("feature 1")
+axes[1].set_ylabel("feature 2")
+plt.tight_layout()
+plt.show()
+```
+
+## Choosing the number of components
+
+Choosing $K$ in a Gaussian mixture model is a model-selection problem.
+
+A useful validation approach is:
+
+1. split the data into training and validation sets;
+2. fit a GMM for several values of $K$ on the training set;
+3. compute validation log-likelihood;
+4. select the model with the best validation performance.
+
+Information criteria are also common.
+
+The conventional Akaike information criterion is
+
+$$
+\operatorname{AIC}=-2\ell(\widehat\Theta)+2m,
+$$
+
+and the conventional Bayesian information criterion is
+
+$$
+\operatorname{BIC}=-2\ell(\widehat\Theta)+m\log n,
+$$
+
+where $m$ is the number of free parameters and $n$ is the number of observations. Smaller AIC or BIC is better under this sign convention.
+
+For a full-covariance GMM in $d$ dimensions with $K$ components,
+
+$$
+m=(K-1)+Kd+K\frac{d(d+1)}{2}.
+$$
+
+The three terms are:
+
+1. mixture weights: $K-1$ degrees of freedom;
+2. means: $Kd$ parameters;
+3. covariance matrices: $K d(d+1)/2$ parameters.
+
+## Python example 6: AIC and BIC
+
+```{python}
+#| label: ch26-bic-aic
+#| echo: true
+
+Ks = range(1, 7)
+aic_values = []
+bic_values = []
+
+# Use a fixed subsample for a fast classroom example.
+# For a real project, use the full training set and several initializations.
+X_model_select = X[::2]
+
+for K in Ks:
+    model = GaussianMixture(
+        n_components=K,
+        covariance_type="full",
+        reg_covar=1e-6,
+        n_init=1,
+        max_iter=80,
+        random_state=K
+    )
+    model.fit(X_model_select)
+    aic_values.append(model.aic(X_model_select))
+    bic_values.append(model.bic(X_model_select))
+
+best_aic_K = list(Ks)[int(np.argmin(aic_values))]
+best_bic_K = list(Ks)[int(np.argmin(bic_values))]
+print("best K by AIC:", best_aic_K)
+print("best K by BIC:", best_bic_K)
+
+plt.figure(figsize=(6, 4))
+plt.plot(list(Ks), aic_values, marker="o", label="AIC")
+plt.plot(list(Ks), bic_values, marker="o", label="BIC")
+plt.xlabel("number of components K")
+plt.ylabel("criterion value; smaller is better")
+plt.title("Choosing K with AIC and BIC")
+plt.legend()
+plt.show()
+```
+
+## Singularity and regularization
+
+Gaussian mixtures have an important technical problem. The likelihood can become unbounded if one component collapses onto a single data point with covariance approaching zero.
+
+Intuitively, a very narrow Gaussian centered at one observation can assign extremely high density to that observation. This can make the likelihood artificially large without discovering a meaningful cluster.
+
+Practical fixes include:
+
+- add covariance regularization $\epsilon I$;
+- set a minimum covariance size;
+- use multiple initializations;
+- avoid too many components;
+- monitor cluster weights $\pi_k$ and effective sample sizes $N_k$;
+- use validation likelihood or BIC rather than training likelihood alone.
+
+## Python example 7: covariance regularization
+
+```{python}
+#| label: ch26-regularization-warning
+#| echo: true
+
+X_tiny = np.vstack([X, X[:1]])  # duplicate one point to make degeneracy more plausible
+
+safe_gmm = GaussianMixture(
+    n_components=6,
+    covariance_type="full",
+    reg_covar=1e-4,
+    n_init=5,
+    random_state=12
+)
+safe_gmm.fit(X_tiny)
+
+print("converged:", safe_gmm.converged_)
+print("weights:", np.round(safe_gmm.weights_, 4))
+print("minimum component weight:", round(safe_gmm.weights_.min(), 6))
+print("minimum covariance determinant:", round(min(np.linalg.det(C) for C in safe_gmm.covariances_), 8))
+```
+
+## General EM algorithm
+
+The Gaussian mixture model is one example of a broader idea.
+
+Let $X$ be observed data, $Z$ latent data, and $\theta$ model parameters. The observed-data log-likelihood is
+
+$$
+\ell(\theta)=\log p(X\mid\theta)
+=\log\sum_Z p(X,Z\mid\theta),
+$$
+
+or, for continuous latent variables,
+
+$$
+\ell(\theta)=\log\int p(X,Z\mid\theta)\,dZ.
+$$
+
+The EM algorithm uses the posterior distribution of $Z$ under the old parameters:
+
+$$
+p(Z\mid X,\theta^{old}).
+$$
+
+Define
+
+$$
+Q(\theta,\theta^{old})
+=
+E_{Z\mid X,\theta^{old}}
+\left[\log p(X,Z\mid\theta)\right].
+$$
+
+Then the algorithm is:
+
+1. initialize $\theta^{old}$;
+2. E-step: compute $Q(\theta,\theta^{old})$;
+3. M-step: set
+
+$$
+\theta^{new}
+=
+\arg\max_\theta Q(\theta,\theta^{old});
+$$
+
+4. repeat until convergence.
+
+## Why EM works: Jensen's inequality
+
+The key mathematical reason is Jensen's inequality. For a concave function such as $\log$, we have
+
+$$
+\log E[Y]\ge E[\log Y].
+$$
+
+For any distribution $q(Z)$,
+
+$$
+\begin{aligned}
+\log p(X\mid\theta)
+&=\log\sum_Z p(X,Z\mid\theta)\\
+&=\log\sum_Z q(Z)\frac{p(X,Z\mid\theta)}{q(Z)}\\
+&\ge \sum_Z q(Z)\log\frac{p(X,Z\mid\theta)}{q(Z)}.
+\end{aligned}
+$$
+
+This constructs a lower bound on the log-likelihood. EM chooses
+
+$$
+q(Z)=p(Z\mid X,\theta^{old})
+$$
+
+in the E-step, then increases the lower bound in the M-step. This increases, or at least does not decrease, the observed-data log-likelihood under standard EM conditions.
+
+::: {.math-anchor}
+EM is coordinate ascent on a likelihood lower bound. The E-step updates the latent-variable posterior. The M-step updates the parameters.
+:::
+
+## Mixtures of Bernoulli distributions
+
+The same idea applies to binary data. Suppose
+
+$$
+x_i\in\{0,1\}^d.
+$$
+
+A single Bernoulli product model has parameter
+
+$$
+\mu=(\mu_1,\ldots,\mu_d),
+$$
+
+and density
+
+$$
+p(x\mid\mu)=\prod_{j=1}^d \mu_j^{x_j}(1-\mu_j)^{1-x_j}.
+$$
+
+A mixture of Bernoulli distributions is
+
+$$
+p(x)=\sum_{k=1}^K\pi_k\prod_{j=1}^d
+\mu_{kj}^{x_j}(1-\mu_{kj})^{1-x_j}.
+$$
+
+This model can be used for binary vectors such as:
+
+- word-present or word-absent document features;
+- yes/no survey responses;
+- binary image pixels;
+- click/no-click user behavior features.
+
+The EM updates are analogous to the Gaussian case.
+
+E-step:
+
+$$
+\gamma_{ik}
+=
+\frac{\pi_k\prod_{j=1}^d\mu_{kj}^{x_{ij}}(1-\mu_{kj})^{1-x_{ij}}}
+{\sum_{\ell=1}^K\pi_\ell\prod_{j=1}^d\mu_{\ell j}^{x_{ij}}(1-\mu_{\ell j})^{1-x_{ij}}}.
+$$
+
+M-step:
+
+$$
+\pi_k=\frac{N_k}{n},
+\qquad
+\mu_{kj}=\frac{\sum_{i=1}^n\gamma_{ik}x_{ij}}{N_k}.
+$$
+
+## Python example 8: mixture of Bernoulli distributions
+
+```{python}
+#| label: ch26-bernoulli-mixture-em
+#| echo: true
+
+rng = np.random.default_rng(18)
+
+# Binary vectors with d=6 features and K=2 latent groups.
+n_bin = 300
+mu_true = np.array([
+    [0.85, 0.80, 0.75, 0.20, 0.15, 0.10],
+    [0.15, 0.20, 0.25, 0.75, 0.80, 0.85]
+])
+pi_true = np.array([0.55, 0.45])
+z_bin = rng.choice(2, size=n_bin, p=pi_true)
+X_bin = rng.binomial(1, mu_true[z_bin])
+
+
+def fit_bernoulli_mixture(X, K=2, max_iter=100, eps=1e-6, random_state=0):
+    rng = np.random.default_rng(random_state)
+    n, d = X.shape
+    pi = np.ones(K) / K
+    mu = rng.uniform(0.25, 0.75, size=(K, d))
+    ll_history = []
+
+    for _ in range(max_iter):
+        # E-step in log space.
+        log_prob = np.zeros((n, K))
+        for k in range(K):
+            muk = np.clip(mu[k], eps, 1 - eps)
+            log_prob[:, k] = np.log(pi[k]) + X @ np.log(muk) + (1 - X) @ np.log(1 - muk)
+        log_norm = logsumexp(log_prob, axis=1, keepdims=True)
+        gamma = np.exp(log_prob - log_norm)
+        ll_history.append(float(log_norm.sum()))
+
+        # M-step.
+        Nk = gamma.sum(axis=0) + eps
+        pi = Nk / n
+        mu = (gamma.T @ X) / Nk[:, None]
+        mu = np.clip(mu, eps, 1 - eps)
+
+    return pi, mu, gamma, np.array(ll_history)
+
+pi_hat, mu_hat, gamma_hat, ll_bin = fit_bernoulli_mixture(X_bin, K=2, random_state=3)
+print("estimated mixture weights:", np.round(pi_hat, 3))
+print("estimated Bernoulli probabilities:\n", np.round(mu_hat, 3))
+print("row sums of gamma:", np.round(gamma_hat[:5].sum(axis=1), 6))
+print("log-likelihood monotone:", np.all(np.diff(ll_bin) >= -1e-9))
+```
+
+## Python example 9: coin-flipping EM
+
+A classical EM example has two coins with unknown head probabilities. Each experiment chooses one coin, flips it several times, and reports only the number of heads. The chosen coin is latent.
+
+```{python}
+#| label: ch26-coin-em
+#| echo: true
+
+# Each row is one experiment: number of heads in 10 tosses.
+heads = np.array([5, 9, 8, 4, 7])
+tosses = 10
+
+pi_coin = np.array([0.5, 0.5])
+theta = np.array([0.6, 0.5])  # head probabilities for coins A and B
+
+for iteration in range(10):
+    # E-step: posterior probability of each coin for each experiment.
+    likelihood = np.column_stack([
+        theta[k] ** heads * (1 - theta[k]) ** (tosses - heads)
+        for k in range(2)
+    ])
+    unnormalized = likelihood * pi_coin
+    gamma_coin = unnormalized / unnormalized.sum(axis=1, keepdims=True)
+
+    # M-step: weighted fraction of heads.
+    Nk = gamma_coin.sum(axis=0)
+    pi_coin = Nk / len(heads)
+    theta = (gamma_coin.T @ heads) / (Nk * tosses)
+
+print("posterior responsibilities:\n", np.round(gamma_coin, 3))
+print("estimated coin weights:", np.round(pi_coin, 3))
+print("estimated head probabilities:", np.round(theta, 3))
+```
+
+## Practical workflow for projects
+
+For student projects, Gaussian mixtures are useful in several ways.
+
+### Density modeling
+
+A GMM can approximate the distribution of continuous features. This is useful for anomaly detection: points with low density may be unusual.
+
+### Soft clustering
+
+In medical, biological, financial, or customer data, hard clusters may be unrealistic. Responsibilities provide uncertainty.
+
+### Embedding clustering
+
+For image, text, or sequence projects, first compute embeddings using a CNN, RNN, transformer, PCA, or autoencoder. Then fit a GMM to the embedding vectors.
+
+### Feature engineering
+
+Responsibilities can become new features. For example, a model might use
+
+$$
+(\gamma_{i1},\ldots,\gamma_{iK})
+$$
+
+as cluster-membership features in a downstream supervised model.
+
+## Common mistakes
+
+1. **Treating components as guaranteed real groups.** Components are model pieces, not automatically scientific truth.
+2. **Forgetting to scale features.** GMMs are distance- and covariance-sensitive.
+3. **Using too many components.** Training likelihood can improve while generalization worsens.
+4. **Ignoring singular covariance matrices.** Use `reg_covar` or covariance constraints.
+5. **Not checking responsibility row sums.** Each row must sum to one.
+6. **Assuming EM finds the global optimum.** EM can converge to local optima.
+7. **Comparing cluster labels directly.** Label names are arbitrary; cluster 1 and cluster 2 can switch.
+8. **Using raw pixels directly.** For images, use PCA, CNN embeddings, or other lower-dimensional representations first.
+
+## AI-assisted learning box
+
+::: {.ai-box}
+**Good AI prompt:**  
+"I am studying Gaussian mixture models and EM. Explain the E-step and M-step using the notation $X\in\mathbb R^{n\times d}$, $K$ components, responsibilities $\Gamma\in\mathbb R^{n\times K}$, means $\mu_k\in\mathbb R^d$, and covariances $\Sigma_k\in\mathbb R^{d\times d}$. Then give NumPy code and include checks that each row of $\Gamma$ sums to one and that the log-likelihood increases."
+
+**Bad AI prompt:**  
+"Explain EM."
+
+**Verification checklist:**
+
+1. Does the answer distinguish observed variables $X$ from latent variables $Z$?
+2. Does it write the mixture density with weights $\pi_k$ that sum to one?
+3. Does the E-step compute $\gamma_{ik}=P(z_i=k\mid x_i)$?
+4. Does the M-step use weighted means and weighted covariances?
+5. Does the code use log-space computations or another numerical-stability strategy?
+6. Does the log-likelihood increase across EM iterations?
+7. Does the answer warn that EM may find only a local optimum?
+:::
+
+## Exercises
+
+### Conceptual exercises
+
+1. Explain the difference between $p(x\mid z=k)$ and $P(z=k\mid x)$.
+2. What is the role of the mixture weight $\pi_k$?
+3. Why is $z_i$ called a latent variable?
+4. Why does the incomplete-data log-likelihood contain a sum inside a logarithm?
+5. Explain why responsibilities are soft cluster assignments.
+6. Explain why EM can be sensitive to initialization.
+7. Describe a dataset where $K$-means may fail but a full-covariance GMM may work better.
+8. Describe a dataset where both $K$-means and GMM may fail.
+
+### Mathematical exercises
+
+1. Show that $\sum_{k=1}^K\gamma_{ik}=1$.
+2. Derive the mixture-weight update using a Lagrange multiplier.
+3. Derive the mean update for $\mu_k$ from the weighted least-squares objective.
+4. For a full-covariance GMM in dimension $d$, derive the number of covariance parameters in one component.
+5. Write the complete-data log-likelihood using indicator variables $z_{ik}$.
+6. Use Jensen's inequality to derive a lower bound for $\log p(X\mid\theta)$.
+
+### Coding exercises
+
+1. Modify the NumPy EM implementation to use diagonal covariance matrices.
+2. Add a convergence tolerance based on relative log-likelihood change.
+3. Run EM from ten random initializations and compare final log-likelihood values.
+4. Fit GMMs with $K=1,\ldots,8$ and plot AIC and BIC.
+5. Fit a GMM to PCA features of the digits dataset.
+6. Use responsibilities from a GMM as features in a logistic-regression classifier.
+7. Simulate overlapping clusters and compare $K$-means labels with GMM responsibilities.
+8. Implement the Bernoulli mixture model for binary document features.
+
+## Mini-project ideas
+
+1. **Soft customer segmentation:** Fit GMMs to customer features and interpret responsibilities.
+2. **Image embedding clustering:** Use a CNN or PCA embedding of images, then fit a GMM.
+3. **Anomaly detection:** Fit a GMM to normal observations and flag low-density points.
+4. **Gene expression clustering:** Compare $K$-means, GMM, and hierarchical clustering.
+5. **Text-topic soft clustering:** Fit Bernoulli or multinomial mixture models to document features.
+6. **Time-series regime discovery:** Extract features from windows of a time series and fit a GMM to discover regimes.
+
+## Project connection
+
+For final projects, Gaussian mixture models are especially useful when students need to model hidden structure without labels. A good project workflow is:
+
+1. define the observed data matrix $X$;
+2. scale or preprocess features safely;
+3. choose a feature representation, possibly PCA or a neural-network embedding;
+4. fit GMMs for several values of $K$;
+5. compare validation likelihood, AIC, BIC, and qualitative interpretability;
+6. inspect responsibilities, not only hard labels;
+7. compare with at least one baseline such as $K$-means;
+8. write a clear explanation of what the components mean and what they do not prove.
+
+## Chapter summary
+
+Gaussian mixture models extend clustering from hard assignments to probabilistic assignments. The model assumes
+
+$$
+p(x)=\sum_{k=1}^K\pi_k\mathcal N(x\mid\mu_k,\Sigma_k).
+$$
+
+The latent variable $z_i$ indicates which component generated $x_i$, but $z_i$ is unobserved. EM handles this by alternating between responsibilities and weighted parameter updates.
+
+The E-step computes
+
+$$
+\gamma_{ik}=P(z_i=k\mid x_i;\Theta^{old}),
+$$
+
+and the M-step updates
+
+$$
+\pi_k=\frac{N_k}{n},
+\qquad
+\mu_k=\frac{1}{N_k}\sum_i\gamma_{ik}x_i,
+\qquad
+\Sigma_k=\frac{1}{N_k}\sum_i\gamma_{ik}(x_i-\mu_k)(x_i-\mu_k)^T.
+$$
+
+EM is powerful, but it is not magic. Students should check likelihood monotonicity, responsibility normalization, covariance regularization, multiple initializations, and model selection criteria.
+
+The next chapter studies spectral clustering, where clusters are found through graph construction and eigenvectors of graph Laplacians rather than Gaussian density modeling.

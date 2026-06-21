@@ -1,0 +1,1254 @@
+# Regularized Linear Regression
+
+::: {.ml-note}
+**Source lecture-note connection:** This chapter expands the lecture notes on **Ridge and LASSO Regressions**. The notes start from the limitation of a fixed linear model, introduce flexible feature expansions and the danger of overfitting, and then develop ridge regression, LASSO regression, and elastic net regression as ways to control model complexity.
+:::
+
+## Chapter overview
+
+Linear regression gives a clean mathematical model:
+
+$$
+h_\theta(x)=\theta_0+\theta_1x_1+\cdots+\theta_dx_d.
+$$
+
+In Chapters 4--6, we studied how to fit this model, how to interpret it geometrically, and how to check whether its assumptions are reasonable. But a first linear model is rarely the end of a machine-learning workflow.
+
+A common next step is to make the model more flexible. For example, instead of using only $x_1$ and $x_2$, we might use polynomial and interaction features:
+
+$$
+x_1,\quad x_2,\quad x_1^2,\quad x_1x_2,\quad x_2^2,\quad x_1^3,\quad x_1^2x_2,\quad x_1x_2^2,\quad x_2^3,\ldots
+$$
+
+This larger feature set may fit nonlinear patterns better. But it also creates a new problem: the model may fit the noise in the training data instead of the signal. This is **overfitting**.
+
+Regularization addresses this problem by adding a penalty to the training objective. Instead of minimizing only the residual error, we minimize
+
+$$
+\text{training error} + \text{complexity penalty}.
+$$
+
+The central models in this chapter are:
+
+$$
+\text{Ridge:}\qquad
+\widehat\theta_{\mathrm{ridge}}
+=
+\arg\min_\theta
+\left\{
+\|X\theta-y\|_2^2+\lambda\|\theta\|_2^2
+\right\},
+$$
+
+$$
+\text{LASSO:}\qquad
+\widehat\theta_{\mathrm{lasso}}
+=
+\arg\min_\theta
+\left\{
+\|X\theta-y\|_2^2+\lambda\|\theta\|_1
+\right\},
+$$
+
+and
+
+$$
+\text{Elastic net:}\qquad
+\widehat\theta_{\mathrm{en}}
+=
+\arg\min_\theta
+\left\{
+\frac{1}{2n}\|X\theta-y\|_2^2
++
+\lambda\left(
+\alpha\|\theta\|_1+\frac{1-\alpha}{2}\|\theta\|_2^2
+\right)
+\right\}.
+$$
+
+::: {.callout-important}
+Regularization does not simply make coefficients smaller. It changes the learning problem. It trades a small amount of bias for a potentially large reduction in variance.
+:::
+
+## Learning goals
+
+After studying this chapter, students should be able to:
+
+1. explain why flexible linear models can overfit after feature expansion;
+2. write ridge, LASSO, and elastic net objectives in mathematical notation;
+3. derive the ridge normal equations and closed-form ridge estimator;
+4. explain why ridge stabilizes ill-conditioned least-squares problems;
+5. explain why LASSO can perform feature selection by setting coefficients exactly to zero;
+6. interpret the role of the tuning parameter $\lambda$;
+7. use standardization correctly before regularized regression;
+8. select $\lambda$ using validation data or cross-validation;
+9. compare OLS, ridge, LASSO, and elastic net in Python;
+10. use AI tools to check derivations and code without accepting unverified claims.
+
+## The problem: flexibility versus overfitting
+
+Suppose we observe training data
+
+$$
+\mathcal{D}_n=\{(x^{(i)},y^{(i)})\}_{i=1}^n,
+\qquad
+x^{(i)}\in\mathbb{R}^d,
+\qquad
+ y^{(i)}\in\mathbb{R}.
+$$
+
+A linear model in the original features is
+
+$$
+h_\theta(x)=\theta_0+\theta_1x_1+\cdots+\theta_dx_d.
+$$
+
+If the true relationship is nonlinear, this model may have high bias. One response is to transform the features using a feature map
+
+$$
+\phi:\mathbb{R}^d\to\mathbb{R}^p.
+$$
+
+Then we fit a linear model in the transformed features:
+
+$$
+h_\theta(x)=\theta^T\phi(x).
+$$
+
+This is still a linear model in the parameters $\theta$, but it can represent nonlinear functions of the original input $x$.
+
+For example, for one input variable $x\in\mathbb{R}$, a polynomial feature map of degree $m$ is
+
+$$
+\phi_m(x)=
+\begin{bmatrix}
+1\\
+x\\
+x^2\\
+\vdots\\
+x^m
+\end{bmatrix}.
+$$
+
+The model becomes
+
+$$
+h_\theta(x)=\theta_0+\theta_1x+\theta_2x^2+\cdots+\theta_mx^m.
+$$
+
+As $m$ increases, the model class becomes more flexible. This can reduce training error, but it can also produce large oscillations and unstable predictions.
+
+::: {.math-anchor}
+**Feature expansion changes the column space.**
+
+Ordinary least squares projects $y$ onto $\operatorname{Col}(X)$. When we add polynomial, interaction, or basis features, we enlarge or change $\operatorname{Col}(X)$. A larger column space can reduce training error, but it may also fit noise.
+:::
+
+## Empirical risk and regularized risk
+
+The ordinary least-squares objective is
+
+$$
+\operatorname{RSS}(\theta)=\|X\theta-y\|_2^2.
+$$
+
+Regularized regression modifies this objective:
+
+$$
+J_\lambda(\theta)=\|X\theta-y\|_2^2+\lambda\Omega(\theta),
+$$
+
+where $\Omega(\theta)$ is a penalty function and $\lambda\ge 0$ controls the strength of the penalty.
+
+The role of $\lambda$ is central:
+
+- $\lambda=0$ gives ordinary least squares;
+- small $\lambda$ gives a weak penalty;
+- large $\lambda$ forces simpler, smaller, or sparser parameter vectors;
+- too much regularization underfits;
+- too little regularization overfits.
+
+In practice, $\lambda$ is not chosen by the training error. It is chosen by a validation set or by cross-validation.
+
+### Should the intercept be penalized?
+
+Usually, the intercept $\theta_0$ is **not** penalized. The intercept controls the baseline level of the response, not the complexity of how the response changes with the features.
+
+If
+
+$$
+\theta=
+\begin{bmatrix}
+\theta_0\\
+\theta_1\\
+\vdots\\
+\theta_d
+\end{bmatrix},
+$$
+
+then the penalty is often applied only to
+
+$$
+\theta_{-0}=
+\begin{bmatrix}
+\theta_1\\
+\vdots\\
+\theta_d
+\end{bmatrix}.
+$$
+
+This gives ridge objective
+
+$$
+J_\lambda(\theta)=\|X\theta-y\|_2^2+\lambda\sum_{j=1}^d \theta_j^2.
+$$
+
+::: {.callout-warning}
+When using libraries such as `scikit-learn`, standardize the features but do not manually standardize the response unless you know how to transform predictions back. Use pipelines so scaling is learned only from the training data.
+:::
+
+## Ridge regression
+
+Ridge regression uses the squared $L^2$ penalty:
+
+$$
+\Omega(\theta)=\|\theta\|_2^2=\sum_{j=1}^p \theta_j^2.
+$$
+
+The ridge objective is
+
+$$
+J_{\mathrm{ridge}}(\theta)
+=
+\|X\theta-y\|_2^2+\lambda\|\theta\|_2^2.
+$$
+
+Here we temporarily penalize all entries of $\theta$ to simplify the derivation. In implementation, the intercept can be treated separately.
+
+### Ridge normal equations
+
+Expand the objective:
+
+$$
+J_{\mathrm{ridge}}(\theta)
+=(X\theta-y)^T(X\theta-y)+\lambda\theta^T\theta.
+$$
+
+Using matrix calculus,
+
+$$
+\nabla_\theta \|X\theta-y\|_2^2
+=2X^T(X\theta-y),
+$$
+
+and
+
+$$
+\nabla_\theta \lambda\theta^T\theta=2\lambda\theta.
+$$
+
+Therefore
+
+$$
+\nabla_\theta J_{\mathrm{ridge}}(\theta)
+=2X^T(X\theta-y)+2\lambda\theta.
+$$
+
+Setting the gradient equal to zero gives
+
+$$
+X^T(X\widehat\theta-y)+\lambda\widehat\theta=0.
+$$
+
+So
+
+$$
+(X^TX+\lambda I)\widehat\theta=X^Ty.
+$$
+
+Thus the ridge estimator is
+
+$$
+\widehat\theta_{\mathrm{ridge}}
+=(X^TX+\lambda I)^{-1}X^Ty.
+$$
+
+::: {.math-anchor}
+**Ridge regression closed form**
+
+$$
+\boxed{
+\widehat\theta_{\mathrm{ridge}}
+=(X^TX+\lambda I)^{-1}X^Ty
+}
+$$
+
+For $\lambda>0$, the matrix $X^TX+\lambda I$ is invertible even when $X^TX$ is singular, provided the penalty is applied to all directions.
+:::
+
+### Ridge with an unpenalized intercept
+
+If the first column of $X$ is the intercept column, define
+
+$$
+D=
+\begin{bmatrix}
+0 & 0 & \cdots & 0\\
+0 & 1 & \cdots & 0\\
+\vdots & \vdots & \ddots & \vdots\\
+0 & 0 & \cdots & 1
+\end{bmatrix}.
+$$
+
+Then the ridge objective is
+
+$$
+J(\theta)=\|X\theta-y\|_2^2+\lambda\theta^TD\theta,
+$$
+
+and the normal equations are
+
+$$
+(X^TX+\lambda D)\widehat\theta=X^Ty.
+$$
+
+### Why ridge stabilizes least squares
+
+OLS can be unstable when the columns of $X$ are nearly linearly dependent. In that case, $X^TX$ is ill-conditioned. Small changes in $y$ can produce large changes in $\widehat\theta$.
+
+Ridge regression adds $\lambda I$ to $X^TX$. This increases all eigenvalues by $\lambda$:
+
+$$
+\mu_j(X^TX+\lambda I)=\mu_j(X^TX)+\lambda.
+$$
+
+So directions with tiny eigenvalues are no longer nearly singular. Ridge regression shrinks coefficients most strongly in unstable directions.
+
+## SVD interpretation of ridge
+
+Let the singular value decomposition of $X$ be
+
+$$
+X=U\Sigma V^T,
+$$
+
+where the singular values are
+
+$$
+\sigma_1\ge \sigma_2\ge \cdots \ge \sigma_r>0.
+$$
+
+For ordinary least squares,
+
+$$
+\widehat\theta_{\mathrm{OLS}}
+=V\Sigma^+U^Ty.
+$$
+
+This includes factors $1/\sigma_j$. If some $\sigma_j$ is small, the corresponding coefficient direction can be amplified.
+
+For ridge regression,
+
+$$
+\widehat\theta_{\mathrm{ridge}}
+=V(\Sigma^T\Sigma+\lambda I)^{-1}\Sigma^TU^Ty.
+$$
+
+In singular-vector coordinates, ridge multiplies by
+
+$$
+\frac{\sigma_j}{\sigma_j^2+\lambda}
+$$
+
+instead of
+
+$$
+\frac{1}{\sigma_j}.
+$$
+
+The fitted values can be written as
+
+$$
+\widehat y_{\mathrm{ridge}}
+= X\widehat\theta_{\mathrm{ridge}}
+=U
+\operatorname{diag}\left(
+\frac{\sigma_j^2}{\sigma_j^2+\lambda}
+\right)
+U^Ty.
+$$
+
+The factor
+
+$$
+\frac{\sigma_j^2}{\sigma_j^2+\lambda}
+$$
+
+is a **shrinkage factor**. It is close to $1$ when $\sigma_j^2\gg \lambda$ and close to $0$ when $\sigma_j^2\ll \lambda$.
+
+::: {.callout-note}
+The SVD view is one of the best applied-math explanations of ridge regression. Ridge keeps stable high-variance directions and suppresses unstable low-singular-value directions.
+:::
+
+## Effective degrees of freedom
+
+For OLS, the fitted values are
+
+$$
+\widehat y=Hy,
+\qquad
+H=X(X^TX)^{-1}X^T.
+$$
+
+The trace of $H$ is the number of fitted parameters when $X$ has full column rank:
+
+$$
+\operatorname{tr}(H)=p.
+$$
+
+For ridge regression,
+
+$$
+\widehat y_\lambda=H_\lambda y,
+$$
+
+where
+
+$$
+H_\lambda=X(X^TX+\lambda I)^{-1}X^T.
+$$
+
+The effective degrees of freedom are
+
+$$
+\operatorname{df}(\lambda)=\operatorname{tr}(H_\lambda)
+=
+\sum_{j=1}^r \frac{\sigma_j^2}{\sigma_j^2+\lambda}.
+$$
+
+As $\lambda$ increases, $\operatorname{df}(\lambda)$ decreases. This formalizes the idea that ridge regression controls model complexity.
+
+## Bayesian interpretation of ridge
+
+Suppose the statistical model is
+
+$$
+y\mid X,\theta \sim N(X\theta,\sigma^2I).
+$$
+
+The negative log-likelihood is, up to constants,
+
+$$
+\frac{1}{2\sigma^2}\|X\theta-y\|_2^2.
+$$
+
+Now place a Gaussian prior on the coefficients:
+
+$$
+\theta\sim N(0,\tau^2I).
+$$
+
+The negative log-prior is, up to constants,
+
+$$
+\frac{1}{2\tau^2}\|\theta\|_2^2.
+$$
+
+The negative log-posterior is therefore proportional to
+
+$$
+\|X\theta-y\|_2^2+\lambda\|\theta\|_2^2,
+$$
+
+where
+
+$$
+\lambda=\frac{\sigma^2}{\tau^2}.
+$$
+
+Thus ridge regression can be interpreted as a maximum a posteriori estimate under a Gaussian prior on the coefficients.
+
+## LASSO regression
+
+LASSO stands for **least absolute shrinkage and selection operator**. It uses the $L^1$ penalty:
+
+$$
+\Omega(\theta)=\|\theta\|_1=\sum_{j=1}^p |\theta_j|.
+$$
+
+The LASSO objective is
+
+$$
+J_{\mathrm{lasso}}(\theta)
+=
+\frac{1}{2n}\|X\theta-y\|_2^2+\lambda\|\theta\|_1.
+$$
+
+The $L^1$ penalty encourages sparsity: some coefficients become exactly zero.
+
+### Why LASSO can set coefficients to zero
+
+The function $|t|$ is not differentiable at $t=0$. Its subgradient is
+
+$$
+\partial |t|=
+\begin{cases}
+\{1\}, & t>0,\\
+[-1,1], & t=0,\\
+\{-1\}, & t<0.
+\end{cases}
+$$
+
+The optimality condition for LASSO is
+
+$$
+0\in \frac{1}{n}X^T(X\widehat\theta-y)+\lambda\partial\|\widehat\theta\|_1.
+$$
+
+For a coefficient $\widehat\theta_j=0$, the subgradient can take any value in $[-1,1]$. This means a coefficient can remain exactly zero when the corresponding feature is not sufficiently correlated with the residual.
+
+For standardized columns, the condition for $\widehat\theta_j=0$ is roughly
+
+$$
+\left|\frac{1}{n}x_j^T(y-X\widehat\theta)\right|\le \lambda.
+$$
+
+This is the mathematical reason LASSO performs feature selection.
+
+### Soft-thresholding in the orthonormal case
+
+If the columns of $X$ are orthonormal, so that
+
+$$
+X^TX=I,
+$$
+
+then the LASSO solution has a simple form. Let
+
+$$
+z=X^Ty.
+$$
+
+Then
+
+$$
+\widehat\theta_j
+= S_\lambda(z_j),
+$$
+
+where $S_\lambda$ is the soft-thresholding operator
+
+$$
+S_\lambda(z)=
+\begin{cases}
+z-\lambda, & z>\lambda,\\
+0, & |z|\le \lambda,\\
+z+\lambda, & z<-\lambda.
+\end{cases}
+$$
+
+Equivalently,
+
+$$
+S_\lambda(z)=\operatorname{sign}(z)\max\{|z|-\lambda,0\}.
+$$
+
+This formula shows the difference between ridge and LASSO:
+
+- ridge continuously shrinks coefficients toward zero;
+- LASSO shrinks and can threshold coefficients exactly to zero.
+
+## Constrained optimization view
+
+Ridge regression can also be written as
+
+$$
+\min_\theta \|X\theta-y\|_2^2
+\qquad
+\text{subject to}\qquad
+\|\theta\|_2^2\le t.
+$$
+
+LASSO can be written as
+
+$$
+\min_\theta \|X\theta-y\|_2^2
+\qquad
+\text{subject to}\qquad
+\|\theta\|_1\le t.
+$$
+
+The $L^2$ constraint region is round, while the $L^1$ constraint region has corners. In two dimensions, the $L^1$ ball is a diamond. The corners lie on coordinate axes, so the optimizer often lands with one coordinate equal to zero.
+
+::: {.math-anchor}
+**Geometric intuition**
+
+Ridge uses a round penalty region and usually produces small but nonzero coefficients. LASSO uses a penalty region with corners and can produce exactly zero coefficients.
+:::
+
+## Elastic net regression
+
+Elastic net combines ridge and LASSO penalties:
+
+$$
+J_{\mathrm{en}}(\theta)
+=
+\frac{1}{2n}\|X\theta-y\|_2^2
++\lambda\left(\alpha\|\theta\|_1+\frac{1-\alpha}{2}\|\theta\|_2^2\right),
+$$
+
+where
+
+$$
+0\le \alpha\le 1.
+$$
+
+Special cases:
+
+$$
+\alpha=0 \quad \Longrightarrow \quad \text{ridge-like penalty},
+$$
+
+$$
+\alpha=1 \quad \Longrightarrow \quad \text{LASSO penalty}.
+$$
+
+Elastic net is useful when:
+
+1. there are many correlated features;
+2. LASSO selects only one feature from a correlated group too aggressively;
+3. we want sparsity but also numerical stability;
+4. $p$ is large relative to $n$.
+
+## Standardization is essential
+
+Regularization penalizes coefficient size. But coefficient size depends on feature scale.
+
+Suppose one feature is measured in dollars and another is measured in millions of dollars. The same relationship with the response can lead to very different coefficient magnitudes. If we penalize coefficients without standardizing features, the model may penalize some variables more simply because of their units.
+
+For feature $j$, standardization uses
+
+$$
+z_j^{(i)}=\frac{x_j^{(i)}-\bar x_j}{s_j},
+$$
+
+where
+
+$$
+\bar x_j=\frac{1}{n}\sum_{i=1}^n x_j^{(i)},
+\qquad
+s_j^2=\frac{1}{n-1}\sum_{i=1}^n (x_j^{(i)}-\bar x_j)^2.
+$$
+
+In a machine-learning workflow, standardization must be fitted only on the training data. The same training mean and training standard deviation are then applied to validation and test data.
+
+::: {.callout-important}
+Use a `Pipeline` for regularized regression. A pipeline prevents data leakage by fitting the scaler only on the training folds during cross-validation.
+:::
+
+## Choosing the tuning parameter
+
+The tuning parameter $\lambda$ controls model complexity. A typical workflow is:
+
+1. choose a grid of candidate $\lambda$ values;
+2. split the data into training and validation sets, or use $K$-fold cross-validation;
+3. fit the model for each $\lambda$;
+4. compute validation error for each $\lambda$;
+5. choose the $\lambda$ with the best validation performance;
+6. evaluate the final model on a test set that was not used for tuning.
+
+A common grid is logarithmic:
+
+$$
+\lambda\in\{10^{-4},10^{-3},10^{-2},\ldots,10^3,10^4\}.
+$$
+
+This is better than an arithmetic grid because useful values of $\lambda$ often vary by orders of magnitude.
+
+## Regularization paths
+
+A regularization path shows how coefficients change as $\lambda$ changes.
+
+For ridge, coefficients smoothly shrink toward zero as $\lambda$ increases.
+
+For LASSO, coefficients can become exactly zero at finite values of $\lambda$.
+
+A path plot is useful for model interpretation, but it must be interpreted carefully. A coefficient entering the path early does not automatically mean the feature is causally important. It means the feature is useful for prediction under the current feature set, preprocessing, and modeling assumptions.
+
+## Interactive example 1: polynomial overfitting and ridge shrinkage
+
+The following interactive block uses Plotly from the global book header. It does **not** load Plotly.js again. Change the polynomial degree and ridge penalty to see how regularization controls oscillation.
+
+<div id="ch07-poly-controls" class="interactive-panel">
+  <label>Polynomial degree: <span id="ch07-degree-value">9</span></label>
+  <input id="ch07-degree" type="range" min="1" max="15" step="1" value="9" />
+  <label>log10(lambda): <span id="ch07-loglambda-value">-2</span></label>
+  <input id="ch07-loglambda" type="range" min="-6" max="3" step="0.25" value="-2" />
+</div>
+<div id="ch07-poly-plot" style="height:520px;"></div>
+
+<script>
+(function(){
+  function linspace(a,b,n){
+    const out=[];
+    for(let i=0;i<n;i++){ out.push(a+(b-a)*i/(n-1)); }
+    return out;
+  }
+  function trueFunction(x){ return Math.sin(2.5*x)+0.25*Math.cos(7*x); }
+  function makeData(){
+    const xs=[-2.80,-2.45,-2.15,-1.85,-1.52,-1.20,-0.95,-0.70,-0.42,-0.12,0.16,0.48,0.78,1.08,1.42,1.75,2.05,2.36,2.66,2.90];
+    const noise=[0.14,-0.22,0.08,0.28,-0.18,0.11,-0.24,0.05,0.20,-0.10,0.18,-0.05,-0.20,0.07,0.24,-0.16,0.12,-0.26,0.10,0.18];
+    const ys=xs.map((x,i)=>trueFunction(x)+noise[i]);
+    return {xs,ys};
+  }
+  function design(xs, degree){
+    return xs.map(x=>{
+      const row=[];
+      for(let j=0;j<=degree;j++){ row.push(Math.pow(x,j)); }
+      return row;
+    });
+  }
+  function transpose(A){ return A[0].map((_,j)=>A.map(row=>row[j])); }
+  function matmul(A,B){
+    const n=A.length, m=B[0].length, k=B.length;
+    const C=Array.from({length:n},()=>Array(m).fill(0));
+    for(let i=0;i<n;i++){
+      for(let j=0;j<m;j++){
+        let s=0;
+        for(let l=0;l<k;l++){ s+=A[i][l]*B[l][j]; }
+        C[i][j]=s;
+      }
+    }
+    return C;
+  }
+  function matvec(A,v){ return A.map(row=>row.reduce((s,a,j)=>s+a*v[j],0)); }
+  function solve(A,b){
+    const n=A.length;
+    const M=A.map((row,i)=>row.concat([b[i]]));
+    for(let col=0; col<n; col++){
+      let pivot=col;
+      for(let r=col+1;r<n;r++){ if(Math.abs(M[r][col])>Math.abs(M[pivot][col])) pivot=r; }
+      const tmp=M[col]; M[col]=M[pivot]; M[pivot]=tmp;
+      const pv=M[col][col] || 1e-12;
+      for(let c=col;c<=n;c++){ M[col][c]/=pv; }
+      for(let r=0;r<n;r++){
+        if(r===col) continue;
+        const factor=M[r][col];
+        for(let c=col;c<=n;c++){ M[r][c]-=factor*M[col][c]; }
+      }
+    }
+    return M.map(row=>row[n]);
+  }
+  function ridgeFit(xs,ys,degree,lambda){
+    const X=design(xs,degree), Xt=transpose(X);
+    const XtX=matmul(Xt,X);
+    const Xty=matvec(Xt,ys);
+    for(let j=1;j<XtX.length;j++){ XtX[j][j]+=lambda; }
+    XtX[0][0]+=1e-10;
+    return solve(XtX,Xty);
+  }
+  function predict(xs,theta){
+    return xs.map(x=>theta.reduce((s,t,j)=>s+t*Math.pow(x,j),0));
+  }
+  function update(){
+    const degree=parseInt(document.getElementById('ch07-degree').value);
+    const loglambda=parseFloat(document.getElementById('ch07-loglambda').value);
+    const lambda=Math.pow(10,loglambda);
+    document.getElementById('ch07-degree-value').textContent=degree;
+    document.getElementById('ch07-loglambda-value').textContent=loglambda.toFixed(2);
+    const data=makeData();
+    const grid=linspace(-3,3,250);
+    const theta=ridgeFit(data.xs,data.ys,degree,lambda);
+    const yhat=predict(grid,theta);
+    const ytrue=grid.map(trueFunction);
+    const trainPred=predict(data.xs,theta);
+    const mse=trainPred.reduce((s,v,i)=>s+Math.pow(v-data.ys[i],2),0)/data.xs.length;
+    const norm=Math.sqrt(theta.slice(1).reduce((s,t)=>s+t*t,0));
+    const traces=[
+      {x:data.xs,y:data.ys,mode:'markers',name:'training data',marker:{size:9}},
+      {x:grid,y:ytrue,mode:'lines',name:'true signal',line:{dash:'dot'}},
+      {x:grid,y:yhat,mode:'lines',name:'ridge polynomial fit'}
+    ];
+    const layout={
+      title:'Polynomial regression with ridge penalty: MSE='+mse.toFixed(3)+', coefficient norm='+norm.toFixed(2),
+      xaxis:{title:'x'},
+      yaxis:{title:'y'},
+      margin:{t:60,r:20,b:60,l:60},
+      legend:{orientation:'h'}
+    };
+    if(window.Plotly){ Plotly.react('ch07-poly-plot',traces,layout,{responsive:true}); }
+  }
+  document.addEventListener('DOMContentLoaded',function(){
+    const a=document.getElementById('ch07-degree');
+    const b=document.getElementById('ch07-loglambda');
+    if(a && b){ a.addEventListener('input',update); b.addEventListener('input',update); update(); }
+  });
+})();
+</script>
+
+### What to notice
+
+When the polynomial degree is large and $\lambda$ is very small, the model can wiggle sharply. Increasing $\lambda$ reduces coefficient size and makes the fit smoother. The training MSE may increase, but the test error can decrease.
+
+## Interactive example 2: ridge versus LASSO geometry
+
+This visualization shows level curves of a least-squares loss together with an $L^2$ ball and an $L^1$ ball. The $L^1$ ball has corners on the coordinate axes, which explains why LASSO often produces sparse solutions.
+
+<div id="ch07-geometry-controls" class="interactive-panel">
+  <label>Constraint radius: <span id="ch07-radius-value">1.50</span></label>
+  <input id="ch07-radius" type="range" min="0.35" max="3.0" step="0.05" value="1.5" />
+</div>
+<div id="ch07-geometry-plot" style="height:520px;"></div>
+
+<script>
+(function(){
+  function ellipse(a,b,c){
+    const x0=2.1, y0=1.1;
+    const pts=[];
+    for(let k=0;k<240;k++){
+      const t=2*Math.PI*k/239;
+      const x=x0+a*Math.cos(t)*Math.cos(c)-b*Math.sin(t)*Math.sin(c);
+      const y=y0+a*Math.cos(t)*Math.sin(c)+b*Math.sin(t)*Math.cos(c);
+      pts.push([x,y]);
+    }
+    return pts;
+  }
+  function update(){
+    const r=parseFloat(document.getElementById('ch07-radius').value);
+    document.getElementById('ch07-radius-value').textContent=r.toFixed(2);
+    const theta=Array.from({length:241},(_,i)=>2*Math.PI*i/240);
+    const l2x=theta.map(t=>r*Math.cos(t));
+    const l2y=theta.map(t=>r*Math.sin(t));
+    const l1x=[r,0,-r,0,r];
+    const l1y=[0,r,0,-r,0];
+    const e1=ellipse(0.75,0.30,-0.65), e2=ellipse(1.25,0.50,-0.65), e3=ellipse(1.80,0.72,-0.65);
+    const traces=[
+      {x:e1.map(p=>p[0]),y:e1.map(p=>p[1]),mode:'lines',name:'low loss contour'},
+      {x:e2.map(p=>p[0]),y:e2.map(p=>p[1]),mode:'lines',name:'medium loss contour'},
+      {x:e3.map(p=>p[0]),y:e3.map(p=>p[1]),mode:'lines',name:'high loss contour'},
+      {x:l2x,y:l2y,mode:'lines',name:'ridge constraint: L2 ball'},
+      {x:l1x,y:l1y,mode:'lines',name:'LASSO constraint: L1 ball'},
+      {x:[2.1],y:[1.1],mode:'markers',name:'unregularized optimum',marker:{size:10,symbol:'x'}},
+      {x:[r],y:[0],mode:'markers',name:'possible sparse LASSO point',marker:{size:10}}
+    ];
+    const layout={
+      title:'Constrained view: least-squares contours with L2 and L1 constraints',
+      xaxis:{title:'theta_1',zeroline:true,range:[-3.3,3.3]},
+      yaxis:{title:'theta_2',zeroline:true,range:[-3.3,3.3],scaleanchor:'x'},
+      margin:{t:60,r:20,b:60,l:60},
+      legend:{orientation:'h'}
+    };
+    if(window.Plotly){ Plotly.react('ch07-geometry-plot',traces,layout,{responsive:true}); }
+  }
+  document.addEventListener('DOMContentLoaded',function(){
+    const s=document.getElementById('ch07-radius');
+    if(s){ s.addEventListener('input',update); update(); }
+  });
+})();
+</script>
+
+## Interactive example 3: ridge shrinkage factors
+
+The SVD formula says ridge multiplies each singular-vector direction by
+
+$$
+\frac{\sigma_j^2}{\sigma_j^2+\lambda}.
+$$
+
+Use the slider to see how increasing $\lambda$ suppresses small-singular-value directions first.
+
+<div id="ch07-svd-controls" class="interactive-panel">
+  <label>log10(lambda): <span id="ch07-svd-loglambda-value">0.00</span></label>
+  <input id="ch07-svd-loglambda" type="range" min="-4" max="4" step="0.25" value="0" />
+</div>
+<div id="ch07-svd-plot" style="height:480px;"></div>
+
+<script>
+(function(){
+  function update(){
+    const loglambda=parseFloat(document.getElementById('ch07-svd-loglambda').value);
+    const lambda=Math.pow(10,loglambda);
+    document.getElementById('ch07-svd-loglambda-value').textContent=loglambda.toFixed(2);
+    const sigmas=[20,12,7,4,2,1,0.5,0.25,0.1,0.04];
+    const factors=sigmas.map(s=>s*s/(s*s+lambda));
+    const traces=[
+      {x:sigmas.map((_,i)=>i+1),y:factors,type:'bar',name:'ridge shrinkage factor'}
+    ];
+    const layout={
+      title:'Ridge shrinkage factors for singular-vector directions, lambda='+lambda.toExponential(2),
+      xaxis:{title:'singular direction j'},
+      yaxis:{title:'sigma_j^2 / (sigma_j^2 + lambda)',range:[0,1.05]},
+      margin:{t:60,r:20,b:60,l:70}
+    };
+    if(window.Plotly){ Plotly.react('ch07-svd-plot',traces,layout,{responsive:true}); }
+  }
+  document.addEventListener('DOMContentLoaded',function(){
+    const s=document.getElementById('ch07-svd-loglambda');
+    if(s){ s.addEventListener('input',update); update(); }
+  });
+})();
+</script>
+
+## Python example 1: ridge regression from scratch
+
+This example implements ridge regression using the closed-form formula. We standardize only the non-intercept feature columns.
+
+```{python}
+#| label: ch07-ridge-from-scratch
+#| echo: true
+#| warning: false
+#| message: false
+
+import numpy as np
+
+rng = np.random.default_rng(7243)
+
+# Synthetic nonlinear data
+n = 80
+x = rng.uniform(-3, 3, size=n)
+y = np.sin(2.5 * x) + 0.25 * x + rng.normal(0, 0.25, size=n)
+
+# Polynomial design matrix: 1, x, x^2, ..., x^degree
+degree = 10
+X_raw = np.column_stack([x**j for j in range(degree + 1)])
+
+# Standardize non-intercept columns using training data statistics
+X = X_raw.copy()
+mu = X[:, 1:].mean(axis=0)
+sigma = X[:, 1:].std(axis=0, ddof=1)
+X[:, 1:] = (X[:, 1:] - mu) / sigma
+
+def ridge_closed_form(X, y, lam):
+    """Ridge regression with an unpenalized intercept column."""
+    p = X.shape[1]
+    D = np.eye(p)
+    D[0, 0] = 0.0
+    return np.linalg.solve(X.T @ X + lam * D, X.T @ y)
+
+for lam in [0.0, 0.1, 1.0, 10.0, 100.0]:
+    theta = ridge_closed_form(X, y, lam)
+    train_mse = np.mean((X @ theta - y)**2)
+    coef_norm = np.linalg.norm(theta[1:])
+    print(f"lambda={lam:6.2f} | train MSE={train_mse:.4f} | ||theta_without_intercept||_2={coef_norm:.4f}")
+```
+
+The training error usually increases as $\lambda$ increases, but the coefficient norm decreases. The goal is not to minimize training error. The goal is to choose a model that generalizes.
+
+## Python example 2: compare OLS and ridge with a validation set
+
+```{python}
+#| label: ch07-ridge-validation
+#| echo: true
+#| warning: false
+#| message: false
+
+import numpy as np
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import PolynomialFeatures, StandardScaler
+from sklearn.pipeline import Pipeline
+from sklearn.linear_model import LinearRegression, Ridge
+from sklearn.metrics import mean_squared_error
+
+rng = np.random.default_rng(2026)
+X = rng.uniform(-3, 3, size=(120, 1))
+y = np.sin(2.5 * X[:, 0]) + 0.25 * X[:, 0] + rng.normal(0, 0.30, size=120)
+
+X_train, X_val, y_train, y_val = train_test_split(
+    X, y, test_size=0.35, random_state=42
+)
+
+ols_model = Pipeline([
+    ("poly", PolynomialFeatures(degree=15, include_bias=False)),
+    ("scaler", StandardScaler()),
+    ("model", LinearRegression())
+])
+
+ridge_model = Pipeline([
+    ("poly", PolynomialFeatures(degree=15, include_bias=False)),
+    ("scaler", StandardScaler()),
+    ("model", Ridge(alpha=10.0))
+])
+
+ols_model.fit(X_train, y_train)
+ridge_model.fit(X_train, y_train)
+
+for name, model in [("OLS polynomial", ols_model), ("Ridge polynomial", ridge_model)]:
+    train_mse = mean_squared_error(y_train, model.predict(X_train))
+    val_mse = mean_squared_error(y_val, model.predict(X_val))
+    print(f"{name:16s} | train MSE={train_mse:.4f} | validation MSE={val_mse:.4f}")
+```
+
+A high-degree polynomial OLS model may achieve very small training error but poor validation error. Ridge can improve validation error by shrinking unstable coefficients.
+
+## Python example 3: cross-validation for ridge, LASSO, and elastic net
+
+```{python}
+#| label: ch07-regularized-cv
+#| echo: true
+#| warning: false
+#| message: false
+
+import numpy as np
+from sklearn.datasets import make_regression
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import Pipeline
+from sklearn.linear_model import RidgeCV, LassoCV, ElasticNetCV
+from sklearn.metrics import mean_squared_error
+
+X, y, true_coef = make_regression(
+    n_samples=250,
+    n_features=40,
+    n_informative=8,
+    noise=12.0,
+    coef=True,
+    random_state=7
+)
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.30, random_state=42
+)
+
+alphas = np.logspace(-3, 3, 80)
+
+models = {
+    "RidgeCV": Pipeline([
+        ("scaler", StandardScaler()),
+        ("model", RidgeCV(alphas=alphas, cv=5))
+    ]),
+    "LassoCV": Pipeline([
+        ("scaler", StandardScaler()),
+        ("model", LassoCV(alphas=alphas, cv=5, max_iter=10000, random_state=42))
+    ]),
+    "ElasticNetCV": Pipeline([
+        ("scaler", StandardScaler()),
+        ("model", ElasticNetCV(
+            alphas=alphas,
+            l1_ratio=[0.1, 0.3, 0.5, 0.7, 0.9, 1.0],
+            cv=5,
+            max_iter=10000,
+            random_state=42
+        ))
+    ])
+}
+
+for name, pipe in models.items():
+    pipe.fit(X_train, y_train)
+    pred = pipe.predict(X_test)
+    mse = mean_squared_error(y_test, pred)
+    model = pipe.named_steps["model"]
+    alpha = model.alpha_
+    coef = model.coef_
+    nonzero = np.sum(np.abs(coef) > 1e-8)
+    print(f"{name:12s} | alpha={alpha:.4g} | test MSE={mse:.2f} | nonzero coefficients={nonzero}")
+```
+
+Expected behavior:
+
+- ridge usually keeps all coefficients nonzero;
+- LASSO may set many coefficients exactly to zero;
+- elastic net often lies between ridge and LASSO.
+
+## Python example 4: regularization paths
+
+```{python}
+#| label: ch07-regularization-paths
+#| echo: true
+#| warning: false
+#| message: false
+
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.preprocessing import StandardScaler
+from sklearn.linear_model import Ridge, Lasso
+
+# Reuse the synthetic high-dimensional data from the previous example.
+scaler = StandardScaler()
+X_train_scaled = scaler.fit_transform(X_train)
+
+alphas_path = np.logspace(-3, 3, 60)
+ridge_coefs = []
+lasso_coefs = []
+
+for a in alphas_path:
+    ridge = Ridge(alpha=a).fit(X_train_scaled, y_train)
+    lasso = Lasso(alpha=a, max_iter=10000).fit(X_train_scaled, y_train)
+    ridge_coefs.append(ridge.coef_)
+    lasso_coefs.append(lasso.coef_)
+
+ridge_coefs = np.array(ridge_coefs)
+lasso_coefs = np.array(lasso_coefs)
+
+plt.figure(figsize=(8, 5))
+for j in range(8):
+    plt.plot(alphas_path, ridge_coefs[:, j])
+plt.xscale("log")
+plt.xlabel("alpha")
+plt.ylabel("coefficient value")
+plt.title("Ridge coefficient paths: smooth shrinkage")
+plt.show()
+
+plt.figure(figsize=(8, 5))
+for j in range(8):
+    plt.plot(alphas_path, lasso_coefs[:, j])
+plt.xscale("log")
+plt.xlabel("alpha")
+plt.ylabel("coefficient value")
+plt.title("LASSO coefficient paths: coefficients can become zero")
+plt.show()
+```
+
+When interpreting path plots, remember that correlated features can exchange importance. A path plot is a diagnostic, not a causal explanation.
+
+## Optional extension: locally weighted linear regression
+
+The same lecture-note section also introduces locally weighted linear regression. This method is not regularization in the ridge/LASSO sense, but it addresses the same modeling tension: a global linear model may be too rigid.
+
+For a prediction point $x_0$, locally weighted regression solves
+
+$$
+\widehat\theta(x_0)
+=
+\arg\min_\theta
+\sum_{i=1}^n w_i(x_0)
+\left(y^{(i)}-\theta^T\widetilde x^{(i)}\right)^2,
+$$
+
+where a common weight is
+
+$$
+w_i(x_0)=\exp\left(-\frac{\|x^{(i)}-x_0\|_2^2}{2\tau^2}\right).
+$$
+
+Here $\tau$ is a bandwidth parameter. A small $\tau$ fits very locally and may have high variance. A large $\tau$ averages over more data and may have high bias.
+
+Locally weighted regression is useful conceptually because it shows another way to control flexibility. Ridge and LASSO control coefficient size; locally weighted regression controls neighborhood size.
+
+## Common modeling mistakes
+
+### Mistake 1: regularizing without scaling
+
+If features are measured in different units, coefficient penalties are not comparable. Always standardize numerical features before ridge, LASSO, or elastic net.
+
+### Mistake 2: choosing $\lambda$ by test error
+
+The test set should be used once at the end. Use validation or cross-validation to tune $\lambda$.
+
+### Mistake 3: penalizing the intercept unintentionally
+
+Most software handles the intercept correctly, but manual implementations need care.
+
+### Mistake 4: interpreting LASSO-selected features as causal variables
+
+LASSO selects predictive features under a particular dataset, preprocessing pipeline, and regularization level. It does not establish causality.
+
+### Mistake 5: assuming smaller coefficients always mean better model
+
+Regularization is about generalization, not coefficient aesthetics. Very large $\lambda$ values can underfit badly.
+
+## AI-assisted learning box
+
+::: {.ai-box}
+**Good AI prompt for theory:**  
+"I am studying ridge regression. Starting from $J(\theta)=\|X\theta-y\|_2^2+\lambda\|\theta\|_2^2$, derive the normal equations using matrix calculus. Check every matrix dimension, and explain why $X^TX+\lambda I$ is better conditioned than $X^TX$."
+
+**Good AI prompt for implementation:**  
+"Write NumPy code for ridge regression with an unpenalized intercept. Then compare it against `sklearn.linear_model.Ridge` on a small synthetic dataset. Include a shape check for $X$, $y$, and $\theta$."
+
+**Bad AI prompt:**  
+"Explain regularization."
+
+The bad prompt is too broad. It may produce a generic explanation without formulas, assumptions, implementation details, or verification.
+:::
+
+### AI verification checklist
+
+When AI gives an answer about regularization, verify:
+
+1. Does it distinguish RSS from MSE scaling conventions?
+2. Does it say whether the intercept is penalized?
+3. Does it standardize features before LASSO/ridge?
+4. Does it choose $\lambda$ by validation or cross-validation, not test error?
+5. Does it correctly state that ridge shrinks but usually does not set coefficients exactly to zero?
+6. Does it correctly state that LASSO can set coefficients exactly to zero?
+7. Does the code compare against a trusted implementation on a small example?
+
+## Exercises
+
+### Conceptual exercises
+
+1. Explain why a high-degree polynomial model can have low training error but high test error.
+2. What happens to ridge regression when $\lambda=0$? What happens as $\lambda\to\infty$?
+3. Why should numerical features be standardized before ridge or LASSO?
+4. Explain why LASSO can be used for feature selection.
+5. Explain why LASSO feature selection should not automatically be interpreted causally.
+6. Compare ridge and LASSO when predictors are highly correlated.
+7. What is the role of the validation set in choosing $\lambda$?
+8. Why is it a mistake to tune $\lambda$ using the test set?
+
+### Mathematical exercises
+
+1. Derive the ridge normal equations from
+
+   $$
+   J(\theta)=\|X\theta-y\|_2^2+\lambda\|\theta\|_2^2.
+   $$
+
+2. Suppose
+
+   $$
+   X^TX=V\Lambda V^T.
+   $$
+
+   Show that ridge shrinks coefficient directions by factors depending on the eigenvalues of $X^TX$.
+
+3. Let $X^TX=I$. Derive the soft-thresholding formula for the LASSO solution.
+
+4. Let
+
+   $$
+   H_\lambda=X(X^TX+\lambda I)^{-1}X^T.
+   $$
+
+   Use the SVD of $X$ to show that
+
+   $$
+   \operatorname{tr}(H_\lambda)=\sum_j\frac{\sigma_j^2}{\sigma_j^2+\lambda}.
+   $$
+
+5. Show that the ridge objective is strictly convex when $\lambda>0$.
+
+### Python exercises
+
+1. Implement ridge regression from scratch with an unpenalized intercept.
+2. Generate a synthetic dataset with correlated features. Compare OLS, ridge, LASSO, and elastic net.
+3. Plot validation error as a function of $\lambda$ on a logarithmic scale.
+4. Plot ridge and LASSO coefficient paths.
+5. Build a pipeline with `PolynomialFeatures`, `StandardScaler`, and `RidgeCV`.
+6. Use `LassoCV` for feature selection and report how many coefficients are nonzero.
+7. Repeat the experiment with different random train/test splits. How stable are the selected features?
+
+## Project connection
+
+Regularized regression is a strong baseline for many final projects.
+
+For tabular prediction projects, students should usually compare a more complex model against at least one regularized linear model. A ridge or elastic net baseline can answer:
+
+- How much predictive power is captured by linear structure?
+- Which features appear useful after scaling?
+- How much does nonlinear modeling improve validation performance?
+- Are neural networks or tree ensembles actually necessary?
+
+For CNN projects, regularized regression can still be useful. For example, students can extract image embeddings from a pretrained CNN and fit ridge or logistic regression on top of those embeddings. This gives a clean baseline before fine-tuning a deep model.
+
+::: {.callout-tip}
+A good final-project report does not only present the most complex model. It explains why simpler baselines were not enough, or shows that a simpler baseline is already competitive.
+:::
+
+## Chapter summary
+
+Regularization modifies empirical risk by adding a penalty on model complexity. Ridge regression uses an $L^2$ penalty, stabilizes ill-conditioned least-squares problems, and shrinks coefficients smoothly. LASSO uses an $L^1$ penalty and can set coefficients exactly to zero, making it useful for sparse modeling and feature selection. Elastic net combines both penalties and is often helpful with correlated features.
+
+The applied-math picture is especially important: ridge changes the spectrum of the least-squares problem, LASSO changes the geometry of the constraint region, and cross-validation connects the mathematical model to honest predictive evaluation.
+
+In the next chapter, we move from regression to the first major linear classification model: logistic regression.

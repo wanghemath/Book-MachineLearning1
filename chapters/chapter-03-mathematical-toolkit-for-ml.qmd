@@ -1,0 +1,1474 @@
+# Mathematical Toolkit for Machine Learning
+
+::: {.ml-note}
+**Source lecture-note connection:** This chapter consolidates the mathematical prerequisites listed in **Section 1 Introduction** and prepares the matrix, calculus, and probability tools used throughout the course. It connects directly to the matrix formulation of linear regression in **Section 2**, the expectation/covariance review in **Section 4**, and the Taylor expansion, gradient, Hessian, gradient descent, SGD, and Newton-method ideas in **Section 5**.
+:::
+
+## Chapter overview
+
+Machine learning is often described as a collection of algorithms, but the algorithms are built from a small number of mathematical objects. A dataset becomes a matrix. A prediction rule becomes a function. Training becomes minimization of a loss or maximization of a likelihood. Uncertainty is described by probability distributions. Evaluation is described by expected loss on new data.
+
+The central mathematical template of this book is:
+
+$$
+\text{data} \quad \longrightarrow \quad
+\text{model} \quad \longrightarrow \quad
+\text{loss or likelihood} \quad \longrightarrow \quad
+\text{optimization} \quad \longrightarrow \quad
+\text{prediction and evaluation}.
+$$
+
+For example, linear regression will use
+
+$$
+X\in\mathbb{R}^{n\times d},
+\qquad
+\theta\in\mathbb{R}^{d},
+\qquad
+\widehat{y}=X\theta,
+\qquad
+J(\theta)=\frac{1}{n}\|X\theta-y\|_2^2.
+$$
+
+Logistic regression will replace the linear prediction $X\theta$ by a probability through a sigmoid function. Neural networks will replace the single linear map by a composition of linear maps and nonlinear activation functions. PCA will study the singular vectors of a centered data matrix. Clustering will depend on distances and similarities. The same mathematical toolkit appears again and again.
+
+::: {.callout-important}
+Students often struggle in machine learning not because a model is mysterious, but because dimensions, notation, gradients, and probability assumptions are unclear. In this chapter, every formula should pass a **shape check**, a **meaning check**, and a **computational check**.
+:::
+
+## Learning goals
+
+After studying this chapter, students should be able to:
+
+1. use vectors, matrices, inner products, norms, and distances in ML notation;
+2. check dimensions in expressions such as $X\theta$, $X^TX$, and $\nabla J(\theta)$;
+3. explain the geometric meaning of column spaces, projections, residuals, and rank;
+4. use gradients, Hessians, Jacobians, Taylor expansions, and chain rules;
+5. compute common gradients for squared-error and logistic-style objectives;
+6. interpret expectation, variance, covariance, covariance matrices, and likelihoods;
+7. connect population risk, empirical risk, and training loss;
+8. implement small mathematical calculations in Python before using ML libraries;
+9. use AI tools to check derivations without outsourcing the reasoning.
+
+## The basic objects of ML mathematics
+
+A supervised dataset is usually written as
+
+$$
+\mathcal{D}_n = \{(x^{(i)},y^{(i)})\}_{i=1}^n.
+$$
+
+For tabular data, each input vector is
+
+$$
+x^{(i)} =
+\begin{bmatrix}
+x_1^{(i)}\\
+x_2^{(i)}\\
+\vdots\\
+x_d^{(i)}
+\end{bmatrix}
+\in \mathbb{R}^d.
+$$
+
+Stacking rows gives the design matrix
+
+$$
+X=
+\begin{bmatrix}
+- & (x^{(1)})^T & -\\
+- & (x^{(2)})^T & -\\
+& \vdots & \\
+- & (x^{(n)})^T & -
+\end{bmatrix}
+\in\mathbb{R}^{n\times d}.
+$$
+
+The response vector is
+
+$$
+y=
+\begin{bmatrix}
+y^{(1)}\\
+y^{(2)}\\
+\vdots\\
+y^{(n)}
+\end{bmatrix}
+\in\mathbb{R}^{n}.
+$$
+
+A parameter vector is often written
+
+$$
+\theta=
+\begin{bmatrix}
+\theta_1\\
+\theta_2\\
+\vdots\\
+\theta_d
+\end{bmatrix}
+\in\mathbb{R}^{d}.
+$$
+
+The linear prediction vector is
+
+$$
+\widehat{y}=X\theta\in\mathbb{R}^{n}.
+$$
+
+::: {.math-anchor}
+**Shape check**
+
+$$
+X\theta
+\in
+\mathbb{R}^{n\times d}\mathbb{R}^{d}
+=
+\mathbb{R}^{n}.
+$$
+
+The result has one prediction for each observation.
+:::
+
+## Vectors, inner products, and geometry
+
+A vector $x\in\mathbb{R}^d$ can represent features, parameters, gradients, residuals, embeddings, or hidden states. The standard inner product is
+
+$$
+\langle x,z\rangle = x^Tz = \sum_{j=1}^d x_j z_j.
+$$
+
+The Euclidean norm is
+
+$$
+\|x\|_2 = \sqrt{x^Tx} = \sqrt{\sum_{j=1}^d x_j^2}.
+$$
+
+The angle between two nonzero vectors is defined by
+
+$$
+\cos(\alpha)=\frac{x^Tz}{\|x\|_2\|z\|_2}.
+$$
+
+This formula is important in cosine similarity, projections, PCA, word embeddings, and attention mechanisms.
+
+### Common norms
+
+For $p\geq 1$, the $\ell_p$ norm is
+
+$$
+\|x\|_p = \left(\sum_{j=1}^d |x_j|^p\right)^{1/p}.
+$$
+
+Important special cases are
+
+$$
+\|x\|_1=\sum_{j=1}^d |x_j|,
+\qquad
+\|x\|_2=\sqrt{\sum_{j=1}^d x_j^2},
+\qquad
+\|x\|_\infty=\max_j |x_j|.
+$$
+
+These norms appear throughout the course:
+
+- $\ell_2$ geometry appears in least squares, PCA, k-means, and ridge regression;
+- $\ell_1$ geometry appears in LASSO and sparse modeling;
+- $\ell_\infty$ geometry appears in worst-case perturbations and robustness;
+- general $\ell_p$ geometry appears in distance-based learning.
+
+## Distances and similarities
+
+A distance between two feature vectors is often defined by a norm:
+
+$$
+d(x,z)=\|x-z\|.
+$$
+
+The Euclidean distance is
+
+$$
+d_2(x,z)=\|x-z\|_2.
+$$
+
+The Manhattan distance is
+
+$$
+d_1(x,z)=\|x-z\|_1.
+$$
+
+The cosine similarity is
+
+$$
+\operatorname{cosine}(x,z)=\frac{x^Tz}{\|x\|_2\|z\|_2}.
+$$
+
+Distance and similarity choices are modeling choices. They strongly affect kNN, clustering, spectral clustering, kernel methods, recommendation systems, and embedding-based models.
+
+## Interactive example 1: norm geometry
+
+The shape of the unit ball depends on the norm. This interactive block uses Plotly from the global book header. It does **not** load Plotly.js again.
+
+<div id="ch03-norm-demo" class="ml-interactive"></div>
+
+<script>
+(function(){
+  function ready(fn){ if(document.readyState !== "loading") fn(); else document.addEventListener("DOMContentLoaded", fn); }
+  ready(function(){
+    const el = document.getElementById("ch03-norm-demo");
+    if(!el) return;
+    if(!window.Plotly){ el.innerHTML = "<p>Plotly.js did not load. Check the global Plotly header.</p>"; return; }
+    el.innerHTML = '<div class="ml-controls"><strong>Unit ball:</strong> <label>p <select class="p"><option value="1">1</option><option value="1.5">1.5</option><option value="2" selected>2</option><option value="4">4</option><option value="10">10</option><option value="Infinity">infinity</option></select></label><span class="readout"></span></div><div class="ml-plot" style="height:380px;"></div>';
+    const pSelect = el.querySelector(".p");
+    const readout = el.querySelector(".readout");
+    const plot = el.querySelector(".ml-plot");
+    function boundary(p){
+      const xs=[], ys=[];
+      const m = 500;
+      for(let i=0;i<=m;i++){
+        const t = 2*Math.PI*i/m;
+        const c = Math.cos(t), s = Math.sin(t);
+        let r;
+        if(p === Infinity){ r = 1 / Math.max(Math.abs(c), Math.abs(s)); }
+        else { r = Math.pow(Math.pow(Math.abs(c), p) + Math.pow(Math.abs(s), p), -1/p); }
+        xs.push(r*c); ys.push(r*s);
+      }
+      return {xs, ys};
+    }
+    function draw(){
+      const val = pSelect.value;
+      const p = val === "Infinity" ? Infinity : parseFloat(val);
+      const b = boundary(p);
+      readout.textContent = `  points satisfying ||x||_${val} = 1`;
+      Plotly.react(plot, [
+        {x:b.xs, y:b.ys, mode:"lines", name:`p=${val}`, fill:"toself"},
+        {x:[0], y:[0], mode:"markers", name:"origin"}
+      ], {
+        margin:{l:45,r:20,t:35,b:45},
+        title:"Unit balls for different norms",
+        xaxis:{title:"x_1", range:[-1.4,1.4], zeroline:true},
+        yaxis:{title:"x_2", range:[-1.4,1.4], scaleanchor:"x", scaleratio:1, zeroline:true},
+        font:{family:"system-ui, -apple-system, Segoe UI, sans-serif"}
+      }, {responsive:true});
+    }
+    pSelect.addEventListener("change", draw);
+    draw();
+  });
+})();
+</script>
+
+### Questions to ask
+
+- Which norm produces the diamond-shaped unit ball?
+- Why might an $\ell_1$ penalty encourage sparse coefficients?
+- Why can distance-based algorithms behave differently after feature scaling?
+
+## Matrices and linear maps
+
+A matrix $A\in\mathbb{R}^{m\times d}$ represents a linear map
+
+$$
+A: \mathbb{R}^d \longrightarrow \mathbb{R}^m,
+\qquad
+x\longmapsto Ax.
+$$
+
+The $i$th entry of $Ax$ is
+
+$$
+(Ax)_i = \sum_{j=1}^d A_{ij}x_j.
+$$
+
+Matrix multiplication is composition of linear maps. If
+
+$$
+A\in\mathbb{R}^{m\times d},
+\qquad
+B\in\mathbb{R}^{d\times r},
+$$
+
+then
+
+$$
+AB\in\mathbb{R}^{m\times r}.
+$$
+
+In machine learning, matrices represent datasets, linear layers, covariance matrices, graph adjacency matrices, image filters, and embeddings.
+
+### Transpose and Gram matrices
+
+The transpose $X^T$ changes rows into columns:
+
+$$
+X\in\mathbb{R}^{n\times d}
+\quad\Longrightarrow\quad
+X^T\in\mathbb{R}^{d\times n}.
+$$
+
+The matrix
+
+$$
+X^TX\in\mathbb{R}^{d\times d}
+$$
+
+is called a Gram matrix. Its entries are inner products of feature columns:
+
+$$
+(X^TX)_{jk}=\sum_{i=1}^n X_{ij}X_{ik}.
+$$
+
+The matrix
+
+$$
+XX^T\in\mathbb{R}^{n\times n}
+$$
+
+contains inner products of observations.
+
+### Rank and column space
+
+The column space of $X$ is
+
+$$
+\operatorname{Col}(X)=\{X\theta:\theta\in\mathbb{R}^d\}\subseteq \mathbb{R}^n.
+$$
+
+The rank of $X$ is the dimension of its column space:
+
+$$
+\operatorname{rank}(X)=\dim\operatorname{Col}(X).
+$$
+
+In linear regression, $X\theta$ must lie in $\operatorname{Col}(X)$. If the observed response vector $y$ is not in $\operatorname{Col}(X)$, then the model cannot fit it exactly. Least squares chooses the closest vector in $\operatorname{Col}(X)$.
+
+## Projections and least squares geometry
+
+Let $S\subseteq\mathbb{R}^n$ be a subspace. The orthogonal projection of $y$ onto $S$ is the vector $\widehat{y}\in S$ such that
+
+$$
+\|y-\widehat{y}\|_2 \leq \|y-z\|_2
+\qquad
+\text{for every } z\in S.
+$$
+
+In linear regression, the relevant subspace is $S=\operatorname{Col}(X)$. The prediction vector is
+
+$$
+\widehat{y}=X\widehat{\theta}.
+$$
+
+The residual vector is
+
+$$
+r=y-\widehat{y}=y-X\widehat{\theta}.
+$$
+
+At the least-squares solution, the residual is orthogonal to every column of $X$:
+
+$$
+X^T(y-X\widehat{\theta})=0.
+$$
+
+This gives the normal equations
+
+$$
+X^TX\widehat{\theta}=X^Ty.
+$$
+
+If $X^TX$ is invertible, then
+
+$$
+\widehat{\theta}=(X^TX)^{-1}X^Ty.
+$$
+
+The projection matrix onto $\operatorname{Col}(X)$ is
+
+$$
+P_X=X(X^TX)^{-1}X^T,
+$$
+
+and therefore
+
+$$
+\widehat{y}=P_Xy.
+$$
+
+::: {.math-anchor}
+**Least squares as geometry**
+
+$$
+\boxed{\text{least squares} = \text{orthogonal projection of } y \text{ onto } \operatorname{Col}(X).}
+$$
+:::
+
+## Interactive example 2: projection onto a line
+
+This block visualizes a projection in $\mathbb{R}^2$. The point $y$ is projected onto a one-dimensional model space spanned by a vector $u$.
+
+<div id="ch03-projection-demo" class="ml-interactive"></div>
+
+<script>
+(function(){
+  function ready(fn){ if(document.readyState !== "loading") fn(); else document.addEventListener("DOMContentLoaded", fn); }
+  ready(function(){
+    const el = document.getElementById("ch03-projection-demo");
+    if(!el) return;
+    if(!window.Plotly){ el.innerHTML = "<p>Plotly.js did not load. Check the global Plotly header.</p>"; return; }
+    el.innerHTML = '<div class="ml-controls"><strong>Projection:</strong> <label>line angle <input class="angle" type="range" min="0" max="170" step="5" value="30"></label> <label>point x <input class="px" type="range" min="-3" max="3" step="0.1" value="2"></label> <label>point y <input class="py" type="range" min="-3" max="3" step="0.1" value="1.6"></label><span class="readout"></span></div><div class="ml-plot" style="height:420px;"></div>';
+    const angle = el.querySelector(".angle");
+    const px = el.querySelector(".px");
+    const py = el.querySelector(".py");
+    const readout = el.querySelector(".readout");
+    const plot = el.querySelector(".ml-plot");
+    function draw(){
+      const a = parseFloat(angle.value)*Math.PI/180;
+      const u = [Math.cos(a), Math.sin(a)];
+      const y = [parseFloat(px.value), parseFloat(py.value)];
+      const dot = y[0]*u[0] + y[1]*u[1];
+      const proj = [dot*u[0], dot*u[1]];
+      const res = [y[0]-proj[0], y[1]-proj[1]];
+      const resnorm = Math.sqrt(res[0]*res[0]+res[1]*res[1]);
+      readout.textContent = `  residual norm: ${resnorm.toFixed(3)}`;
+      const lineX = [-4*u[0], 4*u[0]], lineY = [-4*u[1], 4*u[1]];
+      Plotly.react(plot, [
+        {x:lineX, y:lineY, mode:"lines", name:"model subspace"},
+        {x:[0,y[0]], y:[0,y[1]], mode:"lines+markers", name:"y"},
+        {x:[0,proj[0]], y:[0,proj[1]], mode:"lines+markers", name:"projection"},
+        {x:[proj[0],y[0]], y:[proj[1],y[1]], mode:"lines", name:"residual", line:{dash:"dot"}}
+      ], {
+        margin:{l:45,r:20,t:35,b:45},
+        title:"Projection and residual orthogonality",
+        xaxis:{title:"coordinate 1", range:[-3.5,3.5], zeroline:true},
+        yaxis:{title:"coordinate 2", range:[-3.5,3.5], scaleanchor:"x", scaleratio:1, zeroline:true},
+        font:{family:"system-ui, -apple-system, Segoe UI, sans-serif"}
+      }, {responsive:true});
+    }
+    [angle,px,py].forEach(v => v.addEventListener("input", draw));
+    draw();
+  });
+})();
+</script>
+
+### Questions to ask
+
+- When is the residual vector shortest?
+- Why is the residual perpendicular to the model subspace?
+- How does this picture generalize from a line in $\mathbb{R}^2$ to $\operatorname{Col}(X)\subseteq\mathbb{R}^n$?
+
+## Singular values and low-dimensional structure
+
+The singular value decomposition of a matrix $X\in\mathbb{R}^{n\times d}$ is
+
+$$
+X=U\Sigma V^T.
+$$
+
+Here:
+
+- the columns of $U$ are left singular vectors;
+- the columns of $V$ are right singular vectors;
+- $\Sigma$ contains nonnegative singular values;
+- large singular values indicate directions where the data have large variation.
+
+The SVD is the mathematical foundation of PCA, low-rank approximation, numerical least squares, and many embedding methods.
+
+The best rank-$k$ approximation in squared-error/Frobenius norm is obtained by keeping the top $k$ singular values:
+
+$$
+X_k=U_k\Sigma_kV_k^T.
+$$
+
+This will be studied in more detail in the PCA chapter.
+
+## Multivariable calculus for learning
+
+Training often means minimizing an objective function
+
+$$
+J(\theta):\mathbb{R}^d\to\mathbb{R}.
+$$
+
+The gradient is the vector of first partial derivatives:
+
+$$
+\nabla J(\theta)=
+\begin{bmatrix}
+\frac{\partial J}{\partial \theta_1}\\
+\frac{\partial J}{\partial \theta_2}\\
+\vdots\\
+\frac{\partial J}{\partial \theta_d}
+\end{bmatrix}.
+$$
+
+The Hessian is the matrix of second partial derivatives:
+
+$$
+H_J(\theta)=
+\begin{bmatrix}
+\frac{\partial^2 J}{\partial \theta_1\partial \theta_1} & \cdots & \frac{\partial^2 J}{\partial \theta_1\partial \theta_d}\\
+\vdots & \ddots & \vdots\\
+\frac{\partial^2 J}{\partial \theta_d\partial \theta_1} & \cdots & \frac{\partial^2 J}{\partial \theta_d\partial \theta_d}
+\end{bmatrix}.
+$$
+
+The gradient points in the direction of steepest increase. Therefore, gradient descent moves in the negative gradient direction:
+
+$$
+\theta_{t+1}=\theta_t-\alpha\nabla J(\theta_t),
+$$
+
+where $\alpha>0$ is the learning rate.
+
+## Taylor expansion and local approximation
+
+For a differentiable function $f:\mathbb{R}\to\mathbb{R}$,
+
+$$
+f(a+s)=f(a)+sf'(a)+\frac{1}{2}s^2f''(a)+\cdots.
+$$
+
+For a function $J:\mathbb{R}^d\to\mathbb{R}$,
+
+$$
+J(\theta+s)
+\approx
+J(\theta)+s^T\nabla J(\theta)+\frac{1}{2}s^TH_J(\theta)s.
+$$
+
+The first-order approximation explains why the negative gradient decreases the objective locally. If $s=-\alpha\nabla J(\theta)$, then for small $\alpha$,
+
+$$
+J(\theta+s)
+\approx
+J(\theta)-\alpha\|\nabla J(\theta)\|_2^2.
+$$
+
+The second-order approximation explains Newton's method:
+
+$$
+\theta_{t+1}=\theta_t-H_J(\theta_t)^{-1}\nabla J(\theta_t),
+$$
+
+when the Hessian is invertible and the local quadratic approximation is reliable.
+
+## Common gradients in machine learning
+
+### Squared norm
+
+Let
+
+$$
+f(\theta)=\|\theta\|_2^2=\theta^T\theta.
+$$
+
+Then
+
+$$
+\nabla f(\theta)=2\theta.
+$$
+
+If
+
+$$
+f(\theta)=\frac{1}{2}\|\theta\|_2^2,
+$$
+
+then
+
+$$
+\nabla f(\theta)=\theta.
+$$
+
+The factor $\frac{1}{2}$ is often inserted to simplify gradients.
+
+### Linear least squares
+
+Let
+
+$$
+J(\theta)=\frac{1}{2n}\|X\theta-y\|_2^2.
+$$
+
+Define the residual
+
+$$
+r(\theta)=X\theta-y.
+$$
+
+Then
+
+$$
+J(\theta)=\frac{1}{2n}r(\theta)^Tr(\theta),
+$$
+
+and
+
+$$
+\nabla J(\theta)=\frac{1}{n}X^T(X\theta-y).
+$$
+
+The Hessian is
+
+$$
+H_J(\theta)=\frac{1}{n}X^TX.
+$$
+
+Setting the gradient equal to zero gives
+
+$$
+X^T(X\theta-y)=0,
+$$
+
+which is the normal equation.
+
+### Logistic sigmoid derivative
+
+The sigmoid function is
+
+$$
+\sigma(z)=\frac{1}{1+e^{-z}}.
+$$
+
+Its derivative is
+
+$$
+\sigma'(z)=\sigma(z)(1-\sigma(z)).
+$$
+
+This identity will be used in logistic regression and neural networks.
+
+### Chain rule
+
+If
+
+$$
+J(\theta)=L(g(\theta)),
+$$
+
+then the derivative is computed by the chain rule. In vector form, if $g:\mathbb{R}^d\to\mathbb{R}^m$ and $L:\mathbb{R}^m\to\mathbb{R}$, then
+
+$$
+\nabla_\theta J(\theta)=Dg(\theta)^T\nabla L(g(\theta)).
+$$
+
+Backpropagation is an efficient repeated application of this principle through a computational graph.
+
+## Interactive example 3: gradient descent on a quadratic loss
+
+This interactive example shows how the learning rate changes the behavior of gradient descent on a convex quadratic function.
+
+<div id="ch03-gradient-demo" class="ml-interactive"></div>
+
+<script>
+(function(){
+  function ready(fn){ if(document.readyState !== "loading") fn(); else document.addEventListener("DOMContentLoaded", fn); }
+  ready(function(){
+    const el = document.getElementById("ch03-gradient-demo");
+    if(!el) return;
+    if(!window.Plotly){ el.innerHTML = "<p>Plotly.js did not load. Check the global Plotly header.</p>"; return; }
+    el.innerHTML = '<div class="ml-controls"><strong>Gradient descent:</strong> <label>learning rate <input class="lr" type="range" min="0.02" max="0.75" step="0.01" value="0.18"></label><span class="readout"></span></div><div class="ml-plot" style="height:430px;"></div>';
+    const lr = el.querySelector(".lr");
+    const readout = el.querySelector(".readout");
+    const plot = el.querySelector(".ml-plot");
+    function f(x,y){ return 0.5*(3*x*x + y*y); }
+    function grad(x,y){ return [3*x, y]; }
+    const gridX=[], gridY=[], gridZ=[];
+    for(let i=0;i<70;i++){
+      const x = -3 + 6*i/69;
+      const row=[];
+      gridX.push(x);
+      for(let j=0;j<70;j++){
+        const y = -3 + 6*j/69;
+        if(i===0) gridY.push(y);
+        row.push(f(x,y));
+      }
+      gridZ.push(row);
+    }
+    function draw(){
+      const alpha = parseFloat(lr.value);
+      let x=2.6, y=2.2;
+      const pathX=[x], pathY=[y], vals=[f(x,y)];
+      for(let t=0;t<18;t++){
+        const g = grad(x,y);
+        x = x - alpha*g[0];
+        y = y - alpha*g[1];
+        pathX.push(x); pathY.push(y); vals.push(f(x,y));
+      }
+      const finalVal = vals[vals.length-1];
+      readout.textContent = `  final objective after 18 steps: ${finalVal.toFixed(4)}`;
+      Plotly.react(plot, [
+        {x:gridX, y:gridY, z:gridZ, type:"contour", contours:{showlabels:false}, showscale:false, name:"objective"},
+        {x:pathX, y:pathY, mode:"lines+markers", name:"descent path"},
+        {x:[0], y:[0], mode:"markers", name:"minimum", marker:{size:10}}
+      ], {
+        margin:{l:45,r:20,t:35,b:45},
+        title:"Gradient descent path for J(theta) = 0.5(3 theta_1^2 + theta_2^2)",
+        xaxis:{title:"theta_1", range:[-3,3], zeroline:true},
+        yaxis:{title:"theta_2", range:[-3,3], scaleanchor:"x", scaleratio:1, zeroline:true},
+        font:{family:"system-ui, -apple-system, Segoe UI, sans-serif"}
+      }, {responsive:true});
+    }
+    lr.addEventListener("input", draw);
+    draw();
+  });
+})();
+</script>
+
+### Questions to ask
+
+- What happens when the learning rate is too small?
+- What happens when the learning rate is too large?
+- Why does the path move more quickly in the direction with larger curvature?
+
+## Probability and statistics for learning
+
+Machine learning is about performance on future data, so probability is unavoidable. We often assume that a new observation is sampled from an unknown distribution:
+
+$$
+(X,Y)\sim P_{X,Y}.
+$$
+
+The training samples are often idealized as independent copies:
+
+$$
+(X^{(i)},Y^{(i)})\overset{\text{i.i.d.}}{\sim}P_{X,Y},
+\qquad i=1,\dots,n.
+$$
+
+This is a simplifying assumption. It may fail for time series, spatial data, medical records with repeated patients, social networks, and many data-collection processes.
+
+### Expectation
+
+For a discrete random variable $Z$,
+
+$$
+E[Z]=\sum_z zP(Z=z).
+$$
+
+For a continuous random variable with density $p(z)$,
+
+$$
+E[Z]=\int_{-\infty}^{\infty} z p(z)\,dz.
+$$
+
+If $g$ is a function, then
+
+$$
+E[g(Z)] = \int_{-\infty}^{\infty} g(z)p(z)\,dz
+$$
+
+in the continuous case.
+
+### Variance and covariance
+
+Variance measures spread:
+
+$$
+\operatorname{Var}(Z)=E[(Z-E[Z])^2].
+$$
+
+For two random variables $Z_1$ and $Z_2$, covariance is
+
+$$
+\operatorname{Cov}(Z_1,Z_2)=E[(Z_1-E[Z_1])(Z_2-E[Z_2])].
+$$
+
+For a random vector $X\in\mathbb{R}^d$, the mean vector is
+
+$$
+\mu=E[X]\in\mathbb{R}^d,
+$$
+
+and the covariance matrix is
+
+$$
+\Sigma=E[(X-\mu)(X-\mu)^T]\in\mathbb{R}^{d\times d}.
+$$
+
+The entry $\Sigma_{jk}$ is the covariance between features $j$ and $k$.
+
+::: {.math-anchor}
+**Covariance matrix**
+
+$$
+\boxed{\Sigma=E[(X-\mu)(X-\mu)^T]}
+$$
+
+This matrix appears in Gaussian models, LDA/QDA, Mahalanobis distance, PCA, and uncertainty estimation.
+:::
+
+### Empirical mean and covariance
+
+Given observations $x^{(1)},\dots,x^{(n)}\in\mathbb{R}^d$, the sample mean is
+
+$$
+\bar{x}=\frac{1}{n}\sum_{i=1}^n x^{(i)}.
+$$
+
+The sample covariance matrix is commonly computed as
+
+$$
+S=\frac{1}{n-1}\sum_{i=1}^n (x^{(i)}-\bar{x})(x^{(i)}-\bar{x})^T.
+$$
+
+In matrix form, if $X_c$ is the centered data matrix, then
+
+$$
+S=\frac{1}{n-1}X_c^TX_c.
+$$
+
+## Likelihood and maximum likelihood
+
+A parametric probabilistic model specifies a distribution
+
+$$
+p_\theta(y\mid x).
+$$
+
+Given training data, the likelihood is
+
+$$
+L(\theta)=\prod_{i=1}^n p_\theta(y^{(i)}\mid x^{(i)}).
+$$
+
+The log-likelihood is
+
+$$
+\ell(\theta)=\sum_{i=1}^n \log p_\theta(y^{(i)}\mid x^{(i)}).
+$$
+
+Maximum likelihood estimation chooses
+
+$$
+\widehat{\theta}_{\text{MLE}}=\arg\max_\theta \ell(\theta).
+$$
+
+Many ML losses arise as negative log-likelihoods:
+
+$$
+J(\theta)=-\ell(\theta).
+$$
+
+For example, squared-error linear regression corresponds to Gaussian noise assumptions, and logistic cross-entropy corresponds to Bernoulli likelihood.
+
+## Risk, empirical risk, and generalization
+
+The population risk of a predictor $h$ under loss $L$ is
+
+$$
+R(h)=E[L(h(X),Y)].
+$$
+
+This is the quantity we truly care about, because it measures expected performance on future data. However, the distribution of $(X,Y)$ is unknown, so we approximate the risk by the empirical risk:
+
+$$
+\widehat{R}_n(h)=\frac{1}{n}\sum_{i=1}^n L(h(x^{(i)}),y^{(i)}).
+$$
+
+Empirical risk minimization chooses
+
+$$
+\widehat{h}=\arg\min_{h\in\mathcal{H}}\widehat{R}_n(h).
+$$
+
+Here $\mathcal{H}$ is the model class, such as all linear functions, all logistic regression models, all neural networks of a given architecture, or all trees of a given depth.
+
+::: {.callout-note}
+The difference between training performance and future performance is the central question of statistical learning theory. Cross-validation, regularization, PAC learning, VC dimension, and bias-variance analysis all address this gap from different viewpoints.
+:::
+
+## Convexity and why it matters
+
+A function $J:\mathbb{R}^d\to\mathbb{R}$ is convex if
+
+$$
+J(tx+(1-t)z)\leq tJ(x)+(1-t)J(z)
+$$
+
+for all $x,z\in\mathbb{R}^d$ and $0\leq t\leq 1$.
+
+Convexity matters because local minima are global minima. Linear regression with squared error is convex. Logistic regression with cross-entropy is convex in its parameters. Neural-network training is generally nonconvex, because the parameters interact through compositions of nonlinear layers.
+
+For a twice-differentiable function, convexity is connected to the Hessian:
+
+$$
+H_J(\theta)\succeq 0
+\quad\text{for all }\theta.
+$$
+
+The notation $H_J(\theta)\succeq 0$ means the Hessian is positive semidefinite.
+
+## Python example 1: shape checks and matrix products
+
+```{python}
+#| label: ch03-python-shape-checks
+#| code-fold: true
+#| fig-cap: "Checking dimensions for a design matrix, parameter vector, and predictions."
+
+import numpy as np
+
+# n = 4 observations, d = 3 features
+X = np.array([
+    [1.0, 2.0, 0.5],
+    [1.0, 3.0, 1.0],
+    [1.0, 5.0, 1.5],
+    [1.0, 7.0, 2.0]
+])
+
+theta = np.array([10.0, 2.0, -1.0])
+yhat = X @ theta
+
+print("X shape:", X.shape)
+print("theta shape:", theta.shape)
+print("yhat shape:", yhat.shape)
+print("predictions:", yhat)
+
+# Gram matrix
+G = X.T @ X
+print("X.T @ X shape:", G.shape)
+print(G)
+```
+
+### What to notice
+
+The product $X\theta$ is defined because the number of columns of $X$ equals the length of $\theta$. The product $X^TX$ is a $d\times d$ matrix because it compares feature columns with feature columns.
+
+## Python example 2: norms, distances, and cosine similarity
+
+```{python}
+#| label: ch03-python-norms-distances
+#| code-fold: true
+#| fig-cap: "Computing norms, distances, and cosine similarity with NumPy."
+
+import numpy as np
+
+x = np.array([3.0, 4.0, 0.0])
+z = np.array([1.0, 2.0, 2.0])
+
+l1 = np.linalg.norm(x, ord=1)
+l2 = np.linalg.norm(x, ord=2)
+linf = np.linalg.norm(x, ord=np.inf)
+
+distance = np.linalg.norm(x - z, ord=2)
+cosine = (x @ z) / (np.linalg.norm(x) * np.linalg.norm(z))
+
+print("x:", x)
+print("z:", z)
+print("||x||_1:", l1)
+print("||x||_2:", l2)
+print("||x||_infinity:", linf)
+print("Euclidean distance ||x-z||_2:", round(distance, 4))
+print("cosine similarity:", round(cosine, 4))
+```
+
+### What to notice
+
+Two vectors can be close in angle but far in magnitude. Cosine similarity focuses on direction, while Euclidean distance is sensitive to scale.
+
+## Python example 3: least-squares projection
+
+```{python}
+#| label: ch03-python-least-squares-projection
+#| code-fold: true
+#| fig-cap: "Least squares as projection onto the column space of a design matrix."
+
+import numpy as np
+
+# Four observations, two columns: intercept and one feature.
+X = np.array([
+    [1.0, 0.0],
+    [1.0, 1.0],
+    [1.0, 2.0],
+    [1.0, 3.0]
+])
+
+y = np.array([1.0, 2.2, 2.8, 4.1])
+
+# Least-squares solution.
+theta_hat = np.linalg.lstsq(X, y, rcond=None)[0]
+y_hat = X @ theta_hat
+residual = y - y_hat
+
+print("theta_hat:", theta_hat.round(4))
+print("y_hat:", y_hat.round(4))
+print("residual:", residual.round(4))
+print("X.T @ residual:", (X.T @ residual).round(10))
+```
+
+### What to notice
+
+The vector `X.T @ residual` is numerically zero. This confirms the orthogonality condition
+
+$$
+X^T(y-X\widehat{\theta})=0.
+$$
+
+## Python example 4: finite differences and analytic gradients
+
+A finite-difference approximation is useful for checking gradients:
+
+$$
+\frac{\partial J}{\partial \theta_j}(\theta)
+\approx
+\frac{J(\theta+he_j)-J(\theta-he_j)}{2h}.
+$$
+
+```{python}
+#| label: ch03-python-gradient-check
+#| code-fold: true
+#| fig-cap: "Checking an analytic gradient with finite differences."
+
+import numpy as np
+
+rng = np.random.default_rng(7243)
+n, d = 8, 3
+X = rng.normal(size=(n, d))
+y = rng.normal(size=n)
+theta = rng.normal(size=d)
+
+def J(theta):
+    r = X @ theta - y
+    return 0.5 / n * (r @ r)
+
+def grad_J(theta):
+    return (X.T @ (X @ theta - y)) / n
+
+def finite_difference_grad(theta, h=1e-5):
+    g = np.zeros_like(theta)
+    for j in range(len(theta)):
+        e = np.zeros_like(theta)
+        e[j] = 1.0
+        g[j] = (J(theta + h * e) - J(theta - h * e)) / (2 * h)
+    return g
+
+analytic = grad_J(theta)
+numeric = finite_difference_grad(theta)
+
+print("analytic gradient:", analytic.round(6))
+print("finite difference:", numeric.round(6))
+print("difference norm:", np.linalg.norm(analytic - numeric))
+```
+
+### What to notice
+
+Finite differences are not the main training method. They are too slow for large models. But they are a valuable debugging tool for checking whether a derived or coded gradient is correct.
+
+## Python example 5: covariance matrices and correlated features
+
+```{python}
+#| label: ch03-python-covariance
+#| code-fold: true
+#| fig-cap: "Sample covariance reveals feature scale and correlation."
+
+import numpy as np
+import matplotlib.pyplot as plt
+
+rng = np.random.default_rng(2026)
+n = 200
+
+# Construct correlated two-dimensional data.
+z1 = rng.normal(size=n)
+z2 = 0.8 * z1 + 0.6 * rng.normal(size=n)
+X = np.column_stack([z1, z2])
+
+mean = X.mean(axis=0)
+X_centered = X - mean
+S = X_centered.T @ X_centered / (n - 1)
+
+print("sample mean:", mean.round(4))
+print("sample covariance matrix:")
+print(S.round(4))
+
+plt.figure(figsize=(5.5, 5))
+plt.scatter(X[:, 0], X[:, 1], alpha=0.75)
+plt.axhline(0, linewidth=1)
+plt.axvline(0, linewidth=1)
+plt.xlabel("feature 1")
+plt.ylabel("feature 2")
+plt.title("Correlated features")
+plt.show()
+```
+
+### What to notice
+
+The off-diagonal entries of the covariance matrix measure how two features vary together. PCA will use this information to find directions of maximal variance.
+
+## Python example 6: SVD and a low-rank approximation
+
+```{python}
+#| label: ch03-python-svd-low-rank
+#| code-fold: true
+#| fig-cap: "A low-rank approximation keeps the largest singular values."
+
+import numpy as np
+
+rng = np.random.default_rng(123)
+
+# Build a matrix with an underlying rank-2 structure plus noise.
+n, d = 40, 15
+A = rng.normal(size=(n, 2))
+B = rng.normal(size=(2, d))
+X = A @ B + 0.15 * rng.normal(size=(n, d))
+
+U, singular_values, Vt = np.linalg.svd(X, full_matrices=False)
+
+print("first six singular values:")
+print(singular_values[:6].round(3))
+
+for k in [1, 2, 5]:
+    Xk = U[:, :k] @ np.diag(singular_values[:k]) @ Vt[:k, :]
+    rel_error = np.linalg.norm(X - Xk, ord="fro") / np.linalg.norm(X, ord="fro")
+    print(f"rank-{k} relative approximation error:", round(rel_error, 4))
+```
+
+### What to notice
+
+The first few singular values dominate because the data were generated from an approximately low-rank structure. PCA and many representation-learning methods search for this kind of hidden low-dimensional structure.
+
+## A compact dictionary of notation
+
+| Symbol | Meaning | Typical shape |
+|---|---|---|
+| $n$ | number of observations | scalar |
+| $d$ | number of features | scalar |
+| $x^{(i)}$ | feature vector for observation $i$ | $d\times 1$ |
+| $X$ | design/data matrix | $n\times d$ |
+| $y$ | response vector | $n\times 1$ |
+| $\theta$ | parameter vector | $d\times 1$ |
+| $\widehat{y}$ | prediction vector | $n\times 1$ |
+| $J(\theta)$ | objective/loss function | scalar |
+| $\nabla J(\theta)$ | gradient | $d\times 1$ |
+| $H_J(\theta)$ | Hessian | $d\times d$ |
+| $\mu$ | mean vector | $d\times 1$ |
+| $\Sigma$ | covariance matrix | $d\times d$ |
+| $\mathcal{H}$ | model class | set of functions |
+| $R(h)$ | population risk | scalar |
+| $\widehat{R}_n(h)$ | empirical risk | scalar |
+
+## Common mathematical mistakes
+
+::: {.ml-card-grid}
+::: {.ml-card}
+**Shape mismatch**
+
+Writing $\theta X$ instead of $X\theta$, or mixing row and column conventions.
+:::
+
+::: {.ml-card}
+**Confusing data and parameters**
+
+The data $X,y$ are observed. The parameter $\theta$ is learned.
+:::
+
+::: {.ml-card}
+**Ignoring intercepts**
+
+A model without an intercept may force predictions through the origin.
+:::
+
+::: {.ml-card}
+**Using training loss as future risk**
+
+Small empirical risk does not automatically imply small population risk.
+:::
+
+::: {.ml-card}
+**Mistaking correlation for causation**
+
+Covariance describes association, not causal effect.
+:::
+
+::: {.ml-card}
+**Trusting gradients without checking**
+
+A wrong gradient can produce code that runs but trains the wrong model.
+:::
+:::
+
+## AI-assisted learning component
+
+AI tools can be very helpful for mathematical review, but they should be used as derivation assistants, not as answer authorities. For this chapter, the best use of AI is to ask for dimension checks, alternate explanations, small numerical examples, and gradient verification strategies.
+
+### Good uses of AI
+
+- Ask for a dimension check of a matrix expression.
+- Ask for a small numerical example of a projection.
+- Ask for a step-by-step derivation of a gradient.
+- Ask for a finite-difference gradient check.
+- Ask for a plain-language explanation of population risk vs empirical risk.
+
+### Dangerous uses of AI
+
+- Accepting a gradient formula without checking dimensions.
+- Accepting a matrix inverse formula when the matrix may be singular.
+- Letting AI switch between row-vector and column-vector conventions without noticing.
+- Letting AI claim that training error is the same as generalization error.
+- Letting AI explain PCA, covariance, or likelihood using invented assumptions.
+
+::: {.ai-box}
+**Prompt pattern: dimension check**
+
+> I use the convention $X\in\mathbb{R}^{n\times d}$, $y\in\mathbb{R}^n$, and $\theta\in\mathbb{R}^d$. Check the dimensions of $X\theta$, $X^TX$, $X^Ty$, and $X^T(X\theta-y)$. Then explain which of these objects are data-dependent and which are parameters.
+:::
+
+::: {.ai-box}
+**Prompt pattern: gradient derivation**
+
+> Derive the gradient of $J(\theta)=\frac{1}{2n}\|X\theta-y\|_2^2$ using the residual $r=X\theta-y$. Do not skip the shape check. After the derivation, give a NumPy finite-difference test.
+:::
+
+::: {.ai-box}
+**Prompt pattern: projection explanation**
+
+> Explain why the least-squares residual $r=y-X\widehat{\theta}$ is orthogonal to the column space of $X$. Give a geometric explanation and then derive the normal equations.
+:::
+
+::: {.ai-box}
+**Prompt pattern: probability interpretation**
+
+> Explain the difference between empirical risk $\widehat{R}_n(h)$ and population risk $R(h)=E[L(h(X),Y)]$. Give one reason why a model can have small empirical risk but large population risk.
+:::
+
+### AI verification rule
+
+For every AI-generated mathematical answer, verify:
+
+1. **Shape:** Are all matrix products defined?
+2. **Limit case:** Does the formula work for a small example such as $n=3,d=2$?
+3. **Numerical check:** Can you test the formula in NumPy?
+4. **Interpretation:** Does the result match the ML meaning of data, parameters, loss, or prediction?
+
+## Mini case studies
+
+### Case study 1: linear regression
+
+The model is
+
+$$
+h_\theta(x)=\theta^Tx.
+$$
+
+For all observations,
+
+$$
+\widehat{y}=X\theta.
+$$
+
+The squared-error objective is
+
+$$
+J(\theta)=\frac{1}{2n}\|X\theta-y\|_2^2.
+$$
+
+The gradient is
+
+$$
+\nabla J(\theta)=\frac{1}{n}X^T(X\theta-y).
+$$
+
+The minimizer satisfies
+
+$$
+X^T(X\widehat{\theta}-y)=0.
+$$
+
+This single example uses linear algebra, geometry, calculus, and probability.
+
+### Case study 2: logistic regression
+
+The score is linear:
+
+$$
+z=\theta^Tx.
+$$
+
+The probability is nonlinear:
+
+$$
+P(Y=1\mid X=x)=\sigma(\theta^Tx).
+$$
+
+The model is linear in the decision boundary but probabilistic in the output. Its training objective comes from Bernoulli negative log-likelihood.
+
+### Case study 3: neural networks
+
+A feedforward neural network is a composition:
+
+$$
+h_\Theta(x)=F_L\circ A_L\circ \cdots \circ F_2\circ A_2\circ F_1\circ A_1(x),
+$$
+
+where $A_\ell$ are affine maps and $F_\ell$ are nonlinear activation maps. Backpropagation computes gradients through this composition using the chain rule.
+
+### Case study 4: PCA
+
+A centered data matrix $X_c$ has covariance matrix
+
+$$
+S=\frac{1}{n-1}X_c^TX_c.
+$$
+
+PCA finds directions of maximal variance by studying eigenvectors of $S$ or singular vectors of $X_c$.
+
+## Lab connection
+
+Lab notebook: [`chapter-03-math-review.ipynb`](../labs/chapter-03-math-review.ipynb)
+
+The lab should ask students to:
+
+1. check shapes for common ML matrix expressions;
+2. compute norms, distances, and cosine similarities;
+3. implement least-squares projection;
+4. verify a gradient using finite differences;
+5. compute a covariance matrix;
+6. run a small SVD experiment;
+7. write one AI prompt and verify the response numerically.
+
+## Exercises
+
+### Conceptual exercises
+
+1. Explain why $X\theta$ has one entry per observation when $X\in\mathbb{R}^{n\times d}$ and $\theta\in\mathbb{R}^d$.
+
+2. Explain the difference between a feature vector, a parameter vector, and a gradient vector.
+
+3. Why is the residual vector in least squares orthogonal to the column space of $X$?
+
+4. Explain why cosine similarity and Euclidean distance can rank pairs of vectors differently.
+
+5. Give an example where the i.i.d. assumption is not reasonable.
+
+6. Explain the difference between empirical risk and population risk.
+
+7. Why is convexity useful for optimization?
+
+8. Why is finite-difference differentiation useful for debugging but not usually used for training large neural networks?
+
+### Mathematical exercises
+
+9. Let
+
+   $$
+   X=
+   \begin{bmatrix}
+   1 & 2\\
+   1 & 4\\
+   1 & 5
+   \end{bmatrix},
+   \qquad
+   \theta=
+   \begin{bmatrix}
+   3\\
+   -1
+   \end{bmatrix}.
+   $$
+
+   Compute $X\theta$.
+
+10. For $x=(1,-2,3)^T$, compute $\|x\|_1$, $\|x\|_2$, and $\|x\|_\infty$.
+
+11. Let $x=(1,2)^T$ and $z=(3,1)^T$. Compute $x^Tz$, $\|x\|_2$, $\|z\|_2$, and the cosine similarity.
+
+12. Let
+
+   $$
+   X=\begin{bmatrix}1&0\\1&1\\1&2\end{bmatrix}.
+   $$
+
+   Compute $X^TX$ and state its shape.
+
+13. Derive the gradient of
+
+   $$
+   J(\theta)=\frac{1}{2}\|A\theta-b\|_2^2.
+   $$
+
+14. Let
+
+   $$
+   \sigma(z)=\frac{1}{1+e^{-z}}.
+   $$
+
+   Show that $\sigma'(z)=\sigma(z)(1-\sigma(z))$.
+
+15. Suppose $X\in\mathbb{R}^{100\times 5}$. What are the shapes of $X^TX$, $X^Ty$, and $X(X^TX)^{-1}X^T$?
+
+16. Let $X_1$ and $X_2$ be two random variables. Write the definition of $\operatorname{Cov}(X_1,X_2)$.
+
+17. Let $h$ be a predictor and $L$ a loss function. Write the formula for population risk and empirical risk.
+
+### Python exercises
+
+18. Create a random matrix $X\in\mathbb{R}^{6\times 3}$ and vector $\theta\in\mathbb{R}^3$. Compute $X\theta$ and print all shapes.
+
+19. Write a function that computes Euclidean distance between two vectors without using `np.linalg.norm`. Compare with NumPy.
+
+20. Generate two correlated features and compute the sample covariance matrix.
+
+21. Implement the objective
+
+   $$
+   J(\theta)=\frac{1}{2n}\|X\theta-y\|_2^2.
+   $$
+
+   Then implement its gradient.
+
+22. Write a finite-difference gradient checker for Exercise 21.
+
+23. Use `np.linalg.lstsq` to solve a small least-squares problem. Verify that $X^T(y-X\widehat{\theta})$ is approximately zero.
+
+24. Compute the SVD of a random matrix and reconstruct the matrix from $U\Sigma V^T$. Check the reconstruction error.
+
+25. Implement five steps of gradient descent for a quadratic function and print the objective values.
+
+### AI verification exercises
+
+26. Ask an AI tool to derive the gradient of squared-error loss. Check whether it includes the factor $1/n$ or $1/(2n)$ consistently.
+
+27. Ask an AI tool to explain least squares as projection. Verify whether it correctly states residual orthogonality.
+
+28. Ask an AI tool for the shapes of $X^TX$, $X^Ty$, and $X\theta$ under the convention $X\in\mathbb{R}^{n\times d}$. Identify any convention mismatch.
+
+29. Ask an AI tool to explain covariance and correlation. Then give a numerical example where covariance is positive, negative, and approximately zero.
+
+30. Ask an AI tool to generate a finite-difference gradient checker. Run it on a small problem and report whether it works.
+
+## Project connection
+
+For every final project, students should maintain a **mathematical model sheet**. The sheet should contain:
+
+1. the shape of each data object;
+2. the model function $h_\theta$ or $h_\Theta$;
+3. the loss function or likelihood;
+4. the optimization method;
+5. the evaluation metric;
+6. one baseline model;
+7. one dimension check;
+8. one sanity-check experiment.
+
+For CNN projects, the sheet should include image tensor shapes, batch size, channel convention, output classes, and loss. For sequence projects, it should include sequence length, input dimension, hidden-state dimension, and prediction target.
+
+## Chapter summary
+
+This chapter reviewed the core mathematics that will support the rest of the course:
+
+$$
+\text{linear algebra} + \text{calculus} + \text{probability} + \text{optimization}
+\quad \Longrightarrow \quad
+\text{machine learning theory and algorithms}.
+$$
+
+The most important habits are:
+
+- check dimensions before trusting formulas;
+- interpret matrices geometrically when possible;
+- connect gradients to objective functions;
+- distinguish empirical quantities from population quantities;
+- verify symbolic derivations with numerical examples;
+- use AI tools for checking, not replacing, mathematical reasoning.
+
+In the next chapter, these tools become concrete in the first major supervised-learning model: linear regression.
+
+## Further reading
+
+Good references for this chapter include @strang2019linear, @james2021islr, @hastie2009esl, @bishop2006prml, @murphy2012mlpp, and @shalev2014understanding.

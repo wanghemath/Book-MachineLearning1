@@ -1,0 +1,94 @@
+project:
+  type: book
+  output-dir: docs
+
+book:
+  title: "MATH 7243 Machine Learning and Statistical Learning Theory I"
+  subtitle: "A Modern Interactive Introduction for Applied Mathematics Students"
+  author: "He Wang"
+  date: today
+  search: true
+  repo-url: https://github.com/wanghemath/MATH7243-Interactive-ML-Book
+  repo-actions: [edit, issue]
+  chapters:
+    - index.qmd
+    - introduction.qmd
+    - part: "Part I. Foundations and the Machine Learning Workflow"
+      chapters:
+        - chapters/chapter-01-what-is-machine-learning.qmd
+        - chapters/chapter-02-data-features-labels-prediction-problems.qmd
+        - chapters/chapter-03-mathematical-toolkit-for-ml.qmd
+    - part: "Part II. Linear Methods for Regression and Classification"
+      chapters:
+        - chapters/chapter-04-linear-regression-first-supervised-model.qmd
+        - chapters/chapter-05-least-squares-matrix-calculus-geometry.qmd
+        - chapters/chapter-06-linear-regression-assumptions-diagnostics.qmd
+        - chapters/chapter-07-regularized-linear-regression.qmd
+        - chapters/chapter-08-logistic-regression-linear-classification.qmd
+        - chapters/chapter-09-softmax-regression-multiclass-linear-classifiers.qmd
+        - chapters/chapter-10-generative-linear-classifiers-gda-lda-qda.qmd
+    - part: "Part III. Evaluation, Optimization, and Generalization"
+      chapters:
+        - chapters/chapter-11-classification-metrics-model-evaluation.qmd
+        - chapters/chapter-12-gradient-descent-sgd-newton.qmd
+        - chapters/chapter-13-resampling-cross-validation-bias-variance.qmd
+    - part: "Part IV. Neural Networks, CNNs, Sequence Models, and Modern AI"
+      chapters:
+        - chapters/chapter-14-perceptron-artificial-neural-networks.qmd
+        - chapters/chapter-15-backpropagation-automatic-differentiation.qmd
+        - chapters/chapter-16-convolutional-neural-networks.qmd
+        - chapters/chapter-17-cnn-project-starter-transfer-learning.qmd
+        - chapters/chapter-18-recurrent-neural-networks-lstm-gru-sequence-models.qmd
+        - chapters/chapter-19-transformers-attention-foundation-models-ai-assisted-ml.qmd
+    - part: "Part V. Classical Nonlinear Supervised Methods"
+      chapters:
+        - chapters/chapter-20-naive-bayes-text-classification.qmd
+        - chapters/chapter-21-k-nearest-neighbors.qmd
+        - chapters/chapter-22-tree-methods-random-forests-boosting.qmd
+        - chapters/chapter-23-support-vector-machines-kernel-methods.qmd
+    - part: "Part VI. Unsupervised Learning and Latent Structure"
+      chapters:
+        - chapters/chapter-24-pca-dimension-reduction.qmd
+        - chapters/chapter-25-clustering.qmd
+        - chapters/chapter-26-gaussian-mixture-models-em.qmd
+        - chapters/chapter-27-spectral-clustering-graph-based-learning.qmd
+    - part: "Part VII. Learning Theory and Final Project Communication"
+      chapters:
+        - chapters/chapter-28-pac-vc-no-free-lunch-final-project-communication.qmd
+    - labs-summary.qmd
+    - interactive-htmls-summary.qmd
+    - project-guide.qmd
+    - references.qmd
+
+bibliography: references.bib
+
+format:
+  html:
+    theme:
+      light: cosmo
+      dark: darkly
+    toc: true
+    grid:
+      sidebar-width: 260px
+      body-width: 1200px
+      margin-width: 260px
+      gutter-width: 0.6rem
+    toc-depth: 3
+    number-sections: true
+    code-fold: true
+    code-summary: "Show code"
+    code-tools: true
+    html-math-method: mathjax
+    include-in-header:
+      - assets/html/plotly-header.html
+    css: assets/css/mlbook.css
+execute:
+  freeze: auto
+  warning: false
+  message: false
+
+resources:
+  - assets/
+  - labs/
+  - datasets/
+  - project/

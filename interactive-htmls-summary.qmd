@@ -1,0 +1,133 @@
+---
+title: "Interactive HTML Examples"
+---
+
+# Interactive HTML Examples {-}
+
+This page summarizes the interactive examples embedded throughout **MATH 7243 Machine Learning and Statistical Learning Theory I**. Each chapter page contains its own Plotly-based modules, while Plotly.js is loaded only once through the global Quarto header file:
+
+```text
+assets/html/plotly-header.html
+```
+
+The links below point to the chapter source pages. After `quarto render`, Quarto converts these `.qmd` links to the corresponding rendered HTML pages in the book site.
+
+## How to use the interactive examples
+
+For students, the interactive examples are designed to be used before the Python lab. First change sliders and parameters in the browser, then reproduce the behavior in the corresponding lab notebook. For instructors, these modules can be used as short in-class demonstrations before the mathematical derivation or after the theorem as a visual check.
+
+Recommended pattern:
+
+1. **Observe.** Move the controls and describe what changes.
+2. **Predict.** Before changing a parameter, predict what the graph should do.
+3. **Explain.** Connect the visual change to a formula, loss function, probability model, or algorithm.
+4. **Reproduce.** Open the Python lab and rebuild the same idea with code.
+
+## GitHub and rendered book links
+
+- GitHub repository: [https://github.com/wanghemath/Book-MachineLearning1](https://github.com/wanghemath/Book-MachineLearning1)
+- Expected GitHub Pages site after deployment: [https://wanghemath.github.io/Book-MachineLearning1/](https://wanghemath.github.io/Book-MachineLearning1/)
+- Python labs summary: [Labs Summary](labs-summary.qmd)
+- Final project guide: [Project Guide](project-guide.qmd)
+
+## Interactive examples by chapter
+
+### Part I. Foundations and the Machine Learning Workflow
+
+| Chapter | Chapter page | Interactive examples | Main purpose |
+|---:|---|---|---|
+| 1 | [What Is Machine Learning?](chapters/chapter-01-what-is-machine-learning.qmd) | 1. ML pipeline: data, model, loss, optimization, prediction<br>2. Parameters and loss: change model parameters and observe empirical loss | Introduces learning as an optimization-and-generalization workflow. |
+| 2 | [Data, Features, Labels, and Prediction Problems](chapters/chapter-02-data-features-labels-prediction-problems.qmd) | 1. Train/test split: compare training data and held-out data<br>2. Feature scaling: see how scale changes geometry and optimization<br>3. Data, features, model, prediction: connect raw data to model input | Builds the data matrix viewpoint used throughout the course. |
+| 3 | [Mathematical Toolkit for ML](chapters/chapter-03-mathematical-toolkit-for-ml.qmd) | 1. Norm geometry: compare distance/norm behavior<br>2. Projection onto a line: geometric least-squares intuition<br>3. Gradient descent on a quadratic loss: optimization path on contours | Reviews the linear algebra and calculus behind later models. |
+
+### Part II. Linear Methods for Regression and Classification
+
+| Chapter | Chapter page | Interactive examples | Main purpose |
+|---:|---|---|---|
+| 4 | [Linear Regression: The First Supervised Model](chapters/chapter-04-linear-regression-first-supervised-model.qmd) | 1. Fitting a line: slope/intercept and residuals<br>2. RSS surface: loss as a function of parameters<br>3. Multiple regression as a plane: two-feature linear prediction | Uses an interpretable first model to introduce supervised learning. |
+| 5 | [Least Squares, Matrix Calculus, and Geometry](chapters/chapter-05-least-squares-matrix-calculus-geometry.qmd) | 1. Projection geometry: fitted vector as projection onto a column space<br>2. Quadratic loss surface and gradient: normal equations visually<br>3. Collinearity and coefficient instability: rank/conditioning intuition | Connects normal equations, projections, gradients, and numerical stability. |
+| 6 | [Linear Regression Assumptions and Diagnostics](chapters/chapter-06-linear-regression-assumptions-diagnostics.qmd) | 1. Nonlinearity and residual patterns<br>2. Heteroscedasticity and changing variance<br>3. Residual distribution and Q-Q behavior | Shows how assumptions appear in diagnostic plots. |
+| 7 | [Regularized Linear Regression](chapters/chapter-07-regularized-linear-regression.qmd) | 1. Polynomial overfitting and ridge shrinkage<br>2. Ridge versus LASSO geometry<br>3. Ridge shrinkage factors through the SVD view | Shows regularization as complexity control. |
+| 8 | [Logistic Regression: Linear Classification](chapters/chapter-08-logistic-regression-linear-classification.qmd) | 1. Sigmoid and threshold<br>2. Linear decision boundary in two dimensions<br>3. Cross-entropy and gradient descent | Introduces probabilistic linear classification. |
+| 9 | [Softmax Regression and Multiclass Linear Classifiers](chapters/chapter-09-softmax-regression-multiclass-linear-classifiers.qmd) | 1. Softmax probabilities from three logits<br>2. Multiclass linear decision regions<br>3. Cross-entropy for one observation | Extends logistic regression to multiclass classification and neural-network output layers. |
+| 10 | [Generative Linear Classifiers: GDA, LDA, and QDA](chapters/chapter-10-generative-linear-classifiers-gda-lda-qda.qmd) | 1. Prior, likelihood, and posterior<br>2. LDA versus QDA boundaries<br>3. Covariance geometry and Mahalanobis distance | Contrasts discriminative and generative classification. |
+
+### Part III. Evaluation, Optimization, and Generalization
+
+| Chapter | Chapter page | Interactive examples | Main purpose |
+|---:|---|---|---|
+| 11 | [Classification Metrics and Model Evaluation](chapters/chapter-11-classification-metrics-model-evaluation.qmd) | 1. Threshold and confusion matrix<br>2. ROC and precision-recall curves<br>3. Why accuracy can be misleading | Makes model evaluation interactive before students compare many classifiers. |
+| 12 | [Gradient Descent, SGD, and Newton’s Method](chapters/chapter-12-gradient-descent-sgd-newton.qmd) | 1. Taylor approximation and local descent<br>2. Conditioning and gradient descent paths<br>3. Batch size and noisy descent | Shows how optimization behavior changes with curvature, scaling, and stochasticity. |
+| 13 | [Resampling, Cross-Validation, and Bias–Variance](chapters/chapter-13-resampling-cross-validation-bias-variance.qmd) | 1. Bias--variance and polynomial degree<br>2. How K-fold cross-validation rotates validation sets<br>3. Bootstrap distribution of the sample mean | Connects model complexity, data splitting, and uncertainty. |
+
+### Part IV. Neural Networks, CNNs, Sequence Models, and Modern AI
+
+| Chapter | Chapter page | Interactive examples | Main purpose |
+|---:|---|---|---|
+| 14 | [Perceptron and Artificial Neural Networks](chapters/chapter-14-perceptron-artificial-neural-networks.qmd) | 1. Perceptron decision boundary<br>2. Activation functions<br>3. One-hidden-layer network as learned features | Introduces neural networks early enough for CNN-based projects. |
+| 15 | [Backpropagation and Automatic Differentiation](chapters/chapter-15-backpropagation-automatic-differentiation.qmd) | 1. Scalar computational graph<br>2. Activation derivatives<br>3. Gradient flow through depth | Makes the chain rule, autodiff, and gradient flow visible. |
+| 16 | [Convolutional Neural Networks](chapters/chapter-16-convolutional-neural-networks.qmd) | 1. Convolution filters<br>2. Convolution output-size calculator<br>3. CNN shape and parameter count | Prepares students for image-based final projects. |
+| 17 | [CNN Project Starter and Transfer Learning](chapters/chapter-17-cnn-project-starter-transfer-learning.qmd) | 1. Dataset split and leakage<br>2. Trainable parameter count<br>3. Fine-tuning and overfitting | Turns CNN theory into a project-ready workflow. |
+| 18 | [Recurrent Neural Networks, LSTM, GRU, and Sequence Models](chapters/chapter-18-recurrent-neural-networks-lstm-gru-sequence-models.qmd) | 1. Hidden-state recurrence<br>2. Gradient products through time<br>3. LSTM cell memory | Shows sequence models for time series, text, and language. |
+| 19 | [Transformers, Attention, Foundation Models, and AI-Assisted ML](chapters/chapter-19-transformers-attention-foundation-models-ai-assisted-ml.qmd) | 1. Attention weights<br>2. Positional encoding<br>3. Causal mask | Connects sequence modeling to modern foundation models and responsible AI use. |
+
+### Part V. Classical Nonlinear Supervised Methods
+
+| Chapter | Chapter page | Interactive examples | Main purpose |
+|---:|---|---|---|
+| 20 | [Naive Bayes and Text Classification](chapters/chapter-20-naive-bayes-text-classification.qmd) | 1. Bag-of-words vectorization<br>2. Laplace smoothing<br>3. Word evidence and classification | Gives a fast probabilistic baseline for text data. |
+| 21 | [k-Nearest Neighbors](chapters/chapter-21-k-nearest-neighbors.qmd) | 1. k-NN decision boundaries<br>2. Regression smoothing<br>3. Curse of dimensionality | Shows local nonparametric prediction and the importance of distance. |
+| 22 | [Tree Methods, Random Forests, and Boosting](chapters/chapter-22-tree-methods-random-forests-boosting.qmd) | 1. A regression-tree split<br>2. Impurity curves<br>3. Averaging noisy trees | Shows recursive partitioning, impurity, and ensemble averaging. |
+| 23 | [Support Vector Machines and Kernel Methods](chapters/chapter-23-support-vector-machines-kernel-methods.qmd) | 1. Hyperplane, margin, and support vectors<br>2. Hinge loss<br>3. RBF kernel locality | Visualizes margin methods and the kernel trick. |
+
+### Part VI. Unsupervised Learning and Latent Structure
+
+| Chapter | Chapter page | Interactive examples | Main purpose |
+|---:|---|---|---|
+| 24 | [PCA and Dimension Reduction](chapters/chapter-24-pca-dimension-reduction.qmd) | 1. Rotating a two-dimensional data cloud<br>2. Explained variance and reconstruction error<br>3. Image-style compression | Shows PCA as projection, variance maximization, and low-rank approximation. |
+| 25 | [Clustering](chapters/chapter-25-clustering.qmd) | 1. K-means and the choice of K<br>2. Elbow curve and silhouette score<br>3. Density and DBSCAN intuition | Compares centroid, hierarchical, and density-based clustering intuition. |
+| 26 | [Gaussian Mixture Models and EM](chapters/chapter-26-gaussian-mixture-models-em.qmd) | 1. One-dimensional Gaussian mixtures<br>2. Responsibility surface<br>3. EM iterations in two dimensions | Makes latent responsibilities and EM updates visible. |
+| 27 | [Spectral Clustering and Graph-Based Learning](chapters/chapter-27-spectral-clustering-graph-based-learning.qmd) | 1. Building a similarity graph<br>2. Weak bridge and the Fiedler vector<br>3. Spectral embedding intuition | Connects clustering to graph Laplacians and eigenvectors. |
+
+### Part VII. Learning Theory and Final Project Communication
+
+| Chapter | Chapter page | Interactive examples | Main purpose |
+|---:|---|---|---|
+| 28 | [PAC Learning, VC Dimension, No Free Lunch, and Final Project Communication](chapters/chapter-28-pac-vc-no-free-lunch-final-project-communication.qmd) | 1. Sample size and finite-class PAC bounds<br>2. Thresholds, intervals, and shattering on a line<br>3. Model comparison and project risk dashboard | Connects theory, model selection, and final project communication. |
+
+## Implementation notes for the book
+
+The book uses two kinds of interactive blocks:
+
+- **Global placeholder demos** use a `data-demo` attribute and are rendered by `assets/html/plotly-header.html`.
+- **Chapter-specific demos** use unique `id` values and chapter-local JavaScript. These should not be overwritten by the global renderer.
+
+A safe pattern is:
+
+```html
+<div id="chapter-specific-demo-id" class="ml-interactive"></div>
+<script>
+// Chapter-specific Plotly code here.
+// Do not load Plotly.js again.
+</script>
+```
+
+The global renderer should only target placeholder blocks with `data-demo`:
+
+```javascript
+document.querySelectorAll('.ml-interactive[data-demo]').forEach(render);
+```
+
+This prevents the problem where every chapter-specific module is accidentally replaced by the same generic demonstration.
+
+## Quality checklist for future chapters
+
+Before committing a chapter, check the following:
+
+- Each interactive example has a unique `id`.
+- Plotly.js is not loaded inside the chapter. It is loaded once globally.
+- The visual module matches the mathematical topic of the chapter.
+- Sliders and dropdowns have labels that explain the mathematical parameter being changed.
+- The module has a short interpretation paragraph immediately before or after it.
+- Python examples in the chapter reproduce the same idea from the interactive HTML module.
+- The module works after a full `quarto render`, not only when viewed as an isolated HTML snippet.

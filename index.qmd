@@ -1,0 +1,146 @@
+---
+title: "MATH 7243 Machine Learning and Statistical Learning Theory I"
+subtitle: "A Modern Interactive Introduction for Applied Mathematics Students"
+author: "He Wang"
+---
+
+::: {.hero-box}
+# MATH 7243 Machine Learning and Statistical Learning Theory I
+
+**A modern interactive e-book for MS Applied Mathematics students.**
+
+This book introduces machine learning through the mathematical and computational cycle
+
+$$
+\text{data} \longrightarrow \text{features} \longrightarrow \text{model} \longrightarrow \text{loss} \longrightarrow \text{optimization} \longrightarrow \text{prediction} \longrightarrow \text{evaluation}.
+$$
+
+The emphasis is applied-mathematical: students learn the models, assumptions, algorithms, geometry, probability, optimization, and Python workflow needed for open-ended machine-learning projects.
+:::
+
+<div class="ml-interactive" data-demo="pipeline"></div>
+
+## GitHub and Python labs
+
+The book repository is:
+
+[https://github.com/wanghemath/Book-MachineLearning1](https://github.com/wanghemath/Book-MachineLearning1)
+
+Each chapter has a Python lab notebook in the `labs/` folder. The links below open the notebooks directly in **Google Colab**, using the GitHub path
+
+```text
+https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/<notebook-name>.ipynb
+```
+
+Students can run the labs without installing a full local environment first. For larger CNN/RNN/Transformer labs, students should choose a Colab runtime with GPU when appropriate.
+
+## How to use this book
+
+::: {.ml-card-grid}
+
+::: {.ml-card}
+**Read the chapter first**  
+Start with the mathematical formulation: data, assumptions, model, loss, and algorithm.
+:::
+
+::: {.ml-card}
+**Use the interactive examples**  
+Each chapter includes Plotly-based visual experiments. Plotly.js is loaded once globally by the book header.
+:::
+
+::: {.ml-card}
+**Run the Python lab**  
+Open the corresponding notebook in Colab, run every cell, and modify the examples.
+:::
+
+::: {.ml-card}
+**Use AI carefully**  
+Each chapter includes AI-assisted learning prompts and verification checklists. AI should help exploration, not replace mathematical checking.
+:::
+
+:::
+
+## Course map
+
+This course introduces linear methods early, then neural networks and CNNs early enough for final projects, followed by classical nonlinear supervised methods, unsupervised learning, and learning theory.
+
+| Part | Chapters | Main purpose |
+|---|---:|---|
+| Part I | 1--3 | Build the ML workflow and mathematical language. |
+| Part II | 4--10 | Introduce linear regression and linear classification early. |
+| Part III | 11--13 | Develop evaluation, optimization, and generalization tools. |
+| Part IV | 14--19 | Introduce neural networks, CNNs, RNNs, transformers, and AI-assisted ML early for projects. |
+| Part V | 20--23 | Study classical nonlinear supervised methods as alternatives and baselines. |
+| Part VI | 24--27 | Study dimension reduction, clustering, latent-variable models, and graph-based learning. |
+| Part VII | 28 | Connect learning theory with final project communication. |
+
+## Chapters and Colab labs
+
+| Ch. | Chapter | Focus | Python lab |
+|---:|---|---|---|
+| 1 | [What Is Machine Learning?](chapters/chapter-01-what-is-machine-learning.qmd) | AI, ML, deep learning, learning pipeline, first workflow | [Open in Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-01-first-ml-workflow.ipynb) |
+| 2 | [Data, Features, Labels, and Prediction Problems](chapters/chapter-02-data-features-labels-prediction-problems.qmd) | data matrices, features, targets, preprocessing | [Open in Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-02-data-preparation.ipynb) |
+| 3 | [Mathematical Toolkit for ML](chapters/chapter-03-mathematical-toolkit-for-ml.qmd) | linear algebra, calculus, probability, gradients | [Open in Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-03-math-review.ipynb) |
+| 4 | [Linear Regression: The First Supervised Model](chapters/chapter-04-linear-regression-first-supervised-model.qmd) | least squares, design matrix, first baseline | [Open in Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-04-linear-regression-scratch.ipynb) |
+| 5 | [Least Squares, Matrix Calculus, and Geometry](chapters/chapter-05-least-squares-matrix-calculus-geometry.qmd) | normal equations, projection, QR/SVD viewpoint | [Open in Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-05-least-squares-geometry.ipynb) |
+| 6 | [Linear Regression Assumptions and Diagnostics](chapters/chapter-06-linear-regression-assumptions-diagnostics.qmd) | residuals, assumptions, diagnostics, repair | [Open in Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-06-regression-diagnostics.ipynb) |
+| 7 | [Regularized Linear Regression](chapters/chapter-07-regularized-linear-regression.qmd) | ridge, LASSO, elastic net, polynomial features | [Open in Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-07-regularized-regression.ipynb) |
+| 8 | [Logistic Regression: Linear Classification](chapters/chapter-08-logistic-regression-linear-classification.qmd) | sigmoid, cross-entropy, linear decision boundary | [Open in Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-08-logistic-regression-scratch.ipynb) |
+| 9 | [Softmax Regression and Multiclass Linear Classifiers](chapters/chapter-09-softmax-regression-multiclass-linear-classifiers.qmd) | softmax, one-hot labels, multiclass loss | [Open in Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-09-softmax-regression.ipynb) |
+| 10 | [Generative Linear Classifiers: GDA, LDA, and QDA](chapters/chapter-10-generative-linear-classifiers-gda-lda-qda.qmd) | Bayes rule, Gaussian likelihoods, LDA/QDA | [Open in Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-10-lda-qda.ipynb) |
+| 11 | [Classification Metrics and Model Evaluation](chapters/chapter-11-classification-metrics-model-evaluation.qmd) | confusion matrix, ROC, PR curve, thresholding | [Open in Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-11-classification-metrics.ipynb) |
+| 12 | [Gradient Descent, SGD, and Newton’s Method](chapters/chapter-12-gradient-descent-sgd-newton.qmd) | optimization, Taylor expansion, SGD, Newton | [Open in Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-12-optimization-methods.ipynb) |
+| 13 | [Resampling, Cross-Validation, and Bias–Variance](chapters/chapter-13-resampling-cross-validation-bias-variance.qmd) | CV, bootstrap, validation, generalization | [Open in Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-13-cross-validation-bootstrap.ipynb) |
+| 14 | [Perceptron and Artificial Neural Networks](chapters/chapter-14-perceptron-artificial-neural-networks.qmd) | perceptron, activations, feedforward networks | [Open in Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-14-ann-scratch.ipynb) |
+| 15 | [Backpropagation and Automatic Differentiation](chapters/chapter-15-backpropagation-automatic-differentiation.qmd) | computational graphs, chain rule, autodiff | [Open in Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-15-backpropagation.ipynb) |
+| 16 | [Convolutional Neural Networks](chapters/chapter-16-convolutional-neural-networks.qmd) | convolution, pooling, CNN image classification | [Open in Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-16-cnn-mnist.ipynb) |
+| 17 | [CNN Project Starter and Transfer Learning](chapters/chapter-17-cnn-project-starter-transfer-learning.qmd) | image folders, augmentation, transfer learning | [Open in Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-17-cnn-transfer-learning.ipynb) |
+| 18 | [Recurrent Neural Networks, LSTM, GRU, and Sequence Models](chapters/chapter-18-recurrent-neural-networks-lstm-gru-sequence-models.qmd) | sequence modeling, BPTT, LSTM, GRU | [Open in Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-18-rnn-sequence-models.ipynb) |
+| 19 | [Transformers, Attention, Foundation Models, and AI-Assisted ML](chapters/chapter-19-transformers-attention-foundation-models-ai-assisted-ml.qmd) | attention, embeddings, transformers, AI workflow | [Open in Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-19-transformers-embeddings.ipynb) |
+| 20 | [Naive Bayes and Text Classification](chapters/chapter-20-naive-bayes-text-classification.qmd) | bag of words, Bayes classifier, smoothing | [Open in Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-20-naive-bayes-text.ipynb) |
+| 21 | [k-Nearest Neighbors](chapters/chapter-21-k-nearest-neighbors.qmd) | distance metrics, local prediction, curse of dimensionality | [Open in Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-21-knn.ipynb) |
+| 22 | [Tree Methods, Random Forests, and Boosting](chapters/chapter-22-tree-methods-random-forests-boosting.qmd) | trees, bagging, random forests, boosting | [Open in Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-22-trees-forests-boosting.ipynb) |
+| 23 | [Support Vector Machines and Kernel Methods](chapters/chapter-23-support-vector-machines-kernel-methods.qmd) | margins, hinge loss, kernels, KKT | [Open in Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-23-svm-kernels.ipynb) |
+| 24 | [PCA and Dimension Reduction](chapters/chapter-24-pca-dimension-reduction.qmd) | PCA, SVD, variance maximization, reconstruction | [Open in Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-24-pca.ipynb) |
+| 25 | [Clustering](chapters/chapter-25-clustering.qmd) | k-means, hierarchical clustering, DBSCAN | [Open in Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-25-clustering.ipynb) |
+| 26 | [Gaussian Mixture Models and EM](chapters/chapter-26-gaussian-mixture-models-em.qmd) | latent variables, GMMs, EM algorithm | [Open in Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-26-gmm-em.ipynb) |
+| 27 | [Spectral Clustering and Graph-Based Learning](chapters/chapter-27-spectral-clustering-graph-based-learning.qmd) | similarity graphs, graph Laplacian, eigenvectors | [Open in Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-27-spectral-clustering.ipynb) |
+| 28 | [PAC Learning, VC Dimension, No Free Lunch, and Final Project Communication](chapters/chapter-28-pac-vc-no-free-lunch-final-project-communication.qmd) | generalization theory, project communication, portfolio | [Open in Colab](https://colab.research.google.com/github/wanghemath/Book-MachineLearning1/blob/main/labs/chapter-28-final-project-portfolio.ipynb) |
+
+## Suggested final-project timeline
+
+| Stage | Recommended time | Deliverable |
+|---|---|---|
+| Project exploration | Chapters 1--10 | Problem idea, dataset source, baseline method |
+| Project proposal | Chapters 11--13 | Evaluation metric, validation plan, leakage check |
+| Deep-learning start | Chapters 14--17 | CNN or neural-network baseline, training curves |
+| Sequence/AI extension | Chapters 18--19 | Optional RNN/Transformer/embedding component |
+| Model comparison | Chapters 20--27 | Compare against classical methods or unsupervised tools |
+| Final communication | Chapter 28 | GitHub repository, report, presentation, and reproducibility checklist |
+
+## Learning outcomes
+
+By the end of the course, students should be able to:
+
+1. formulate supervised and unsupervised learning problems using mathematical notation;
+2. derive and interpret losses, gradients, decision boundaries, and probabilistic models;
+3. implement core methods in Python and compare them with library implementations;
+4. evaluate models using appropriate metrics, validation strategies, and uncertainty checks;
+5. build CNN, sequence-model, or classical ML projects with clear baselines;
+6. communicate assumptions, limitations, results, and reproducible code through GitHub and presentations.
+
+## Local rendering
+
+After cloning the repository, render the book with:
+
+```bash
+quarto render
+```
+
+To preview locally:
+
+```bash
+quarto preview
+```
+
+The rendered site will be placed in `_book/` unless the Quarto project settings are changed.

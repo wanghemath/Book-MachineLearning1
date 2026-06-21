@@ -1,0 +1,1250 @@
+# Tree Methods, Random Forests, and Boosting
+
+::: {.ml-note}
+**Source lecture-note connection:** Section 14 Tree Methods.  
+Your lecture notes introduce tree-based methods for regression and classification, then explain how bagging, random forests, and boosting improve the performance of individual trees. The notes emphasize recursive binary splitting, rectangular regions, weak learners, ensemble prediction, and interpretability.
+:::
+
+## Chapter overview
+
+Linear models build predictions from weighted sums of features. Neural networks build predictions from layers of nonlinear transformations. Tree-based methods use a different idea: they split the feature space into regions and make a simple prediction inside each region.
+
+For regression, a tree predicts a constant value on each terminal region:
+
+$$
+\widehat h(x)=\sum_{m=1}^M c_m\mathbf{1}\{x\in R_m\}.
+$$
+
+For classification, a tree predicts a class label or class probability on each region:
+
+$$
+\widehat p_k(x)=\frac{1}{|R_m|}\sum_{i:x_i\in R_m}\mathbf{1}\{y_i=k\},
+\qquad x\in R_m.
+$$
+
+The regions $R_1,\ldots,R_M$ are created by recursive binary splits of the form
+
+$$
+x_j < s.
+$$
+
+A single tree is easy to interpret, but it can have high variance. A small change in the training data may lead to a different tree. Ensemble methods reduce this instability:
+
+- **bagging** averages many trees trained on bootstrap samples;
+- **random forests** add random feature selection to decorrelate trees;
+- **boosting** builds trees sequentially, where each new tree tries to correct previous errors.
+
+This chapter develops tree methods as mathematical models, optimization algorithms, and practical tools for final projects. Trees are especially useful as strong baselines for tabular data and as interpretable comparison models for CNN or transformer projects.
+
+::: {.math-anchor}
+A decision tree is a piecewise-constant model whose pieces are learned by data-adaptive splitting.
+:::
+
+## Learning goals
+
+After studying this chapter, students should be able to:
+
+1. define regression and classification trees mathematically;
+2. explain recursive binary splitting;
+3. derive the squared-error splitting criterion for regression trees;
+4. compare Gini impurity, entropy, and misclassification error for classification trees;
+5. explain why deep trees overfit;
+6. use pruning, maximum depth, and minimum leaf size to control complexity;
+7. explain bootstrap aggregation, also called bagging;
+8. derive the ensemble average for regression and majority vote for classification;
+9. explain out-of-bag error estimation;
+10. explain how random forests decorrelate trees by random feature selection;
+11. explain boosting as sequential additive modeling;
+12. implement and evaluate tree, random forest, and gradient boosting models in Python;
+13. compare tree methods with linear models, neural networks, kNN, and SVM;
+14. use AI tools to debug tree-based models while verifying leakage, feature handling, and evaluation.
+
+## Motivating example: salary prediction and tabular data
+
+A classic tree example predicts baseball-player salary using variables such as years in the major leagues and number of hits. A tree may split first on years of experience, then split one branch on number of hits. Each terminal region receives a predicted salary equal to the average salary of training observations in that region.
+
+This is different from linear regression. Linear regression fits one global equation:
+
+$$
+\widehat y=\widehat\theta_0+\widehat\theta_1x_1+\cdots+\widehat\theta_dx_d.
+$$
+
+A tree fits local constants:
+
+$$
+\widehat y=c_m\quad\text{if }x\in R_m.
+$$
+
+The tree prediction is not smooth, but it can capture nonlinear interactions without manually creating polynomial or interaction features.
+
+For example, the effect of hits may be different for new players and experienced players. A tree can represent this with a split on years followed by different splits inside each branch.
+
+::: {.callout-tip}
+## Why trees are useful for applied mathematics students
+
+Trees are simple enough to explain with inequalities and sums, but powerful enough to serve as strong baselines on many real tabular datasets. They also introduce the ensemble idea, which is one of the most important themes in modern machine learning.
+:::
+
+## Regression trees
+
+Let the training data be
+
+$$
+\mathcal{D}=\{(x_i,y_i):i=1,\ldots,n\},
+\qquad x_i\in\mathbb{R}^d,
+\qquad y_i\in\mathbb{R}.
+$$
+
+A regression tree partitions the feature space into disjoint regions
+
+$$
+R_1,\ldots,R_M,
+\qquad
+R_a\cap R_b=\varnothing\ (a\ne b),
+\qquad
+\bigcup_{m=1}^M R_m=\mathcal{X}.
+$$
+
+Inside each region, the prediction is constant:
+
+$$
+\widehat h(x)=c_m \quad\text{if }x\in R_m.
+$$
+
+The best constant for a fixed region $R_m$ under squared-error loss is the average response in that region:
+
+$$
+\widehat c_m
+=
+\frac{1}{N_m}\sum_{i:x_i\in R_m}y_i,
+$$
+
+where
+
+$$
+N_m=\#\{i:x_i\in R_m\}.
+$$
+
+### Why the mean is the best leaf prediction
+
+For a fixed region $R$, suppose we choose a constant $c$ to minimize
+
+$$
+Q(c)=\sum_{i:x_i\in R}(y_i-c)^2.
+$$
+
+Differentiate with respect to $c$:
+
+$$
+\frac{dQ}{dc}
+=
+-2\sum_{i:x_i\in R}(y_i-c).
+$$
+
+Set the derivative equal to zero:
+
+$$
+\sum_{i:x_i\in R}y_i - N_Rc=0.
+$$
+
+Therefore,
+
+$$
+\widehat c=\frac{1}{N_R}\sum_{i:x_i\in R}y_i.
+$$
+
+So every regression-tree leaf predicts the sample mean of the response values in that leaf.
+
+## Recursive binary splitting
+
+The difficult part is not choosing $c_m$ once the regions are known. The difficult part is finding the regions.
+
+Decision trees usually build regions by recursive binary splitting. At each step, a current region $R$ is split into two child regions using one feature $j$ and one cut point $s$:
+
+$$
+R_1(j,s)=\{x\in R:x_j<s\},
+$$
+
+$$
+R_2(j,s)=\{x\in R:x_j\ge s\}.
+$$
+
+For regression, the split is chosen to minimize the within-child squared error:
+
+$$
+\operatorname{SSE}(j,s)
+=
+\sum_{i:x_i\in R_1(j,s)}(y_i-\widehat c_1)^2
++
+\sum_{i:x_i\in R_2(j,s)}(y_i-\widehat c_2)^2,
+$$
+
+where
+
+$$
+\widehat c_1=\frac{1}{N_1}\sum_{i:x_i\in R_1(j,s)}y_i,
+\qquad
+\widehat c_2=\frac{1}{N_2}\sum_{i:x_i\in R_2(j,s)}y_i.
+$$
+
+The algorithm searches over candidate features and candidate cut points:
+
+$$
+(\widehat j,\widehat s)
+=
+\arg\min_{j,s}\operatorname{SSE}(j,s).
+$$
+
+This is a greedy algorithm. It chooses the best split now, not necessarily the globally best tree.
+
+::: {.callout-important}
+## Greedy does not mean globally optimal
+
+Recursive binary splitting is greedy. It optimizes the current split, then repeats. The resulting tree may not be the globally optimal tree among all possible trees of the same size.
+:::
+
+## Interactive example 1: a regression-tree split
+
+The plot below shows a one-dimensional regression dataset. Move the split point. The horizontal lines show the mean response on the left and right child nodes. The displayed SSE is the objective minimized by a one-split regression tree.
+
+```{=html}
+<div class="ml-interactive" id="tree-regression-split-demo">
+  <div class="interactive-header">
+    <h3>Interactive: one split in a regression tree</h3>
+    <p>Move the split point and observe how the within-node squared error changes.</p>
+  </div>
+  <div class="controls">
+    <label for="tree-split-slider">Split point s: <span id="tree-split-value">2.50</span></label>
+    <input id="tree-split-slider" type="range" min="0.7" max="4.9" step="0.05" value="2.5">
+    <span id="tree-sse-label" style="margin-left:1rem;font-weight:600;"></span>
+  </div>
+  <div id="tree-regression-split-plot" style="width:100%;height:520px;"></div>
+</div>
+
+<script>
+(function(){
+  const x = [0.5,0.7,0.9,1.1,1.3,1.5,1.8,2.0,2.3,2.5,2.8,3.0,3.2,3.5,3.8,4.0,4.3,4.6,4.8,5.0];
+  const y = [1.2,1.4,1.1,1.5,1.8,1.7,1.9,2.2,2.0,2.4,4.1,3.8,4.3,4.5,4.2,4.7,5.0,4.8,5.2,5.1];
+  function mean(arr){ return arr.reduce((a,b)=>a+b,0)/arr.length; }
+  function draw(){
+    const s = parseFloat(document.getElementById('tree-split-slider').value);
+    document.getElementById('tree-split-value').innerText = s.toFixed(2);
+    const leftY = y.filter((_,i)=>x[i] < s);
+    const rightY = y.filter((_,i)=>x[i] >= s);
+    const c1 = leftY.length ? mean(leftY) : 0;
+    const c2 = rightY.length ? mean(rightY) : 0;
+    let sse = 0;
+    for(let i=0;i<x.length;i++){
+      const c = x[i] < s ? c1 : c2;
+      sse += (y[i]-c)*(y[i]-c);
+    }
+    document.getElementById('tree-sse-label').innerText = 'SSE = ' + sse.toFixed(3);
+    const pts = {x:x, y:y, mode:'markers', type:'scatter', name:'data', marker:{size:10}};
+    const leftLine = {x:[Math.min(...x)-0.2, s], y:[c1,c1], mode:'lines', type:'scatter', name:'left mean', line:{width:4}};
+    const rightLine = {x:[s, Math.max(...x)+0.2], y:[c2,c2], mode:'lines', type:'scatter', name:'right mean', line:{width:4}};
+    const splitLine = {x:[s,s], y:[0.5,5.7], mode:'lines', type:'scatter', name:'split', line:{dash:'dash', width:2}};
+    Plotly.react('tree-regression-split-plot', [pts,leftLine,rightLine,splitLine], {
+      margin:{l:55,r:20,t:20,b:50},
+      xaxis:{title:'feature x'}, yaxis:{title:'response y', range:[0.5,5.7]},
+      legend:{orientation:'h'},
+      paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(0,0,0,0)'
+    }, {responsive:true});
+  }
+  document.getElementById('tree-split-slider').addEventListener('input', draw);
+  if(window.Plotly) draw();
+})();
+</script>
+```
+
+## Tree prediction as a piecewise-constant function
+
+A regression tree with many leaves produces a function of the form
+
+$$
+\widehat h(x)=\sum_{m=1}^M \widehat c_m\mathbf{1}\{x\in R_m\}.
+$$
+
+This is a basis expansion model. The basis functions are indicator functions of tree regions:
+
+$$
+\phi_m(x)=\mathbf{1}\{x\in R_m\}.
+$$
+
+Then
+
+$$
+\widehat h(x)=\sum_{m=1}^M\widehat c_m\phi_m(x).
+$$
+
+The key difference from polynomial regression is that the basis functions are not fixed in advance. They are learned from the data.
+
+## Classification trees
+
+Now suppose
+
+$$
+y_i\in\{1,2,\ldots,K\}.
+$$
+
+A classification tree also partitions the feature space into regions $R_1,\ldots,R_M$. For a point $x\in R_m$, estimate the class probability by the empirical class frequency in the leaf:
+
+$$
+\widehat p_{mk}
+=
+\frac{1}{N_m}\sum_{i:x_i\in R_m}\mathbf{1}\{y_i=k\}.
+$$
+
+The predicted class is
+
+$$
+\widehat y(x)=\arg\max_{1\le k\le K}\widehat p_{mk},
+\qquad x\in R_m.
+$$
+
+The split criterion must measure how mixed the labels are inside a node. A good split makes child nodes more pure.
+
+## Impurity measures
+
+Let a node contain class proportions
+
+$$
+p_1,p_2,\ldots,p_K,
+\qquad
+p_k\ge 0,
+\qquad
+\sum_{k=1}^Kp_k=1.
+$$
+
+### Misclassification error
+
+The misclassification impurity is
+
+$$
+E=1-\max_k p_k.
+$$
+
+This measures the fraction of observations that would be misclassified if the node predicted its majority class.
+
+### Gini impurity
+
+The Gini impurity is
+
+$$
+G=\sum_{k=1}^K p_k(1-p_k)
+=1-\sum_{k=1}^K p_k^2.
+$$
+
+It is small when one class dominates and large when classes are evenly mixed.
+
+For binary classification with $p=P(Y=1)$,
+
+$$
+G=2p(1-p).
+$$
+
+### Entropy
+
+The entropy impurity is
+
+$$
+H=-\sum_{k=1}^K p_k\log p_k.
+$$
+
+Entropy is also small when one class dominates and large when classes are mixed.
+
+### Weighted impurity after a split
+
+For a split of node $R$ into $R_L$ and $R_R$, the weighted child impurity is
+
+$$
+I_{\text{split}}
+=
+\frac{N_L}{N}I(R_L)+\frac{N_R}{N}I(R_R),
+$$
+
+where $I$ can be Gini impurity, entropy, or another impurity measure. The tree chooses the split that minimizes this quantity.
+
+Equivalently, it maximizes impurity decrease:
+
+$$
+\Delta I
+=I(R)-\left[\frac{N_L}{N}I(R_L)+\frac{N_R}{N}I(R_R)\right].
+$$
+
+## Interactive example 2: impurity curves
+
+For binary classification, move the class proportion $p=P(Y=1)$. Gini impurity, entropy, and misclassification error all equal zero at pure nodes, but they penalize mixed nodes differently.
+
+```{=html}
+<div class="ml-interactive" id="tree-impurity-demo">
+  <div class="interactive-header">
+    <h3>Interactive: classification impurity</h3>
+    <p>Change the class-1 proportion and compare Gini impurity, entropy, and misclassification error.</p>
+  </div>
+  <div class="controls">
+    <label for="impurity-p-slider">p = P(Y = 1): <span id="impurity-p-value">0.50</span></label>
+    <input id="impurity-p-slider" type="range" min="0.01" max="0.99" step="0.01" value="0.50">
+  </div>
+  <div id="tree-impurity-plot" style="width:100%;height:500px;"></div>
+</div>
+
+<script>
+(function(){
+  const grid = [];
+  for(let i=1;i<100;i++) grid.push(i/100);
+  function gini(p){ return 2*p*(1-p); }
+  function entropy(p){ return -(p*Math.log(p)+(1-p)*Math.log(1-p)); }
+  function mis(p){ return Math.min(p,1-p); }
+  function draw(){
+    const p = parseFloat(document.getElementById('impurity-p-slider').value);
+    document.getElementById('impurity-p-value').innerText = p.toFixed(2);
+    const traces = [
+      {x:grid, y:grid.map(gini), mode:'lines', type:'scatter', name:'Gini'},
+      {x:grid, y:grid.map(entropy), mode:'lines', type:'scatter', name:'Entropy'},
+      {x:grid, y:grid.map(mis), mode:'lines', type:'scatter', name:'Misclassification'},
+      {x:[p,p,p], y:[gini(p),entropy(p),mis(p)], mode:'markers', type:'scatter', name:'current p', marker:{size:11}}
+    ];
+    Plotly.react('tree-impurity-plot', traces, {
+      margin:{l:55,r:20,t:20,b:50},
+      xaxis:{title:'p = P(Y = 1)', range:[0,1]},
+      yaxis:{title:'impurity'},
+      legend:{orientation:'h'},
+      paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(0,0,0,0)'
+    }, {responsive:true});
+  }
+  document.getElementById('impurity-p-slider').addEventListener('input', draw);
+  if(window.Plotly) draw();
+})();
+</script>
+```
+
+## Tree-growing algorithm
+
+A simplified CART-style tree-growing algorithm is:
+
+1. Start with all training observations in the root node.
+2. For each feature $j$ and candidate cut point $s$, compute the split objective.
+3. Choose the split with the largest impurity decrease or smallest squared error.
+4. Send observations to the left or right child node.
+5. Repeat recursively on each child node.
+6. Stop when a stopping rule is met.
+
+Common stopping rules include:
+
+- maximum depth;
+- minimum number of observations in a node;
+- minimum number of observations in a leaf;
+- minimum impurity decrease;
+- all labels in a node are identical;
+- all feature values in a node are identical.
+
+## Overfitting in trees
+
+A deep tree can fit the training data extremely well. In classification, a fully grown tree may produce pure leaves. In regression, a fully grown tree may place very few observations in each leaf.
+
+This creates low training error but high test error.
+
+Important complexity controls include:
+
+$$
+\texttt{max\_depth},
+\qquad
+\texttt{min\_samples\_leaf},
+\qquad
+\texttt{min\_samples\_split},
+\qquad
+\alpha\text{ for pruning}.
+$$
+
+### Cost-complexity pruning
+
+One principled way to control tree size is cost-complexity pruning. For a tree $T$, define
+
+$$
+C_\alpha(T)
+=
+\sum_{m=1}^{|T|}\sum_{i:x_i\in R_m}(y_i-\widehat c_m)^2
++\alpha |T|.
+$$
+
+Here $|T|$ is the number of terminal leaves and $\alpha\ge 0$ controls the penalty for tree complexity.
+
+For classification, the squared-error term is replaced by a node impurity measure. Larger $\alpha$ produces smaller trees.
+
+::: {.callout-note}
+## Interpretability versus accuracy
+
+A shallow tree may be easy to explain but less accurate. A large ensemble may be accurate but harder to interpret. The right choice depends on whether the project emphasizes prediction, explanation, or both.
+:::
+
+## Python example 1: a regression tree
+
+```{python}
+#| label: py-tree-regression-basic
+#| eval: false
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.tree import DecisionTreeRegressor
+
+rng = np.random.default_rng(42)
+X = np.sort(rng.uniform(0, 5, size=120))[:, None]
+y = np.sin(1.5 * X[:, 0]) + 0.25 * rng.normal(size=120)
+
+tree = DecisionTreeRegressor(max_depth=3, random_state=42)
+tree.fit(X, y)
+
+x_grid = np.linspace(0, 5, 500)[:, None]
+y_hat = tree.predict(x_grid)
+
+plt.figure(figsize=(7, 4))
+plt.scatter(X[:, 0], y, s=20, label="data")
+plt.plot(x_grid[:, 0], y_hat, linewidth=2, label="tree prediction")
+plt.xlabel("x")
+plt.ylabel("y")
+plt.title("Regression tree prediction")
+plt.legend()
+plt.show()
+```
+
+## Python example 2: tree depth and overfitting
+
+```{python}
+#| label: py-tree-depth-overfitting
+#| eval: false
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import mean_squared_error
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.3, random_state=1
+)
+
+depths = range(1, 16)
+train_mse = []
+test_mse = []
+
+for depth in depths:
+    model = DecisionTreeRegressor(max_depth=depth, random_state=42)
+    model.fit(X_train, y_train)
+    train_mse.append(mean_squared_error(y_train, model.predict(X_train)))
+    test_mse.append(mean_squared_error(y_test, model.predict(X_test)))
+
+plt.figure(figsize=(7, 4))
+plt.plot(list(depths), train_mse, marker="o", label="training MSE")
+plt.plot(list(depths), test_mse, marker="o", label="test MSE")
+plt.xlabel("max_depth")
+plt.ylabel("MSE")
+plt.title("Tree depth and overfitting")
+plt.legend()
+plt.show()
+```
+
+## Python example 3: classification tree and decision boundary
+
+```{python}
+#| label: py-tree-classification-boundary
+#| eval: false
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.datasets import make_moons
+from sklearn.tree import DecisionTreeClassifier
+
+X, y = make_moons(n_samples=300, noise=0.25, random_state=42)
+clf = DecisionTreeClassifier(max_depth=4, random_state=42)
+clf.fit(X, y)
+
+xx, yy = np.meshgrid(
+    np.linspace(X[:, 0].min() - 0.5, X[:, 0].max() + 0.5, 250),
+    np.linspace(X[:, 1].min() - 0.5, X[:, 1].max() + 0.5, 250)
+)
+Z = clf.predict(np.c_[xx.ravel(), yy.ravel()]).reshape(xx.shape)
+
+plt.figure(figsize=(7, 5))
+plt.contourf(xx, yy, Z, alpha=0.25)
+plt.scatter(X[:, 0], X[:, 1], c=y, edgecolor="k", s=30)
+plt.xlabel("feature 1")
+plt.ylabel("feature 2")
+plt.title("Classification tree decision regions")
+plt.show()
+```
+
+## Visualizing a fitted tree
+
+A small tree can be printed or plotted. This is one reason tree models are popular in applied work.
+
+```{python}
+#| label: py-plot-tree
+#| eval: false
+from sklearn.tree import plot_tree
+
+plt.figure(figsize=(12, 6))
+plot_tree(
+    clf,
+    filled=True,
+    feature_names=["x1", "x2"],
+    class_names=["class 0", "class 1"],
+    rounded=True
+)
+plt.show()
+```
+
+When interpreting the tree, read from the root to a leaf. Each internal node asks a yes/no question about a feature. Each leaf gives the predicted class distribution.
+
+## Advantages and limitations of single trees
+
+Single decision trees have several advantages:
+
+- they are easy to visualize when shallow;
+- they handle nonlinear relationships;
+- they represent interactions automatically;
+- they require little preprocessing for numerical features;
+- they can handle mixed feature types after proper encoding;
+- they provide local decision rules.
+
+They also have important limitations:
+
+- they can have high variance;
+- greedy splitting may miss better global structures;
+- small changes in data may change the tree;
+- axis-aligned splits can be inefficient for diagonal boundaries;
+- deep trees overfit;
+- categorical variables with many levels can be tricky;
+- extrapolation in regression is poor because leaves predict constants.
+
+## Bootstrap aggregation: bagging
+
+Bagging stands for bootstrap aggregation. It is an ensemble method designed to reduce variance.
+
+Suppose we train $B$ trees. For $b=1,\ldots,B$:
+
+1. draw a bootstrap sample $\mathcal{D}^{*(b)}$ by sampling $n$ observations with replacement from the training data;
+2. train a tree $\widehat h^{(b)}$ on $\mathcal{D}^{*(b)}$.
+
+For regression, the bagged prediction is the average:
+
+$$
+\widehat h_{\text{bag}}(x)
+=
+\frac{1}{B}\sum_{b=1}^B\widehat h^{(b)}(x).
+$$
+
+For classification, the bagged prediction is often majority vote:
+
+$$
+\widehat y_{\text{bag}}(x)
+=
+\operatorname{mode}\{\widehat h^{(1)}(x),\ldots,\widehat h^{(B)}(x)\}.
+$$
+
+Bagging works especially well for unstable learners. Deep trees are unstable, so they benefit strongly from averaging.
+
+### Variance reduction by averaging
+
+Suppose each individual tree prediction has variance $\sigma^2$ and pairwise correlation $\rho$. The variance of the average of $B$ predictions is approximately
+
+$$
+\operatorname{Var}\left(\frac{1}{B}\sum_{b=1}^B\widehat h^{(b)}(x)\right)
+=
+\rho\sigma^2+rac{1-\rho}{B}\sigma^2.
+$$
+
+As $B\to\infty$, the variance approaches $\rho\sigma^2$. Therefore, averaging helps most when the individual trees are not too highly correlated.
+
+This explains why random forests try to reduce correlation between trees.
+
+## Interactive example 3: averaging noisy trees
+
+This demo simulates many unstable tree-like predictions. Averaging reduces wiggliness and variance. The slider changes the number of trees in the ensemble.
+
+```{=html}
+<div class="ml-interactive" id="tree-bagging-demo">
+  <div class="interactive-header">
+    <h3>Interactive: bagging reduces variance</h3>
+    <p>Increase the number of trees. The ensemble average becomes more stable than individual predictions.</p>
+  </div>
+  <div class="controls">
+    <label for="bagging-b-slider">Number of trees B: <span id="bagging-b-value">10</span></label>
+    <input id="bagging-b-slider" type="range" min="1" max="80" step="1" value="10">
+  </div>
+  <div id="tree-bagging-plot" style="width:100%;height:520px;"></div>
+</div>
+
+<script>
+(function(){
+  const x = [];
+  for(let i=0;i<160;i++) x.push(i/159*6);
+  function truef(t){ return Math.sin(t) + 0.3*Math.cos(2.2*t); }
+  function pseudoNoise(seed, t){
+    return 0.45*Math.sin((seed*1.7+1)*t + seed) + 0.25*Math.cos((seed*0.9+2)*t + 0.3*seed);
+  }
+  const preds = [];
+  for(let b=0;b<80;b++){
+    preds.push(x.map(t => truef(t) + pseudoNoise(b+1, t)/(1+0.08*b%3)));
+  }
+  function draw(){
+    const B = parseInt(document.getElementById('bagging-b-slider').value);
+    document.getElementById('bagging-b-value').innerText = B;
+    const avg = x.map((_,i)=>{
+      let s = 0;
+      for(let b=0;b<B;b++) s += preds[b][i];
+      return s/B;
+    });
+    const traces = [];
+    for(let b=0;b<Math.min(B,10);b++){
+      traces.push({x:x,y:preds[b],mode:'lines',type:'scatter',name:'individual tree '+(b+1),opacity:0.25,showlegend:b<2});
+    }
+    traces.push({x:x,y:x.map(truef),mode:'lines',type:'scatter',name:'true pattern',line:{width:3,dash:'dash'}});
+    traces.push({x:x,y:avg,mode:'lines',type:'scatter',name:'ensemble average',line:{width:4}});
+    Plotly.react('tree-bagging-plot', traces, {
+      margin:{l:55,r:20,t:20,b:50},
+      xaxis:{title:'x'}, yaxis:{title:'prediction'},
+      legend:{orientation:'h'},
+      paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(0,0,0,0)'
+    }, {responsive:true});
+  }
+  document.getElementById('bagging-b-slider').addEventListener('input', draw);
+  if(window.Plotly) draw();
+})();
+</script>
+```
+
+## Out-of-bag error
+
+In a bootstrap sample of size $n$, each original observation has probability
+
+$$
+\left(1-\frac{1}{n}\right)^n\approx e^{-1}\approx 0.368
+$$
+
+of not being selected. These unused observations are called out-of-bag observations for that bootstrap tree.
+
+For each training observation, we can predict it using only the trees for which that observation was out-of-bag. This gives an out-of-bag error estimate without needing a separate validation set.
+
+::: {.callout-tip}
+## OOB error is not magic
+
+Out-of-bag error is useful for bagging and random forests, but it is still an internal estimate. For a final project, students should still keep a final test set untouched until the end.
+:::
+
+## Random forests
+
+Bagging reduces variance by averaging trees, but the trees can still be highly correlated. If one feature is very strong, many trees may split on that same feature near the root. Then the trees look similar.
+
+Random forests add another randomization step. At each split, instead of considering all $d$ features, the algorithm considers only a random subset of $m$ features.
+
+Typical choices are:
+
+$$
+m\approx \sqrt d \quad\text{for classification},
+$$
+
+and
+
+$$
+m\approx d/3 \quad\text{for regression}.
+$$
+
+The random-feature step decorrelates the trees. The ensemble average then reduces variance more effectively.
+
+### Random forest algorithm
+
+For $b=1,\ldots,B$:
+
+1. draw a bootstrap sample;
+2. grow a tree;
+3. at each split, randomly select $m$ candidate features;
+4. choose the best split among those $m$ features;
+5. grow the tree deeply, often without pruning.
+
+The final prediction is average or majority vote.
+
+## Python example 4: random forest classifier
+
+```{python}
+#| label: py-random-forest-classifier
+#| eval: false
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import accuracy_score, classification_report
+from sklearn.datasets import make_classification
+
+X, y = make_classification(
+    n_samples=1000,
+    n_features=20,
+    n_informative=5,
+    n_redundant=5,
+    random_state=42
+)
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.25, stratify=y, random_state=42
+)
+
+rf = RandomForestClassifier(
+    n_estimators=300,
+    max_features="sqrt",
+    oob_score=True,
+    random_state=42,
+    n_jobs=-1
+)
+rf.fit(X_train, y_train)
+
+print("OOB score:", rf.oob_score_)
+print("Test accuracy:", accuracy_score(y_test, rf.predict(X_test)))
+print(classification_report(y_test, rf.predict(X_test)))
+```
+
+## Python example 5: random forest regression
+
+```{python}
+#| label: py-random-forest-regression
+#| eval: false
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.metrics import mean_squared_error, r2_score
+
+rf_reg = RandomForestRegressor(
+    n_estimators=300,
+    max_features=0.7,
+    min_samples_leaf=3,
+    random_state=42,
+    n_jobs=-1
+)
+rf_reg.fit(X_train, y_train)
+
+pred = rf_reg.predict(X_test)
+print("MSE:", mean_squared_error(y_test, pred))
+print("R^2:", r2_score(y_test, pred))
+```
+
+For real regression data, replace the synthetic classification labels with a continuous response.
+
+## Feature importance
+
+Tree ensembles can estimate feature importance. The common impurity-based importance measures how much each feature reduces impurity across all splits in all trees.
+
+However, impurity-based importance can be biased toward continuous features or high-cardinality categorical features.
+
+A more robust method is permutation importance:
+
+1. evaluate the model on validation data;
+2. randomly permute one feature column;
+3. evaluate again;
+4. measure the performance drop.
+
+If permuting a feature hurts performance a lot, the feature is important for prediction.
+
+```{python}
+#| label: py-permutation-importance
+#| eval: false
+from sklearn.inspection import permutation_importance
+import pandas as pd
+
+result = permutation_importance(
+    rf,
+    X_test,
+    y_test,
+    n_repeats=20,
+    random_state=42,
+    n_jobs=-1
+)
+
+importance = pd.DataFrame({
+    "feature": [f"x{j}" for j in range(X.shape[1])],
+    "mean_importance": result.importances_mean,
+    "std_importance": result.importances_std
+}).sort_values("mean_importance", ascending=False)
+
+print(importance.head(10))
+```
+
+::: {.callout-warning}
+## Feature importance is not causality
+
+A feature can be important for prediction without being a causal driver. Correlated variables can share or hide importance. Use feature importance as a diagnostic, not as proof of causation.
+:::
+
+## Boosting
+
+Bagging and random forests train many trees independently and average them. Boosting trains trees sequentially.
+
+The main idea is:
+
+$$
+\text{new trees focus on what previous trees did poorly.}
+$$
+
+Boosting constructs an additive model
+
+$$
+F_M(x)=\sum_{m=1}^M \nu f_m(x),
+$$
+
+where each $f_m$ is a small tree, often called a weak learner, and $0<\nu\le 1$ is the learning rate.
+
+For regression with squared-error loss, boosting can be understood as repeatedly fitting trees to residuals.
+
+Start with a constant model:
+
+$$
+F_0(x)=\bar y.
+$$
+
+At stage $m$, compute residuals
+
+$$
+r_i^{(m)}=y_i-F_{m-1}(x_i).
+$$
+
+Fit a small tree $f_m$ to the residuals. Update
+
+$$
+F_m(x)=F_{m-1}(x)+\nu f_m(x).
+$$
+
+This is stagewise additive modeling.
+
+## Gradient boosting
+
+For a general loss function $L(y,F(x))$, gradient boosting fits each new tree to the negative gradient of the loss with respect to the current predictions.
+
+Define
+
+$$
+g_i^{(m)}
+=
+-\left.\frac{\partial L(y_i,F(x_i))}{\partial F(x_i)}\right|_{F=F_{m-1}}.
+$$
+
+Then fit a tree $f_m$ to the pseudo-residuals $g_i^{(m)}$ and update
+
+$$
+F_m(x)=F_{m-1}(x)+\nu f_m(x).
+$$
+
+For squared-error loss
+
+$$
+L(y,F)=\frac{1}{2}(y-F)^2,
+$$
+
+the negative gradient is
+
+$$
+-\frac{\partial L}{\partial F}=y-F,
+$$
+
+which is exactly the residual.
+
+::: {.math-anchor}
+Gradient boosting is gradient descent in function space, where each step is approximated by a small tree.
+:::
+
+## Boosting hyperparameters
+
+Important boosting hyperparameters include:
+
+- number of trees $M$;
+- learning rate $\nu$;
+- tree depth;
+- minimum leaf size;
+- subsampling rate;
+- loss function;
+- early stopping.
+
+There is a tradeoff between learning rate and number of trees. Smaller learning rates often require more trees but can generalize better.
+
+## Python example 6: gradient boosting classifier
+
+```{python}
+#| label: py-gradient-boosting-classifier
+#| eval: false
+from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.metrics import roc_auc_score
+
+boost = HistGradientBoostingClassifier(
+    learning_rate=0.05,
+    max_iter=300,
+    max_leaf_nodes=15,
+    random_state=42
+)
+boost.fit(X_train, y_train)
+
+proba = boost.predict_proba(X_test)[:, 1]
+print("Test AUC:", roc_auc_score(y_test, proba))
+print("Test accuracy:", accuracy_score(y_test, boost.predict(X_test)))
+```
+
+## Python example 7: model comparison with cross-validation
+
+```{python}
+#| label: py-tree-model-comparison-cv
+#| eval: false
+from sklearn.model_selection import cross_validate, StratifiedKFold
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.ensemble import RandomForestClassifier, HistGradientBoostingClassifier
+
+models = {
+    "tree": DecisionTreeClassifier(max_depth=5, random_state=42),
+    "random_forest": RandomForestClassifier(n_estimators=300, max_features="sqrt", random_state=42, n_jobs=-1),
+    "boosting": HistGradientBoostingClassifier(max_iter=300, learning_rate=0.05, random_state=42)
+}
+
+cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+
+for name, model in models.items():
+    scores = cross_validate(
+        model,
+        X_train,
+        y_train,
+        cv=cv,
+        scoring=["accuracy", "roc_auc"],
+        return_train_score=True
+    )
+    print("\n", name)
+    print("mean CV accuracy:", scores["test_accuracy"].mean())
+    print("mean CV AUC:", scores["test_roc_auc"].mean())
+```
+
+## Python example 8: leakage-safe preprocessing for mixed data
+
+Tree models do not require feature scaling, but real datasets often contain missing values and categorical variables. Use pipelines to avoid leakage.
+
+```{python}
+#| label: py-tree-pipeline-mixed-data
+#| eval: false
+from sklearn.compose import ColumnTransformer
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder
+from sklearn.impute import SimpleImputer
+from sklearn.ensemble import RandomForestClassifier
+
+numeric_features = ["age", "income", "score"]
+categorical_features = ["city", "membership_type"]
+
+numeric_pipe = Pipeline([
+    ("impute", SimpleImputer(strategy="median"))
+])
+
+categorical_pipe = Pipeline([
+    ("impute", SimpleImputer(strategy="most_frequent")),
+    ("onehot", OneHotEncoder(handle_unknown="ignore"))
+])
+
+preprocess = ColumnTransformer([
+    ("num", numeric_pipe, numeric_features),
+    ("cat", categorical_pipe, categorical_features)
+])
+
+model = Pipeline([
+    ("preprocess", preprocess),
+    ("forest", RandomForestClassifier(n_estimators=300, random_state=42))
+])
+
+# model.fit(X_train_dataframe, y_train)
+```
+
+## Python example 9: partial dependence for interpretation
+
+Partial dependence plots show how the model prediction changes as one feature varies, averaging over the observed values of other features.
+
+```{python}
+#| label: py-partial-dependence
+#| eval: false
+from sklearn.inspection import PartialDependenceDisplay
+
+PartialDependenceDisplay.from_estimator(
+    rf,
+    X_test,
+    features=[0, 1, (0, 1)],
+    kind="average"
+)
+plt.show()
+```
+
+Partial dependence is useful but must be interpreted carefully when features are highly correlated.
+
+## Trees versus linear models
+
+Linear models have strong structure:
+
+$$
+\widehat y=\widehat\theta_0+\widehat\theta_1x_1+\cdots+\widehat\theta_dx_d.
+$$
+
+This gives clear coefficient interpretation but may miss nonlinear interactions.
+
+Trees naturally model interactions. For example, a tree can represent a rule such as:
+
+$$
+\text{if }x_1<3\text{ then use one rule; otherwise use a different rule depending on }x_2.
+$$
+
+This is an interaction between $x_1$ and $x_2$.
+
+However, trees do not extrapolate linearly. In regression, a tree predicts constants in leaves, so predictions outside the training range are often poor.
+
+## Trees versus neural networks
+
+Neural networks learn smooth compositions of linear maps and nonlinear activations. They are powerful for images, text, audio, and high-dimensional representation learning.
+
+Tree ensembles are often strong for tabular data, especially when:
+
+- features are heterogeneous;
+- nonlinear interactions are important;
+- data size is moderate;
+- interpretability matters;
+- preprocessing should be simple.
+
+CNNs are usually better for raw image data because they exploit spatial structure. But tree methods can be useful after feature extraction. For example, a CNN can generate embeddings, and a random forest can classify those embeddings as a baseline.
+
+## Trees versus kNN and SVM
+
+Compared with $k$-NN, trees do not need a distance metric and are less sensitive to feature scaling. Compared with SVM, trees are less dependent on kernel choice and often easier to explain. However, SVMs can provide strong margin-based classifiers, and kNN can work well when the feature representation has meaningful geometry.
+
+A good applied ML project often compares several baselines:
+
+$$
+\text{linear model} \quad\longrightarrow\quad \text{tree ensemble} \quad\longrightarrow\quad \text{neural model}.
+$$
+
+## Common mistakes
+
+### Mistake 1: using a single deep tree as the final model
+
+A fully grown tree may have excellent training performance but poor test performance. Always compare training and validation results.
+
+### Mistake 2: tuning on the test set
+
+The test set should be used once at the end. Use cross-validation or a validation set for hyperparameter tuning.
+
+### Mistake 3: trusting feature importance too much
+
+Feature importance can be distorted by correlation, high-cardinality variables, and leakage.
+
+### Mistake 4: forgetting class imbalance
+
+Accuracy can be misleading. Use precision, recall, F1, ROC-AUC, PR-AUC, or cost-sensitive metrics when classes are imbalanced.
+
+### Mistake 5: ignoring data leakage
+
+If feature engineering uses future information, duplicate samples, or test-set statistics, tree ensembles may exploit the leakage and appear unrealistically good.
+
+## AI-assisted learning box
+
+::: {.ai-box}
+**Good AI prompt:**  
+"I am studying decision trees, random forests, and boosting. Explain them using the template data $\to$ model $\to$ loss or impurity $\to$ algorithm $\to$ prediction. Include the regression-tree split criterion, the Gini impurity formula, and one Python example with cross-validation."
+
+**Bad AI prompt:**  
+"Explain random forests."
+
+**Verification checklist:**
+
+1. Check whether the answer distinguishes a single tree, bagging, random forest, and boosting.
+2. Check whether the regression split objective uses within-node squared error.
+3. Check whether classification trees use impurity, not ordinary least squares.
+4. Check whether hyperparameter tuning is done without using the test set.
+5. Check whether feature importance is described as predictive, not necessarily causal.
+:::
+
+## AI debugging prompt for Python
+
+::: {.ai-box}
+**Prompt for debugging a tree model:**  
+"Here is my tree-based classification pipeline. Check for train/test leakage, incorrect preprocessing of categorical variables, invalid cross-validation, class imbalance, and misuse of the test set. Do not rewrite everything first. Give me a list of specific issues and small fixes."
+
+**What students should verify manually:**
+
+- Are preprocessing steps inside the pipeline?
+- Are categorical levels handled safely with `handle_unknown="ignore"`?
+- Is the test set untouched during tuning?
+- Are reported metrics appropriate for the class balance?
+- Are random seeds and dataset splits documented?
+:::
+
+## Mini-project ideas
+
+1. **Tabular baseline for a CNN project.** Extract CNN embeddings from images and train a random forest on the embeddings. Compare with the CNN classifier.
+2. **Medical-risk prediction.** Use logistic regression, random forest, and gradient boosting. Compare calibration and feature importance.
+3. **Customer segmentation plus prediction.** Use clustering for exploratory analysis, then tree ensembles for predicting customer response.
+4. **Housing-price modeling.** Compare linear regression, ridge regression, regression trees, random forests, and boosting.
+5. **Text classification baseline.** Compare Naive Bayes, logistic regression, random forest on TF-IDF features, and transformer embeddings.
+
+## Exercises
+
+### Conceptual exercises
+
+1. Explain why a regression tree prediction is piecewise constant.
+2. Explain why recursive binary splitting is greedy.
+3. Compare Gini impurity and entropy for binary classification.
+4. Explain why a deep tree has low bias but high variance.
+5. Explain why bagging helps unstable models more than stable models.
+6. Explain why random forests choose only a subset of features at each split.
+7. Explain boosting as a sequential correction method.
+8. Explain why feature importance is not causal inference.
+
+### Mathematical exercises
+
+1. Let a node contain response values $2,4,5,9$. Find the best constant prediction and the node SSE.
+2. A binary classification node has $p=0.8$ for class 1. Compute Gini impurity, entropy, and misclassification impurity.
+3. Suppose a split creates a left node with 20 observations and impurity 0.2, and a right node with 30 observations and impurity 0.4. Compute the weighted impurity.
+4. Derive the variance formula for an average of $B$ correlated tree predictions with common variance $\sigma^2$ and pairwise correlation $\rho$.
+5. For squared-error boosting, show that the negative gradient equals the residual.
+
+### Python exercises
+
+1. Implement a one-dimensional regression stump from scratch.
+2. Search over all candidate split points and plot SSE as a function of the split.
+3. Fit decision trees with different depths and plot training and validation error.
+4. Compare decision tree, random forest, and gradient boosting on the same classification dataset.
+5. Compute permutation importance and compare it with impurity-based importance.
+6. Build a leakage-safe pipeline for mixed numerical and categorical features.
+7. Use cross-validation to tune `max_depth`, `min_samples_leaf`, and `n_estimators`.
+8. For an imbalanced dataset, compare accuracy, F1, ROC-AUC, and PR-AUC.
+
+## Project connection
+
+Tree methods should appear in many final projects as strong baselines. Even if the main project uses CNNs, RNNs, or transformers, a tree ensemble can often help answer:
+
+- Does the learned embedding contain useful predictive information?
+- Is a deep model truly necessary?
+- Which engineered features are predictive?
+- Are there interpretable decision rules that explain part of the behavior?
+
+A good final project report should include a table such as:
+
+| Model | Main features | Validation metric | Test metric | Interpretation |
+|---|---|---:|---:|---|
+| Logistic regression | engineered features |  |  | linear baseline |
+| Decision tree | engineered features |  |  | interpretable baseline |
+| Random forest | engineered features |  |  | strong tabular baseline |
+| Gradient boosting | engineered features |  |  | high-performance tabular model |
+| CNN or transformer | raw/learned features |  |  | main modern model |
+
+## Chapter summary
+
+- A decision tree partitions feature space into regions and predicts a constant or class distribution inside each region.
+- Regression trees choose splits by reducing within-node squared error.
+- Classification trees choose splits by reducing impurity, such as Gini impurity or entropy.
+- Deep trees are flexible but unstable and prone to overfitting.
+- Bagging averages trees trained on bootstrap samples and reduces variance.
+- Random forests improve bagging by randomly selecting candidate features at each split, reducing correlation among trees.
+- Boosting builds trees sequentially and can be interpreted as gradient descent in function space.
+- Tree ensembles are strong baselines for tabular data and useful comparison models for neural-network projects.
+- Pipelines, cross-validation, and careful metric choice are essential for reliable results.
+
+## Python lab
+
+Lab notebook: [`chapter-22-trees-forests-boosting.ipynb`](../labs/chapter-22-trees-forests-boosting.ipynb)
+
+The notebook contains:
+
+- a one-dimensional regression-stump implementation;
+- regression tree and classification tree experiments;
+- decision-boundary visualization;
+- depth and overfitting study;
+- bagging and random forest comparison;
+- out-of-bag error experiment;
+- gradient boosting experiment;
+- permutation importance;
+- leakage-safe preprocessing pipeline;
+- final project extension using a tabular or embedding dataset.

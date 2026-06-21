@@ -1,0 +1,1282 @@
+# Naive Bayes and Text Classification
+
+::: {.ml-note}
+**Source lecture-note connection:** Section 9 Naive Bayes.  
+Your lecture notes introduce Naive Bayes through text classification, especially spam versus not-spam email classification. The notes emphasize the bag-of-words representation, vocabulary construction, and event models for documents. In this revised book order, Naive Bayes appears after neural networks, CNNs, RNNs, and transformers so students can compare modern representation learning with a classical probabilistic baseline.
+:::
+
+## Chapter overview
+
+Text is one of the most common forms of data in modern machine learning: emails, reviews, medical notes, research abstracts, web pages, course evaluations, support tickets, social media posts, code comments, and chatbot conversations. A central question is:
+
+> Given a document, can we classify it into one of several categories?
+
+Examples include:
+
+- spam versus not spam;
+- positive versus negative sentiment;
+- topic classification for news articles;
+- routing student questions to the correct university office;
+- classifying mathematical questions by topic;
+- detecting whether a document requires urgent attention.
+
+A text document is not naturally a vector in $\mathbb{R}^d$. Before applying most machine-learning methods, we must build a numerical representation. The simplest and most important representation is the **bag-of-words** representation. It ignores word order and records which words appear, or how many times they appear.
+
+Naive Bayes combines bag-of-words features with Bayes' rule. For a class label $Y$ and document feature vector $X$, the prediction rule is
+
+$$
+\widehat y
+=
+\arg\max_k P(Y=k\mid X=x)
+=
+\arg\max_k P(Y=k)P(X=x\mid Y=k).
+$$
+
+The model is called **naive** because it makes a strong conditional-independence assumption: once the class is known, the word features are treated as independent. This assumption is often false, but the model is simple, fast, interpretable, and surprisingly useful as a baseline.
+
+::: {.math-anchor}
+Naive Bayes is a generative classifier: it models how each class generates features, then uses Bayes' rule to classify new observations.
+:::
+
+This chapter develops the mathematics of Naive Bayes carefully and then connects it to practical text-classification pipelines in Python.
+
+## Learning goals
+
+After studying this chapter, students should be able to:
+
+1. represent text documents using a vocabulary and a document-term matrix;
+2. distinguish count features, binary features, and TF-IDF-style features;
+3. derive the Naive Bayes prediction rule from Bayes' theorem;
+4. explain the conditional-independence assumption;
+5. derive the multinomial event model for word counts;
+6. derive the Bernoulli event model for word-presence indicators;
+7. explain why log probabilities are necessary in numerical implementations;
+8. explain Laplace smoothing and why it prevents zero-probability failures;
+9. implement multinomial Naive Bayes from scratch using NumPy;
+10. use `scikit-learn` pipelines for text classification;
+11. interpret a trained Naive Bayes model using log-odds word scores;
+12. compare Naive Bayes with logistic regression, neural networks, and transformer embeddings;
+13. use AI tools to help debug text pipelines while verifying preprocessing, leakage, dimensions, and probability calculations.
+
+## Motivating problem: spam classification
+
+Suppose each email belongs to one of two classes:
+
+$$
+Y=
+\begin{cases}
+1, & \text{spam},\\
+0, & \text{not spam}.
+\end{cases}
+$$
+
+A small spam email might contain words such as:
+
+$$
+\text{free, prize, winner, click, now}.
+$$
+
+A non-spam email might contain words such as:
+
+$$
+\text{meeting, project, schedule, report, class}.
+$$
+
+A human sees these patterns immediately. The machine-learning task is to turn these patterns into a quantitative rule. We need to answer three questions.
+
+1. How do we convert emails into vectors?
+2. How do we estimate class-specific word probabilities?
+3. How do we classify a new email?
+
+The Naive Bayes answer is:
+
+1. Build a vocabulary.
+2. Count words or record word presence.
+3. Estimate class priors and class-conditional word probabilities.
+4. Use Bayes' rule in log form.
+
+## Text as data: from documents to vectors
+
+Let the training data be
+
+$$
+\mathcal{D}=\{(d_i,y_i):i=1,\ldots,n\},
+$$
+
+where $d_i$ is a text document and $y_i\in\{1,\ldots,K\}$ is a class label.
+
+A **vocabulary** is an ordered list of selected words or tokens:
+
+$$
+\mathcal{V}=\{w_1,w_2,\ldots,w_p\}.
+$$
+
+Here $p$ is the number of vocabulary terms. Once the vocabulary is fixed, a document becomes a vector
+
+$$
+x_i=(x_{i1},x_{i2},\ldots,x_{ip})\in\mathbb{R}^p.
+$$
+
+The coordinate $x_{ij}$ describes the relation between document $d_i$ and word $w_j$.
+
+Common choices include:
+
+### Count representation
+
+$$
+x_{ij}=\text{number of times word } w_j \text{ appears in document } d_i.
+$$
+
+This creates a nonnegative integer vector:
+
+$$
+x_i\in\mathbb{Z}_{\ge 0}^p.
+$$
+
+### Binary representation
+
+$$
+x_{ij}=\begin{cases}
+1, & \text{if word }w_j\text{ appears in document }d_i,\\
+0, & \text{otherwise}.
+\end{cases}
+$$
+
+This creates a binary vector:
+
+$$
+x_i\in\{0,1\}^p.
+$$
+
+### Frequency or weighted representation
+
+Sometimes we use normalized frequencies or TF-IDF-type features. These can be useful for other classifiers, but the classical multinomial Naive Bayes model has the clearest probability interpretation when $x_{ij}$ is a word count.
+
+::: {.callout-warning}
+## Vocabulary leakage
+
+The vocabulary must be learned only from the training set inside a pipeline. If the vocabulary is built using the entire dataset before train-test splitting or cross-validation, information from the test set leaks into training.
+:::
+
+## Bag-of-words representation
+
+The bag-of-words model ignores word order. The documents
+
+$$
+\text{free prize now}
+$$
+
+and
+
+$$
+\text{prize now free}
+$$
+
+have the same bag-of-words vector.
+
+This is a strong simplification. It discards grammar, syntax, long-range dependencies, and context. But it gives a simple coordinate system, just like choosing a basis in linear algebra.
+
+If the vocabulary is
+
+$$
+\mathcal{V}=\{\text{free},\text{meeting},\text{prize},\text{project}\},
+$$
+
+then the document
+
+$$
+\text{free prize free}
+$$
+
+has count vector
+
+$$
+x=(2,0,1,0).
+$$
+
+The document
+
+$$
+\text{project meeting project}
+$$
+
+has count vector
+
+$$
+x=(0,1,0,2).
+$$
+
+Stacking all document vectors gives a document-term matrix:
+
+$$
+X=\begin{bmatrix}
+- & x_1^T & -\\
+- & x_2^T & -\\
+& \vdots & \\
+- & x_n^T & -
+\end{bmatrix}
+\in\mathbb{R}^{n\times p}.
+$$
+
+In realistic text problems, $p$ can be thousands, tens of thousands, or much larger. The matrix is usually sparse because each document contains only a small fraction of the vocabulary.
+
+## Interactive example 1: bag-of-words vectorization
+
+This example converts a short document into a count vector relative to a fixed vocabulary.
+
+::: {.ml-interactive}
+<div id="nb-bow-demo" style="width:100%;max-width:950px;height:430px;"></div>
+<div style="max-width:950px;display:grid;grid-template-columns:1fr;gap:0.75rem;margin-top:0.5rem;">
+  <label>Document text<br>
+    <textarea id="nb-bow-text" rows="3" style="width:100%;">free prize free meeting project click</textarea>
+  </label>
+  <div style="font-size:0.95rem;">
+    Vocabulary: <code>free</code>, <code>prize</code>, <code>click</code>, <code>meeting</code>, <code>project</code>, <code>class</code>, <code>report</code>
+  </div>
+</div>
+<script>
+(function(){
+  const vocab=['free','prize','click','meeting','project','class','report'];
+  function tokenize(text){
+    return text.toLowerCase().match(/[a-z]+/g) || [];
+  }
+  function draw(){
+    const text=document.getElementById('nb-bow-text').value;
+    const tokens=tokenize(text);
+    const counts=vocab.map(w=>tokens.filter(t=>t===w).length);
+    const binary=counts.map(c=>c>0?1:0);
+    const traces=[
+      {x:vocab,y:counts,type:'bar',name:'count vector'},
+      {x:vocab,y:binary,type:'scatter',mode:'lines+markers',name:'binary vector',yaxis:'y2'}
+    ];
+    const layout={
+      title:'Bag-of-words coordinates for one document',
+      xaxis:{title:'vocabulary term'},
+      yaxis:{title:'count'},
+      yaxis2:{title:'binary presence',overlaying:'y',side:'right',range:[0,1.2]},
+      margin:{l:55,r:55,t:55,b:80},
+      legend:{orientation:'h'}
+    };
+    Plotly.react('nb-bow-demo',traces,layout,{responsive:true});
+  }
+  document.getElementById('nb-bow-text').addEventListener('input',draw);
+  draw();
+})();
+</script>
+:::
+
+## Bayes classifier
+
+For classification, the ideal prediction rule chooses the class with largest posterior probability:
+
+$$
+\widehat y(x)=\arg\max_{k\in\{1,\ldots,K\}}P(Y=k\mid X=x).
+$$
+
+By Bayes' theorem,
+
+$$
+P(Y=k\mid X=x)
+=
+\frac{P(X=x\mid Y=k)P(Y=k)}{P(X=x)}.
+$$
+
+The denominator does not depend on $k$, so for classification we can ignore it:
+
+$$
+\widehat y(x)
+=
+\arg\max_k P(X=x\mid Y=k)P(Y=k).
+$$
+
+The prior probability is
+
+$$
+\pi_k=P(Y=k).
+$$
+
+The likelihood is
+
+$$
+P(X=x\mid Y=k).
+$$
+
+Thus the classifier is
+
+$$
+\widehat y(x)=\arg\max_k \pi_k P(X=x\mid Y=k).
+$$
+
+The challenge is the likelihood. If $x\in\mathbb{R}^p$ or $x\in\mathbb{Z}_{\ge 0}^p$ with large $p$, directly estimating the joint distribution of all features is impossible with ordinary dataset sizes. Naive Bayes solves this by imposing a strong factorization assumption.
+
+## The Naive Bayes conditional-independence assumption
+
+The Naive Bayes assumption says that features are conditionally independent given the class:
+
+$$
+P(X_1=x_1,\ldots,X_p=x_p\mid Y=k)
+=
+\prod_{j=1}^{p}P(X_j=x_j\mid Y=k).
+$$
+
+Then
+
+$$
+\widehat y(x)
+=
+\arg\max_k \pi_k \prod_{j=1}^{p}P(X_j=x_j\mid Y=k).
+$$
+
+This assumption is rarely literally true for text. For example, the words **machine** and **learning** are highly dependent. But the assumption drastically reduces the number of parameters and often produces a strong baseline.
+
+::: {.callout-note}
+## Why a false assumption can still work
+
+Naive Bayes does not need to perfectly estimate the true distribution of documents. For classification, it only needs to produce useful class rankings. Even when the probability estimates are poorly calibrated, the decision boundary may still be effective.
+:::
+
+## Log-space computation
+
+Products of many probabilities are numerically unstable. If a document contains many words, a likelihood such as
+
+$$
+\prod_{j=1}^{p}\theta_{kj}^{x_j}
+$$
+
+can underflow to zero on a computer.
+
+We therefore compute scores in log space:
+
+$$
+s_k(x)=\log \pi_k+\log P(X=x\mid Y=k).
+$$
+
+The prediction rule becomes
+
+$$
+\widehat y(x)=\arg\max_k s_k(x).
+$$
+
+Because the logarithm is increasing, maximizing probability and maximizing log probability give the same class.
+
+## Multinomial Naive Bayes
+
+The multinomial event model is usually the first model to try for word-count text classification.
+
+For each class $k$, define word probabilities
+
+$$
+\theta_{kj}=P(\text{a randomly selected word position is }w_j\mid Y=k),
+$$
+
+where
+
+$$
+\theta_{kj}\ge 0,
+\qquad
+\sum_{j=1}^{p}\theta_{kj}=1.
+$$
+
+If a document from class $k$ has word-count vector
+
+$$
+x=(x_1,\ldots,x_p),
+$$
+
+with total length
+
+$$
+m=\sum_{j=1}^{p}x_j,
+$$
+
+then the multinomial likelihood is
+
+$$
+P(X=x\mid Y=k)
+=
+\frac{m!}{x_1!x_2!\cdots x_p!}\prod_{j=1}^{p}\theta_{kj}^{x_j}.
+$$
+
+For classification, the multinomial coefficient
+
+$$
+\frac{m!}{x_1!x_2!\cdots x_p!}
+$$
+
+does not depend on $k$, so we can ignore it. The score is
+
+$$
+s_k(x)=\log \pi_k+\sum_{j=1}^{p}x_j\log\theta_{kj}.
+$$
+
+The prediction rule is
+
+$$
+\widehat y(x)=\arg\max_k
+\left(
+\log \pi_k+\sum_{j=1}^{p}x_j\log\theta_{kj}
+\right).
+$$
+
+This formula is simple and important. It says each word contributes additive evidence to each class.
+
+## Estimating the parameters
+
+Let
+
+$$
+N_k=\#\{i:y_i=k\}
+$$
+
+be the number of training documents in class $k$. The class prior is estimated by
+
+$$
+\widehat\pi_k=\frac{N_k}{n}.
+$$
+
+For multinomial Naive Bayes, define
+
+$$
+C_{kj}=\sum_{i:y_i=k}x_{ij},
+$$
+
+the total count of word $w_j$ among all training documents in class $k$. Also define
+
+$$
+C_{k\cdot}=\sum_{j=1}^{p}C_{kj},
+$$
+
+the total number of word occurrences among training documents in class $k$.
+
+Without smoothing, the maximum likelihood estimate is
+
+$$
+\widehat\theta_{kj}=\frac{C_{kj}}{C_{k\cdot}}.
+$$
+
+This estimate has a serious problem. If word $w_j$ never appears in class $k$ in the training data, then
+
+$$
+\widehat\theta_{kj}=0.
+$$
+
+Then any test document containing $w_j$ receives zero likelihood for class $k$. This is too extreme.
+
+## Laplace smoothing
+
+Laplace smoothing adds a small pseudo-count $\alpha>0$:
+
+$$
+\widehat\theta_{kj}
+=
+\frac{C_{kj}+\alpha}{C_{k\cdot}+\alpha p}.
+$$
+
+When $\alpha=1$, this is often called add-one smoothing. More generally, $\alpha$ is a smoothing hyperparameter.
+
+Smoothing has two effects.
+
+First, it prevents zero probabilities:
+
+$$
+\widehat\theta_{kj}>0.
+$$
+
+Second, it shrinks probabilities toward the uniform distribution over vocabulary terms:
+
+$$
+\theta_{kj}\approx \frac{1}{p}
+$$
+
+when data are scarce.
+
+::: {.math-anchor}
+Laplace smoothing is regularization for probability estimates. It prevents overconfident conclusions from limited counts.
+:::
+
+## Interactive example 2: Laplace smoothing
+
+Move the sliders to see how the smoothed probability changes when a word is rare, common, or unseen.
+
+::: {.ml-interactive}
+<div id="nb-smoothing-demo" style="width:100%;max-width:950px;height:430px;"></div>
+<div style="max-width:950px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem;margin-top:0.5rem;">
+  <label>Word count $C_{kj}$: <span id="nb-count-val">0</span><br>
+    <input id="nb-count-slider" type="range" min="0" max="50" step="1" value="0" style="width:100%;">
+  </label>
+  <label>Total class word count $C_{k\cdot}$: <span id="nb-total-val">100</span><br>
+    <input id="nb-total-slider" type="range" min="20" max="500" step="10" value="100" style="width:100%;">
+  </label>
+  <label>Vocabulary size $p$: <span id="nb-vocab-val">1000</span><br>
+    <input id="nb-vocab-slider" type="range" min="50" max="5000" step="50" value="1000" style="width:100%;">
+  </label>
+</div>
+<script>
+(function(){
+  function theta(c,total,p,alpha){ return (c+alpha)/(total+alpha*p); }
+  function draw(){
+    const c=parseFloat(document.getElementById('nb-count-slider').value);
+    const total=parseFloat(document.getElementById('nb-total-slider').value);
+    const p=parseFloat(document.getElementById('nb-vocab-slider').value);
+    document.getElementById('nb-count-val').textContent=c.toFixed(0);
+    document.getElementById('nb-total-val').textContent=total.toFixed(0);
+    document.getElementById('nb-vocab-val').textContent=p.toFixed(0);
+    const alphas=[];
+    for(let a=0.01;a<=5.0001;a+=0.05){ alphas.push(a); }
+    const probs=alphas.map(a=>theta(c,total,p,a));
+    const logprobs=probs.map(Math.log);
+    const mle=(c/total);
+    const traces=[
+      {x:alphas,y:probs,type:'scatter',mode:'lines',name:'smoothed probability'},
+      {x:alphas,y:alphas.map(()=>mle),type:'scatter',mode:'lines',name:'unsmoothed MLE',line:{dash:'dash'}},
+      {x:alphas,y:logprobs,type:'scatter',mode:'lines',name:'log probability',yaxis:'y2'}
+    ];
+    const layout={
+      title:'Laplace-smoothed word probability',
+      xaxis:{title:'smoothing alpha'},
+      yaxis:{title:'probability'},
+      yaxis2:{title:'log probability',overlaying:'y',side:'right'},
+      margin:{l:65,r:65,t:55,b:55},
+      legend:{orientation:'h'}
+    };
+    Plotly.react('nb-smoothing-demo',traces,layout,{responsive:true});
+  }
+  ['nb-count-slider','nb-total-slider','nb-vocab-slider'].forEach(id=>document.getElementById(id).addEventListener('input',draw));
+  draw();
+})();
+</script>
+:::
+
+## Binary classification log-odds form
+
+For two classes, let $Y=1$ be spam and $Y=0$ be not spam. The multinomial Naive Bayes log-odds score is
+
+$$
+\log\frac{P(Y=1\mid x)}{P(Y=0\mid x)}
+=
+\log\frac{\pi_1}{\pi_0}
++
+\sum_{j=1}^{p}x_j\log\frac{\theta_{1j}}{\theta_{0j}}.
+$$
+
+This has the form of a linear classifier:
+
+$$
+\beta_0+\beta^Tx,
+$$
+
+where
+
+$$
+\beta_0=\log\frac{\pi_1}{\pi_0},
+\qquad
+\beta_j=\log\frac{\theta_{1j}}{\theta_{0j}}.
+$$
+
+Thus Naive Bayes produces a linear decision boundary in the bag-of-words feature space, even though it was derived as a generative probability model.
+
+This connects Naive Bayes to logistic regression:
+
+- Logistic regression directly models $P(Y\mid X)$.
+- Naive Bayes models $P(X\mid Y)$ and $P(Y)$, then uses Bayes' rule.
+- Both can yield linear decision boundaries in the original feature space.
+
+## Interactive example 3: word evidence and classification
+
+This example uses a toy vocabulary with fixed class-conditional probabilities. Edit the document and see how words add log-odds evidence for spam or not spam.
+
+::: {.ml-interactive}
+<div id="nb-classifier-demo" style="width:100%;max-width:950px;height:500px;"></div>
+<div style="max-width:950px;display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:0.5rem;">
+  <label>Test document<br>
+    <textarea id="nb-doc-text" rows="3" style="width:100%;">free prize click meeting</textarea>
+  </label>
+  <label>Spam prior $\pi_1$: <span id="nb-prior-val">0.40</span><br>
+    <input id="nb-prior-slider" type="range" min="0.05" max="0.95" step="0.01" value="0.40" style="width:100%;">
+  </label>
+</div>
+<div id="nb-prediction-text" style="max-width:950px;margin-top:0.5rem;font-weight:600;"></div>
+<script>
+(function(){
+  const vocab=['free','prize','click','winner','meeting','project','class','report'];
+  const thetaSpam=[0.22,0.16,0.16,0.12,0.03,0.03,0.02,0.02];
+  const thetaHam =[0.02,0.01,0.03,0.01,0.20,0.18,0.12,0.15];
+  function tokenize(text){ return text.toLowerCase().match(/[a-z]+/g) || []; }
+  function logitToProb(z){ return 1/(1+Math.exp(-z)); }
+  function draw(){
+    const prior=parseFloat(document.getElementById('nb-prior-slider').value);
+    document.getElementById('nb-prior-val').textContent=prior.toFixed(2);
+    const tokens=tokenize(document.getElementById('nb-doc-text').value);
+    const counts=vocab.map(w=>tokens.filter(t=>t===w).length);
+    const contributions=vocab.map((w,i)=>counts[i]*Math.log(thetaSpam[i]/thetaHam[i]));
+    const intercept=Math.log(prior/(1-prior));
+    const logOdds=intercept+contributions.reduce((a,b)=>a+b,0);
+    const prob=logitToProb(logOdds);
+    const pred=prob>=0.5?'spam':'not spam';
+    document.getElementById('nb-prediction-text').textContent='Log-odds = '+logOdds.toFixed(3)+'; P(spam | document) ≈ '+prob.toFixed(3)+'; predicted class: '+pred+'.';
+    const traces=[
+      {x:vocab,y:counts,type:'bar',name:'word counts'},
+      {x:vocab,y:contributions,type:'bar',name:'log-odds contributions',xaxis:'x2',yaxis:'y2'}
+    ];
+    const layout={
+      title:'Naive Bayes word evidence',
+      grid:{rows:1,columns:2,pattern:'independent'},
+      xaxis:{title:'word'},
+      yaxis:{title:'count'},
+      xaxis2:{title:'word'},
+      yaxis2:{title:'contribution to spam log-odds'},
+      margin:{l:55,r:20,t:55,b:85},
+      legend:{orientation:'h'}
+    };
+    Plotly.react('nb-classifier-demo',traces,layout,{responsive:true});
+  }
+  document.getElementById('nb-doc-text').addEventListener('input',draw);
+  document.getElementById('nb-prior-slider').addEventListener('input',draw);
+  draw();
+})();
+</script>
+:::
+
+## Bernoulli Naive Bayes
+
+The multinomial model uses word counts. The Bernoulli model uses word presence indicators.
+
+Let
+
+$$
+x_j\in\{0,1\}
+$$
+
+indicate whether word $w_j$ appears in a document. For each class $k$, define
+
+$$
+\phi_{kj}=P(X_j=1\mid Y=k).
+$$
+
+The Bernoulli Naive Bayes likelihood is
+
+$$
+P(X=x\mid Y=k)
+=
+\prod_{j=1}^{p}\phi_{kj}^{x_j}(1-\phi_{kj})^{1-x_j}.
+$$
+
+The log score is
+
+$$
+s_k(x)
+=
+\log\pi_k
++
+\sum_{j=1}^{p}\left[x_j\log\phi_{kj}+(1-x_j)\log(1-\phi_{kj})\right].
+$$
+
+This model uses both presence and absence of vocabulary terms. For example, the absence of words such as **meeting** or **project** may provide evidence for spam if those words frequently appear in non-spam messages.
+
+The maximum likelihood estimate without smoothing is
+
+$$
+\widehat\phi_{kj}
+=
+\frac{\#\{i:y_i=k,\ x_{ij}=1\}}{N_k}.
+$$
+
+With Laplace smoothing,
+
+$$
+\widehat\phi_{kj}
+=
+\frac{\#\{i:y_i=k,\ x_{ij}=1\}+\alpha}{N_k+2\alpha}.
+$$
+
+The denominator has $2\alpha$ because a Bernoulli feature has two possible outcomes: $0$ and $1$.
+
+## Multinomial versus Bernoulli event models
+
+The choice of event model depends on how the document representation should be interpreted.
+
+| Model | Feature type | Likelihood intuition | Good for |
+|---|---|---|---|
+| Multinomial NB | word counts | document generated by repeated word draws | longer text, word frequency matters |
+| Bernoulli NB | binary indicators | each word either appears or does not appear | short text, presence/absence matters |
+| Gaussian NB | real-valued features | each feature modeled by Gaussian distribution | continuous numerical data |
+
+For text classification, multinomial Naive Bayes is usually the standard first baseline. Bernoulli Naive Bayes can be competitive for short documents or binary indicators.
+
+## Worked example by hand
+
+Suppose we have vocabulary
+
+$$
+\mathcal{V}=\{\text{free},\text{meeting}\}.
+$$
+
+Assume class priors
+
+$$
+\pi_1=0.4,
+\qquad
+\pi_0=0.6,
+$$
+
+and multinomial word probabilities
+
+$$
+\theta_{1,\text{free}}=0.7,
+\quad
+\theta_{1,\text{meeting}}=0.3,
+$$
+
+$$
+\theta_{0,\text{free}}=0.1,
+\quad
+\theta_{0,\text{meeting}}=0.9.
+$$
+
+For a document with vector
+
+$$
+x=(2,1),
+$$
+
+meaning **free free meeting**, the spam score is
+
+$$
+s_1(x)=\log(0.4)+2\log(0.7)+1\log(0.3),
+$$
+
+and the non-spam score is
+
+$$
+s_0(x)=\log(0.6)+2\log(0.1)+1\log(0.9).
+$$
+
+Since $s_1(x)>s_0(x)$, the document is classified as spam.
+
+This example shows how repeated words matter in the multinomial model. The word **free** contributes twice.
+
+## Python example 1: bag-of-words from scratch
+
+```{python}
+import numpy as np
+from collections import Counter
+
+corpus = [
+    "free prize click now",
+    "winner free prize",
+    "meeting schedule project",
+    "class project report",
+]
+y = np.array([1, 1, 0, 0])  # 1 = spam, 0 = not spam
+
+# Build vocabulary from training text only.
+vocab = sorted(set(" ".join(corpus).lower().split()))
+word_to_col = {word: j for j, word in enumerate(vocab)}
+
+X = np.zeros((len(corpus), len(vocab)), dtype=int)
+for i, doc in enumerate(corpus):
+    counts = Counter(doc.lower().split())
+    for word, count in counts.items():
+        X[i, word_to_col[word]] = count
+
+print(vocab)
+print(X)
+```
+
+The row vectors of `X` are bag-of-words coordinates. The order of words is fixed by `vocab`.
+
+## Python example 2: multinomial Naive Bayes from scratch
+
+```{python}
+alpha = 1.0
+classes = np.array([0, 1])
+
+n, p = X.shape
+log_prior = np.zeros(len(classes))
+log_theta = np.zeros((len(classes), p))
+
+for idx, k in enumerate(classes):
+    X_k = X[y == k]
+    log_prior[idx] = np.log(X_k.shape[0] / n)
+
+    word_counts = X_k.sum(axis=0)
+    total_count = word_counts.sum()
+    theta = (word_counts + alpha) / (total_count + alpha * p)
+    log_theta[idx] = np.log(theta)
+
+print("log_prior:", log_prior)
+print("theta by class:")
+print(np.exp(log_theta))
+
+def vectorize_one(doc, vocab, word_to_col):
+    x = np.zeros(len(vocab), dtype=int)
+    for word, count in Counter(doc.lower().split()).items():
+        if word in word_to_col:
+            x[word_to_col[word]] = count
+    return x
+
+def predict_one(doc):
+    x = vectorize_one(doc, vocab, word_to_col)
+    scores = log_prior + log_theta @ x
+    return classes[np.argmax(scores)], scores
+
+for doc in ["free free prize", "meeting project report", "free meeting"]:
+    pred, scores = predict_one(doc)
+    print(doc, "prediction:", pred, "scores:", scores)
+```
+
+The score formula is exactly
+
+$$
+s_k(x)=\log\widehat\pi_k+\sum_j x_j\log\widehat\theta_{kj}.
+$$
+
+## Python example 3: posterior probabilities from log scores
+
+To convert log scores into probabilities, use the log-sum-exp trick.
+
+```{python}
+def softmax_from_log_scores(scores):
+    scores = np.asarray(scores, dtype=float)
+    shifted = scores - scores.max()
+    exp_scores = np.exp(shifted)
+    return exp_scores / exp_scores.sum()
+
+for doc in ["free free prize", "meeting project report", "free meeting"]:
+    pred, scores = predict_one(doc)
+    probs = softmax_from_log_scores(scores)
+    print(doc)
+    print("  scores:", scores)
+    print("  posterior probabilities [not spam, spam]:", probs)
+```
+
+The class with the largest log score also has the largest posterior probability.
+
+## Python example 4: `scikit-learn` pipeline
+
+A production-style text classifier should use a pipeline so vectorization and modeling are cross-validated together.
+
+```{python}
+from sklearn.feature_extraction.text import CountVectorizer
+from sklearn.naive_bayes import MultinomialNB
+from sklearn.pipeline import Pipeline
+
+pipe = Pipeline([
+    ("vectorizer", CountVectorizer(lowercase=True)),
+    ("model", MultinomialNB(alpha=1.0)),
+])
+
+pipe.fit(corpus, y)
+
+test_docs = [
+    "free prize winner",
+    "class meeting project",
+    "click project free",
+]
+
+print(pipe.predict(test_docs))
+print(pipe.predict_proba(test_docs))
+```
+
+The pipeline prevents a common mistake: building the vocabulary separately outside cross-validation.
+
+## Python example 5: train-test evaluation
+
+```{python}
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import classification_report, ConfusionMatrixDisplay
+import matplotlib.pyplot as plt
+
+texts = [
+    "free prize click now",
+    "winner free prize",
+    "click free winner",
+    "free money now",
+    "meeting schedule project",
+    "class project report",
+    "office hours class meeting",
+    "report schedule project",
+    "winner prize click",
+    "class report meeting",
+]
+labels = np.array([1,1,1,1,0,0,0,0,1,0])
+
+X_train, X_test, y_train, y_test = train_test_split(
+    texts, labels, test_size=0.3, random_state=2, stratify=labels
+)
+
+pipe = Pipeline([
+    ("vectorizer", CountVectorizer()),
+    ("model", MultinomialNB(alpha=1.0)),
+])
+
+pipe.fit(X_train, y_train)
+y_pred = pipe.predict(X_test)
+
+print(classification_report(y_test, y_pred, target_names=["not spam", "spam"]))
+ConfusionMatrixDisplay.from_predictions(y_test, y_pred, display_labels=["not spam", "spam"])
+plt.show()
+```
+
+For a real project, use a larger dataset and report train, validation, and test performance separately.
+
+## Python example 6: Bernoulli Naive Bayes
+
+```{python}
+from sklearn.naive_bayes import BernoulliNB
+
+bern_pipe = Pipeline([
+    ("vectorizer", CountVectorizer(binary=True)),
+    ("model", BernoulliNB(alpha=1.0)),
+])
+
+bern_pipe.fit(X_train, y_train)
+print(bern_pipe.predict(X_test))
+```
+
+Use Bernoulli Naive Bayes when word presence is more important than word frequency.
+
+## Python example 7: TF-IDF features with Naive Bayes
+
+TF-IDF features are not literal word counts, but they are nonnegative and often work well with multinomial Naive Bayes as a practical classifier.
+
+```{python}
+from sklearn.feature_extraction.text import TfidfVectorizer
+
+tfidf_pipe = Pipeline([
+    ("vectorizer", TfidfVectorizer(ngram_range=(1, 2), min_df=1)),
+    ("model", MultinomialNB(alpha=0.5)),
+])
+
+tfidf_pipe.fit(X_train, y_train)
+print(tfidf_pipe.predict(X_test))
+```
+
+::: {.callout-warning}
+## Check indentation
+
+The code above should begin with `tfidf_pipe = Pipeline(...)` at the left margin in a notebook. If you copy it and see an `IndentationError`, remove any accidental leading space before `tfidf_pipe`.
+:::
+
+## Python example 8: hyperparameter tuning without leakage
+
+```{python}
+from sklearn.model_selection import GridSearchCV, StratifiedKFold
+
+param_grid = {
+    "vectorizer__ngram_range": [(1, 1), (1, 2)],
+    "vectorizer__min_df": [1, 2],
+    "model__alpha": [0.1, 0.5, 1.0, 2.0],
+}
+
+search_pipe = Pipeline([
+    ("vectorizer", CountVectorizer()),
+    ("model", MultinomialNB()),
+])
+
+cv = StratifiedKFold(n_splits=3, shuffle=True, random_state=1)
+search = GridSearchCV(search_pipe, param_grid=param_grid, cv=cv, scoring="f1")
+search.fit(texts, labels)
+
+print(search.best_params_)
+print(search.best_score_)
+```
+
+Because vectorization is inside the pipeline, each cross-validation fold learns its vocabulary only from the training portion of that fold.
+
+## Python example 9: interpreting word evidence
+
+For binary multinomial Naive Bayes, the coefficient
+
+$$
+\log\frac{\theta_{1j}}{\theta_{0j}}
+$$
+
+measures how strongly word $w_j$ supports class $1$ over class $0$.
+
+```{python}
+pipe.fit(texts, labels)
+vectorizer = pipe.named_steps["vectorizer"]
+model = pipe.named_steps["model"]
+
+feature_names = np.array(vectorizer.get_feature_names_out())
+log_prob = model.feature_log_prob_
+log_odds = log_prob[1] - log_prob[0]
+
+order = np.argsort(log_odds)
+print("Strong not-spam words:")
+for j in order[:5]:
+    print(feature_names[j], log_odds[j])
+
+print("\nStrong spam words:")
+for j in order[-5:][::-1]:
+    print(feature_names[j], log_odds[j])
+```
+
+This is one reason Naive Bayes is useful in teaching and project baselines: it is often easier to interpret than a large neural network.
+
+## Algorithm: multinomial Naive Bayes
+
+Given training documents and labels:
+
+1. Tokenize each training document.
+2. Build a vocabulary from the training set.
+3. Convert documents to count vectors.
+4. For each class $k$:
+   - estimate the prior $\widehat\pi_k$;
+   - count how often each word appears in class $k$;
+   - compute smoothed word probabilities $\widehat\theta_{kj}$.
+5. For a new document:
+   - convert it to a count vector $x$ using the training vocabulary;
+   - compute log scores
+
+$$
+s_k(x)=\log\widehat\pi_k+\sum_jx_j\log\widehat\theta_{kj};
+$$
+
+   - return the class with largest score.
+
+The computational cost is attractive. Training is mostly counting words. Prediction is mostly sparse dot products.
+
+## Relationship with logistic regression
+
+For binary classification, multinomial Naive Bayes has log-odds
+
+$$
+\log\frac{P(Y=1\mid x)}{P(Y=0\mid x)}
+=
+\beta_0+\beta^Tx.
+$$
+
+This resembles logistic regression. The difference is how $\beta$ is obtained.
+
+For Naive Bayes, $\beta$ is estimated through class-conditional word probabilities:
+
+$$
+\beta_j=\log\frac{\theta_{1j}}{\theta_{0j}}.
+$$
+
+For logistic regression, $\beta$ is chosen to directly minimize cross-entropy:
+
+$$
+J(\beta)
+=-\frac{1}{n}\sum_{i=1}^{n}
+\left[
+ y_i\log\sigma(\beta_0+\beta^Tx_i)
+ +(1-y_i)\log(1-\sigma(\beta_0+\beta^Tx_i))
+\right].
+$$
+
+Naive Bayes often performs well with small data because the strong independence assumption reduces variance. Logistic regression may perform better when enough data are available because it is less constrained by the generative assumptions.
+
+## Relationship with transformers and embeddings
+
+After Chapter 19, students may ask:
+
+> Why study bag-of-words and Naive Bayes when transformers exist?
+
+There are several important reasons.
+
+First, Naive Bayes is a strong baseline. A final project should compare a deep model against a simple baseline. If a CNN, RNN, or transformer embedding model does not beat Naive Bayes, the project team should investigate why.
+
+Second, Naive Bayes is interpretable. Word log-odds can reveal whether a model is learning meaningful evidence or dataset artifacts.
+
+Third, Naive Bayes is fast. It can be trained quickly on large sparse matrices.
+
+Fourth, Naive Bayes teaches generative modeling. The same modeling template appears later in Gaussian mixtures and EM.
+
+Finally, Naive Bayes helps students understand text vectorization, vocabulary leakage, sparsity, smoothing, and probability calculations before using large pretrained models.
+
+## Common modeling mistakes
+
+### Mistake 1: building vocabulary before train-test split
+
+This causes leakage. Always put `CountVectorizer` or `TfidfVectorizer` inside a pipeline.
+
+### Mistake 2: forgetting smoothing
+
+Without smoothing, unseen words can cause zero likelihoods. Use $\alpha>0$.
+
+### Mistake 3: multiplying probabilities directly
+
+Use log probabilities. Direct products can underflow.
+
+### Mistake 4: treating predicted probabilities as perfectly calibrated
+
+Naive Bayes probability estimates can be overconfident because the independence assumption is strong.
+
+### Mistake 5: ignoring class imbalance
+
+Accuracy can be misleading when one class is rare. Use precision, recall, F1, balanced accuracy, ROC-AUC, or precision-recall curves depending on the application.
+
+### Mistake 6: comparing models on different splits
+
+Model comparison is meaningful only when models are evaluated on the same splits and same metric.
+
+## AI-assisted learning box
+
+::: {.ai-box}
+**Good AI prompt for the mathematics:**  
+"I am studying multinomial Naive Bayes for text classification. Starting from Bayes' theorem, derive the log-score formula $s_k(x)=\log\pi_k+\sum_j x_j\log\theta_{kj}$. Explain which terms can be ignored for classification and why."
+
+**Good AI prompt for implementation:**  
+"Write a NumPy implementation of multinomial Naive Bayes for a small text dataset. Use a training-only vocabulary, Laplace smoothing, log probabilities, and a function that predicts a new document. Include dimension checks for the document-term matrix."
+
+**Verification rule:**  
+Do not accept an AI-generated Naive Bayes implementation unless it passes these checks:
+
+1. the vocabulary is built only from training data;
+2. word probabilities for each class sum to $1$;
+3. smoothing is applied correctly;
+4. prediction uses log probabilities;
+5. unknown test words are handled consistently;
+6. the implementation agrees with `sklearn.naive_bayes.MultinomialNB` on a small example, up to conventions.
+:::
+
+## AI as a debugging partner
+
+AI tools are useful for debugging text pipelines, but students should ask targeted questions. Poor prompt:
+
+> Fix my Naive Bayes code.
+
+Better prompt:
+
+> Here is my training document-term matrix `X_train` with shape `(n, p)` and labels `y_train`. I want to compute smoothed multinomial Naive Bayes parameters. Check whether my formulas for `log_prior` and `log_theta` are correct. Pay attention to axis choices and whether each row of `theta` sums to one.
+
+Best prompt:
+
+> Use this tiny corpus: `['free prize', 'class meeting']` with labels `[1,0]` and vocabulary `['class','free','meeting','prize']`. Compute the smoothed word probabilities by hand for `alpha=1`, then compare with my code output. Explain any mismatch.
+
+The best prompt forces the AI tool to produce a verifiable numerical result.
+
+## Mini-project: course question router
+
+A useful small project is to classify student questions into categories such as:
+
+- registration;
+- transfer credit;
+- course prerequisites;
+- co-op or career;
+- graduation requirements;
+- homework or course content.
+
+A baseline pipeline could be:
+
+1. collect or simulate labeled question examples;
+2. build a `CountVectorizer` + `MultinomialNB` pipeline;
+3. evaluate macro-F1 under cross-validation;
+4. inspect top words for each class;
+5. compare with logistic regression and transformer embeddings;
+6. write a short report explaining failure cases.
+
+This kind of project connects directly with responsible AI assistance: the model can suggest a category, but high-stakes academic advising decisions should be verified against official sources.
+
+## Exercises
+
+### Conceptual exercises
+
+1. Explain why text must be vectorized before applying Naive Bayes.
+2. What information is lost in a bag-of-words representation?
+3. State the Naive Bayes conditional-independence assumption.
+4. Why can the denominator $P(X=x)$ in Bayes' theorem be ignored for classification?
+5. Why should Naive Bayes be implemented in log space?
+6. Explain the difference between multinomial and Bernoulli Naive Bayes.
+7. Explain why Laplace smoothing is a form of regularization.
+8. Why may Naive Bayes predicted probabilities be poorly calibrated?
+
+### Mathematical exercises
+
+1. Derive the multinomial Naive Bayes score
+
+$$
+s_k(x)=\log\pi_k+\sum_{j=1}^{p}x_j\log\theta_{kj}.
+$$
+
+2. For binary multinomial Naive Bayes, derive the log-odds formula
+
+$$
+\log\frac{P(Y=1\mid x)}{P(Y=0\mid x)}
+=
+\log\frac{\pi_1}{\pi_0}
++
+\sum_jx_j\log\frac{\theta_{1j}}{\theta_{0j}}.
+$$
+
+3. Show that the multinomial Naive Bayes decision boundary is linear in the count vector $x$.
+4. Derive the Bernoulli Naive Bayes log score.
+5. Suppose $C_{kj}=0$. Compare the unsmoothed estimate with the Laplace-smoothed estimate.
+6. In a two-word vocabulary, compute predictions by hand for several test documents.
+
+### Coding exercises
+
+1. Implement bag-of-words vectorization from scratch.
+2. Implement multinomial Naive Bayes from scratch using log probabilities.
+3. Compare your implementation with `MultinomialNB` on a toy dataset.
+4. Use `Pipeline` and `GridSearchCV` to tune $\alpha$ and n-gram range.
+5. Compare multinomial and Bernoulli Naive Bayes on the same dataset.
+6. Extract and visualize the most class-informative words using log-odds.
+7. Repeat the experiment with TF-IDF features and compare results.
+8. Write a short error analysis of misclassified documents.
+
+### AI-assisted exercises
+
+1. Ask an AI tool to derive the multinomial Naive Bayes formula. Then identify every independence assumption and every term ignored for classification.
+2. Ask an AI tool to write a Naive Bayes implementation. Test it on a two-document corpus where you can compute the answer by hand.
+3. Ask an AI tool to explain why your model has suspiciously high test accuracy. Check for leakage.
+4. Ask an AI tool to generate five possible failure cases for a spam classifier, then classify them manually.
+
+## Project connection
+
+Naive Bayes is a good baseline for any text project. It is especially useful when:
+
+- the dataset is small;
+- the features are sparse word counts;
+- interpretability matters;
+- training speed matters;
+- the final project needs a simple baseline before a neural or transformer-based model.
+
+For a final project report, students should include:
+
+1. vocabulary construction method;
+2. preprocessing decisions;
+3. train/validation/test split;
+4. model type and smoothing parameter;
+5. evaluation metric;
+6. confusion matrix or classification report;
+7. top class-informative words;
+8. comparison with at least one alternative model;
+9. discussion of errors and limitations.
+
+## Chapter summary
+
+Naive Bayes is one of the simplest probabilistic classifiers and one of the most useful baselines for text classification. Its core workflow is:
+
+$$
+\text{text}
+\longrightarrow
+\text{tokens}
+\longrightarrow
+\text{document-term matrix}
+\longrightarrow
+\text{class priors and word probabilities}
+\longrightarrow
+\text{log posterior scores}
+\longrightarrow
+\text{classification}.
+$$
+
+The central multinomial Naive Bayes score is
+
+$$
+s_k(x)=\log\widehat\pi_k+\sum_jx_j\log\widehat\theta_{kj},
+$$
+
+with smoothed word probabilities
+
+$$
+\widehat\theta_{kj}
+=
+\frac{C_{kj}+\alpha}{C_{k\cdot}+\alpha p}.
+$$
+
+The model is mathematically transparent, fast to train, and useful for understanding probability-based classification. It also provides a strong baseline against which more complex models such as logistic regression, neural networks, RNNs, transformers, and embedding-based classifiers should be compared.

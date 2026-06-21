@@ -1,0 +1,46 @@
+---
+title: "References"
+nocite: |
+  @*
+---
+
+# References {-}
+
+This page collects the main references for **MATH 7243 Machine Learning and Statistical Learning Theory I**. The bibliography is intentionally broad: it includes core textbooks, classical papers, learning-theory references, neural-network and transformer papers, unsupervised-learning references, and scientific Python software references used throughout the e-book and labs.
+
+## Core textbooks
+
+The main textbook-style references are @james2021islr, @hastie2009esl, @bishop2006prml, @murphy2012mlpp, @murphy2022probml, @shalev2014understanding, @goodfellow2016deep, @strang2019linear, @geron2019hands, @geron2022hands, @vapnik1998statistical, @mohri2018foundations, and @duda2001pattern.
+
+## Linear methods, optimization, and statistical foundations
+
+For regression, regularization, optimization, cross-validation, bootstrap, and bias--variance theory, useful references include @seber2012linear, @faraway2014linear, @montgomery2021linear, @boyd2004convex, @nocedal2006numerical, @hoerl1970ridge, @tibshirani1996lasso, @zou2005elasticnet, @robinsmonro1951sgd, @stone1974crossvalidation, @efron1979bootstrap, @efron1994bootstrap, and @geman1992biasvariance.
+
+## Classification and supervised learning
+
+For logistic regression, discriminant analysis, nearest neighbors, trees, random forests, boosting, SVMs, and kernels, see @fisher1936lda, @cox1958logistic, @cover1967nearest, @breiman1984cart, @breiman1996bagging, @breiman2001randomforests, @freund1997adaboost, @friedman2001greedy, @cortes1995svm, @boser1992kernel, and @scholkopf2002learning.
+
+## Neural networks, CNNs, RNNs, and transformers
+
+For neural-network history, backpropagation, CNNs, RNNs, LSTM/GRU models, attention, transformers, and foundation models, see @mcculloch1943logical, @rosenblatt1958perceptron, @rumelhart1986backprop, @lecun1998gradient, @krizhevsky2012imagenet, @he2016resnet, @hochreiter1997lstm, @cho2014gru, @bahdanau2015attention, @vaswani2017attention, @devlin2019bert, @radford2018gpt, @brown2020gpt3, @dosovitskiy2021vit, @kingma2015adam, @srivastava2014dropout, and @ioffe2015batchnorm.
+
+## Unsupervised learning and latent-variable models
+
+For PCA, clustering, Gaussian mixture models, EM, and spectral clustering, see @pearson1901pca, @hotelling1933pca, @lloyd1982least, @macqueen1967kmeans, @rousseeuw1987silhouettes, @ester1996dbscan, @dempster1977em, @mclachlan2000finite, @ng2002spectral, @shi2000normalized, and @vonluxburg2007tutorial.
+
+## Learning theory
+
+For PAC learning, VC dimension, and No Free Lunch principles, see @valiant1984pac, @vapnik1971vc, @wolpert1996nofree, @kearns1988boosting, @vapnik1998statistical, @shalev2014understanding, and @mohri2018foundations.
+
+## Text, Bayes, and NLP
+
+For text classification and NLP background, see @manning2008ir, @mccallum1998nb, and @jurafsky2023speech.
+
+## Software and reproducibility
+
+The Python labs rely heavily on NumPy, SciPy, pandas, Matplotlib, scikit-learn, PyTorch, Plotly, Quarto, and Google Colab. Relevant software references include @harris2020numpy, @virtanen2020scipy, @mckinney2010pandas, @hunter2007matplotlib, @pedregosa2011sklearn, @paszke2019pytorch, @plotly2015, @quarto2024, @googlecolab, and @uci2024.
+
+## Full bibliography {-}
+
+::: {#refs}
+:::

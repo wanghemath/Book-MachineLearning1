@@ -1,0 +1,789 @@
+# What Is Machine Learning?
+
+::: {.ml-note}
+**Source lecture-note connection:** This chapter expands the opening ideas from **Section 1 Introduction**: the relationship among artificial intelligence, machine learning, and deep learning; the roles of data, task, and performance; supervised and unsupervised learning; Python/Jupyter/GitHub workflow; and the final-project mindset.
+:::
+
+## Chapter overview
+
+Machine learning is often presented as a collection of algorithms: linear regression, logistic regression, neural networks, trees, support vector machines, clustering, and many others. In this course we will treat machine learning as a mathematical and computational framework for learning patterns from data.
+
+The central theme is:
+
+$$
+\text{data} \quad \longrightarrow \quad \text{model} \quad \longrightarrow \quad \text{loss or likelihood} \quad \longrightarrow \quad \text{optimization} \quad \longrightarrow \quad \text{prediction and evaluation}.
+$$
+
+This template will appear in every chapter. Linear regression, logistic regression, neural networks, CNNs, RNNs, kNN, trees, SVMs, PCA, clustering, Gaussian mixtures, and spectral clustering all use this structure, although they make different choices for the data representation, model class, objective function, and algorithm.
+
+::: {.callout-important}
+The goal of this first machine learning course is not only to know how to call a library function. The goal is to understand what problem the algorithm is solving, what assumptions it makes, what mathematical object it learns, how it is trained, how it can fail, and how to communicate the result responsibly.
+:::
+
+## Learning goals
+
+After studying this chapter, students should be able to:
+
+1. distinguish artificial intelligence, machine learning, deep learning, and statistical learning;
+2. formulate a learning problem using data, task, model class, loss, and evaluation metric;
+3. recognize supervised learning, unsupervised learning, and generative modeling problems;
+4. describe the empirical risk minimization framework;
+5. explain why train/test separation matters;
+6. run a small Python example for regression and classification;
+7. use AI tools as study assistants while checking mathematics, code, dimensions, and results.
+
+## AI, machine learning, and deep learning
+
+A useful high-level hierarchy is:
+
+$$
+\text{Artificial Intelligence} \supset \text{Machine Learning} \supset \text{Deep Learning}.
+$$
+
+**Artificial intelligence** is the broad goal of building systems that perform tasks associated with intelligence: perception, prediction, reasoning, planning, language, decision-making, and interaction.
+
+**Machine learning** is the part of AI in which a system improves its performance on a task by using data or experience. Instead of writing every rule by hand, we specify a model class and a learning algorithm.
+
+**Deep learning** is a subfield of machine learning based on neural networks with multiple layers. CNNs, RNNs, LSTMs, GRUs, transformers, and many modern foundation models are deep learning models.
+
+::: {.ml-card-grid}
+::: {.ml-card}
+**Traditional programming**
+
+Rules are written by humans.
+
+$$
+\text{data} + \text{rules} \longrightarrow \text{answers}
+$$
+:::
+
+::: {.ml-card}
+**Machine learning**
+
+Rules are estimated from data.
+
+$$
+\text{data} + \text{answers} \longrightarrow \text{model}
+$$
+:::
+
+::: {.ml-card}
+**Prediction**
+
+The trained model is applied to new data.
+
+$$
+\text{new data} + \text{model} \longrightarrow \text{predicted answers}
+$$
+:::
+:::
+
+## The learning problem: experience, task, and performance
+
+A machine learning problem should specify three ingredients:
+
+- **Experience** $E$: the data or interactions available to the system;
+- **Task** $T$: what the system is supposed to do;
+- **Performance measure** $P$: how success is measured.
+
+For example, for house-price prediction:
+
+$$
+E = \text{past home sales}, \qquad
+T = \text{predict sale price of a new house}, \qquad
+P = \text{test mean squared error}.
+$$
+
+For image classification:
+
+$$
+E = \text{labeled images}, \qquad
+T = \text{classify a new image}, \qquad
+P = \text{test accuracy, recall, F1 score, or AUC}.
+$$
+
+For clustering customers:
+
+$$
+E = \text{customer feature table}, \qquad
+T = \text{discover groups}, \qquad
+P = \text{interpretability, stability, or downstream business usefulness}.
+$$
+
+The performance measure is part of the mathematical problem. A model that is good for one metric may be poor for another. For example, in medical screening, false negatives may be much more costly than false positives. In fraud detection, precision and recall may matter more than raw accuracy.
+
+## Data notation
+
+Most supervised learning chapters begin with a dataset
+
+$$
+\mathcal{D} = \{(x^{(i)}, y^{(i)})\}_{i=1}^n.
+$$
+
+Here:
+
+- $x^{(i)} \in \mathbb{R}^d$ is the input vector or feature vector for the $i$th observation;
+- $y^{(i)}$ is the output, response, target, or label;
+- $n$ is the number of observations;
+- $d$ is the number of features.
+
+It is common to store the input data in a design matrix
+
+$$
+X =
+\begin{bmatrix}
+- & (x^{(1)})^T & - \\
+- & (x^{(2)})^T & - \\
+& \vdots & \\
+- & (x^{(n)})^T & -
+\end{bmatrix}
+\in \mathbb{R}^{n \times d},
+\qquad
+ y =
+\begin{bmatrix}
+y^{(1)} \\
+y^{(2)} \\
+\vdots \\
+y^{(n)}
+\end{bmatrix}.
+$$
+
+Sometimes we include an intercept by adding a column of ones:
+
+$$
+\widetilde{X} =
+\begin{bmatrix}
+1 & (x^{(1)})^T \\
+1 & (x^{(2)})^T \\
+\vdots & \vdots \\
+1 & (x^{(n)})^T
+\end{bmatrix}
+\in \mathbb{R}^{n \times (d+1)}.
+$$
+
+This simple matrix notation is the language behind linear regression, logistic regression, neural networks, SVMs, PCA, and many other methods.
+
+## Types of learning problems
+
+### Supervised learning
+
+In **supervised learning**, each training input comes with a label or response. The goal is to learn a function
+
+$$
+h: \mathcal{X} \longrightarrow \mathcal{Y}
+$$
+
+from examples.
+
+There are two main supervised learning tasks.
+
+**Regression:** $y$ is quantitative.
+
+Examples:
+
+$$
+\text{house features} \longmapsto \text{price},
+\qquad
+\text{weather variables} \longmapsto \text{temperature},
+\qquad
+\text{medical measurements} \longmapsto \text{risk score}.
+$$
+
+**Classification:** $y$ is categorical.
+
+Examples:
+
+$$
+\text{email} \longmapsto \{\text{spam},\text{not spam}\},
+\qquad
+\text{image} \longmapsto \{0,1,\dots,9\},
+\qquad
+\text{scan} \longmapsto \{\text{disease},\text{no disease}\}.
+$$
+
+### Unsupervised learning
+
+In **unsupervised learning**, the data are usually
+
+$$
+\mathcal{D} = \{x^{(i)}\}_{i=1}^n,
+$$
+
+with no labels $y^{(i)}$. The goal is not to predict a known target, but to discover structure.
+
+Examples:
+
+- clustering customers into subgroups;
+- reducing high-dimensional data to two principal components;
+- finding low-dimensional latent variables;
+- learning a similarity graph from data;
+- detecting outliers.
+
+### Generative modeling
+
+In **generative modeling**, the goal is to learn a probability distribution that can generate data similar to the observed data. A simple mathematical description is
+
+$$
+p_{\theta}(x) \approx p_{\text{data}}(x).
+$$
+
+Gaussian mixture models, mixture of Bernoulli models, variational autoencoders, diffusion models, and many modern foundation models belong to this broad direction.
+
+## Models and hypothesis classes
+
+A **model** is a family of functions or probability distributions with parameters. A **hypothesis class** is the set of candidate functions from which the learning algorithm chooses.
+
+For linear regression, the hypothesis class is
+
+$$
+\mathcal{H}_{\text{lin}}
+= \left\{h_{\theta}(x) = \theta_0 + \theta_1 x_1 + \cdots + \theta_d x_d : \theta \in \mathbb{R}^{d+1}\right\}.
+$$
+
+For binary logistic regression, the model has the form
+
+$$
+P_{\theta}(Y=1 \mid X=x)
+= \sigma(\theta_0 + \theta_1x_1 + \cdots + \theta_dx_d),
+$$
+
+where
+
+$$
+\sigma(z) = \frac{1}{1+e^{-z}}.
+$$
+
+For a neural network, the model is a composition of affine maps and nonlinear activation functions:
+
+$$
+h_{\Theta}(x)
+= F_L \circ A_L \circ F_{L-1} \circ A_{L-1} \circ \cdots \circ F_1 \circ A_1(x),
+$$
+
+where the parameters $\Theta$ include weight matrices and bias vectors.
+
+The choice of $\mathcal{H}$ is a mathematical modeling decision. If $\mathcal{H}$ is too simple, the model may underfit. If $\mathcal{H}$ is too flexible, the model may overfit. Much of this course studies how to balance these two failures.
+
+## Loss functions and empirical risk
+
+A **loss function** measures the cost of predicting $\widehat{y}$ when the true output is $y$:
+
+$$
+L(\widehat{y}, y) \ge 0.
+$$
+
+Common examples include:
+
+$$
+L(\widehat{y},y) = (\widehat{y}-y)^2
+\qquad \text{(squared loss for regression)},
+$$
+
+$$
+L(\widehat{p},y) = -y\log(\widehat{p})-(1-y)\log(1-\widehat{p})
+\qquad \text{(binary cross-entropy)},
+$$
+
+and
+
+$$
+L(\widehat{y},y) = \mathbb{I}(\widehat{y} \ne y)
+\qquad \text{(zero-one classification loss)}.
+$$
+
+The **empirical risk** of a model $h$ on a training dataset is
+
+$$
+\widehat{R}_{\mathcal{D}}(h)
+= \frac{1}{n}\sum_{i=1}^n L(h(x^{(i)}), y^{(i)}).
+$$
+
+The basic optimization problem is
+
+$$
+\widehat{h}
+= \arg\min_{h \in \mathcal{H}} \widehat{R}_{\mathcal{D}}(h).
+$$
+
+This is called **empirical risk minimization**, or ERM. It is the mathematical core of many learning algorithms.
+
+::: {.math-anchor}
+**Core ML template**
+
+$$
+\boxed{
+\widehat{h}
+= \arg\min_{h\in\mathcal{H}}
+\frac{1}{n}\sum_{i=1}^n L(h(x^{(i)}),y^{(i)})
+}
+$$
+:::
+
+## True risk and generalization
+
+The training data are only a sample. What we really care about is performance on future data. Suppose $(X,Y)$ is a new random test observation from the same population. The **true risk** is
+
+$$
+R(h) = \mathbb{E}_{(X,Y)}\left[L(h(X),Y)\right].
+$$
+
+Since the true data-generating distribution is unknown, $R(h)$ is usually not directly computable. We use training, validation, and test data to estimate performance.
+
+A central question in statistical learning theory is:
+
+$$
+\text{When does small training error imply small test error?}
+$$
+
+This question leads to train/test splits, cross-validation, regularization, bias-variance tradeoff, PAC learning, VC dimension, and generalization bounds.
+
+::: {.callout-warning}
+A model can have very small training error and still fail badly on new data. This is called **overfitting**. The goal is not to memorize the training set. The goal is to learn a pattern that generalizes.
+:::
+
+## The standard machine learning workflow
+
+A practical machine learning project usually follows this structure:
+
+1. **Problem formulation:** define task, input, output, and success metric.
+2. **Data acquisition:** collect or access data.
+3. **Data cleaning:** handle missing values, inconsistent entries, outliers, and leakage.
+4. **Feature construction:** convert raw information into usable variables.
+5. **Baseline model:** build a simple model first.
+6. **Model training:** fit one or more candidate models.
+7. **Validation:** tune hyperparameters and compare models.
+8. **Testing:** evaluate final performance on data not used for training or tuning.
+9. **Interpretation:** explain what the model learned and what it did not learn.
+10. **Communication:** present results clearly with mathematical honesty.
+
+The workflow is more important than any single algorithm. A sophisticated neural network trained on poorly prepared data can be worse than a simple linear model built carefully.
+
+## Interactive example 1: the ML pipeline
+
+The following interactive HTML block uses Plotly through the global book header. It does **not** load Plotly.js again inside this chapter.
+
+<div class="ml-interactive" data-demo="pipeline"></div>
+
+Reflect on each node:
+
+- What is the mathematical object?
+- What is stored in Python?
+- What can go wrong at this step?
+- How would you explain this step to a nontechnical audience?
+
+## Interactive example 2: parameters and loss
+
+Even before we formally study linear regression, we can see a key idea: a model has parameters, and a loss function tells us whether the parameters are good.
+
+<div class="ml-interactive" data-demo="linear-regression"></div>
+
+When you move the slope and intercept, the residual sum of squares changes:
+
+$$
+RSS(\theta_0,\theta_1)
+= \sum_{i=1}^n \left(y^{(i)} - \theta_0 - \theta_1 x^{(i)}\right)^2.
+$$
+
+In later chapters, we will derive the closed-form least-squares solution and also train models with gradient descent.
+
+## Python example 1: a minimal supervised learning workflow
+
+The following Python example generates a small regression dataset, splits it into training and test sets, fits a simple baseline, fits a one-feature linear model, and compares test error.
+
+```{python}
+#| label: ch01-python-regression-workflow
+#| code-fold: true
+#| fig-cap: "A first supervised learning workflow: data, model, training error, and test error."
+
+import numpy as np
+import matplotlib.pyplot as plt
+
+rng = np.random.default_rng(7243)
+
+# Generate synthetic data from an unknown population model.
+n = 80
+x = rng.uniform(0, 10, size=n)
+noise = rng.normal(0, 2.0, size=n)
+y = 3.0 + 1.7 * x + noise
+
+# Train/test split.
+indices = rng.permutation(n)
+train_idx = indices[:60]
+test_idx = indices[60:]
+
+x_train, y_train = x[train_idx], y[train_idx]
+x_test, y_test = x[test_idx], y[test_idx]
+
+# Baseline model: always predict the training mean.
+ybar = np.mean(y_train)
+baseline_test_mse = np.mean((y_test - ybar) ** 2)
+
+# Simple least-squares model with one feature.
+X_train = np.column_stack([np.ones_like(x_train), x_train])
+X_test = np.column_stack([np.ones_like(x_test), x_test])
+
+theta_hat = np.linalg.lstsq(X_train, y_train, rcond=None)[0]
+train_pred = X_train @ theta_hat
+test_pred = X_test @ theta_hat
+
+train_mse = np.mean((y_train - train_pred) ** 2)
+test_mse = np.mean((y_test - test_pred) ** 2)
+
+print("theta_hat =", theta_hat)
+print("baseline test MSE =", round(baseline_test_mse, 3))
+print("linear model train MSE =", round(train_mse, 3))
+print("linear model test MSE =", round(test_mse, 3))
+
+# Visualization.
+x_grid = np.linspace(0, 10, 200)
+y_grid = theta_hat[0] + theta_hat[1] * x_grid
+
+plt.figure(figsize=(7, 4.5))
+plt.scatter(x_train, y_train, label="training data")
+plt.scatter(x_test, y_test, marker="x", label="test data")
+plt.plot(x_grid, y_grid, label="fitted model")
+plt.axhline(ybar, linestyle="--", label="baseline: training mean")
+plt.xlabel("x")
+plt.ylabel("y")
+plt.title("First ML workflow: fit on training data, evaluate on test data")
+plt.legend()
+plt.show()
+```
+
+### What to notice
+
+The learned parameter vector is
+
+$$
+\widehat{\theta}
+= \begin{bmatrix}\widehat{\theta}_0 \\ \widehat{\theta}_1\end{bmatrix}.
+$$
+
+The model is
+
+$$
+\widehat{h}(x) = \widehat{\theta}_0 + \widehat{\theta}_1x.
+$$
+
+The training mean baseline is simple but important. Every serious project should include a baseline. A complicated model is only useful if it improves on simple alternatives under a fair evaluation metric.
+
+## Python example 2: a minimal classification workflow
+
+For classification, labels are discrete. In binary classification we often use labels $0$ and $1$. A linear classifier first computes a score
+
+$$
+s(x) = \theta_0 + \theta_1x_1 + \theta_2x_2,
+$$
+
+then predicts
+
+$$
+\widehat{y} =
+\begin{cases}
+1, & s(x) \ge 0,\\
+0, & s(x) < 0.
+\end{cases}
+$$
+
+```{python}
+#| label: ch01-python-classification-workflow
+#| code-fold: true
+#| fig-cap: "A first classification example with a linear decision boundary."
+
+import numpy as np
+import matplotlib.pyplot as plt
+
+rng = np.random.default_rng(2026)
+
+n = 120
+X = rng.normal(0, 1, size=(n, 2))
+true_theta = np.array([-0.2, 1.4, -1.0])
+X_aug = np.column_stack([np.ones(n), X])
+score = X_aug @ true_theta + rng.normal(0, 0.6, size=n)
+y = (score >= 0).astype(int)
+
+# A simple hand-chosen classifier for illustration.
+theta_model = np.array([-0.1, 1.0, -0.8])
+pred = ((X_aug @ theta_model) >= 0).astype(int)
+accuracy = np.mean(pred == y)
+
+print("accuracy =", round(accuracy, 3))
+
+# Plot data and decision boundary theta_0 + theta_1 x_1 + theta_2 x_2 = 0.
+x1_grid = np.linspace(X[:, 0].min() - 0.5, X[:, 0].max() + 0.5, 200)
+x2_boundary = -(theta_model[0] + theta_model[1] * x1_grid) / theta_model[2]
+
+plt.figure(figsize=(6.5, 5))
+plt.scatter(X[y == 0, 0], X[y == 0, 1], label="class 0")
+plt.scatter(X[y == 1, 0], X[y == 1, 1], label="class 1")
+plt.plot(x1_grid, x2_boundary, label="linear decision boundary")
+plt.xlabel("x1")
+plt.ylabel("x2")
+plt.title("Binary classification starts with data, score, and decision rule")
+plt.legend()
+plt.show()
+```
+
+This simple example introduces an idea that will reappear in logistic regression, softmax regression, perceptrons, neural networks, and SVMs: a classifier often learns a boundary that separates regions of feature space.
+
+## Mathematical checklist for any model
+
+Whenever you meet a new model, ask the following questions.
+
+::: {.ml-card-grid}
+::: {.ml-card}
+**Data**
+
+What are $x^{(i)}$ and $y^{(i)}$?
+
+What are their dimensions?
+
+Is this supervised or unsupervised?
+:::
+
+::: {.ml-card}
+**Model**
+
+What is $h_\theta$ or $p_\theta$?
+
+What are the parameters?
+
+What is the hypothesis class $\mathcal{H}$?
+:::
+
+::: {.ml-card}
+**Objective**
+
+What loss or likelihood is optimized?
+
+Is the objective convex?
+
+Is there a closed-form solution?
+:::
+
+::: {.ml-card}
+**Algorithm**
+
+How is the model trained?
+
+What is computed at each step?
+
+What is the computational cost?
+:::
+
+::: {.ml-card}
+**Evaluation**
+
+What metric is used?
+
+What is the baseline?
+
+Was the test set kept separate?
+:::
+:::
+
+## How this chapter connects to the rest of the book
+
+The remaining chapters revisit the same framework with richer models.
+
+| Part | Main question | Examples |
+|---|---|---|
+| Linear methods | What can linear structure explain? | Linear regression, ridge, LASSO, logistic regression, LDA/QDA |
+| Optimization and evaluation | How do we train and judge models? | Gradient descent, cross-validation, bias-variance, ROC/AUC |
+| Neural networks | How do compositions of simple functions learn complex patterns? | Perceptron, ANN, backpropagation, CNN, RNN, LSTM, GRU, transformers |
+| Classical nonlinear methods | What alternatives exist to neural networks? | Naive Bayes, kNN, trees, random forests, boosting, SVM |
+| Unsupervised learning | What structure exists without labels? | PCA, clustering, Gaussian mixtures, spectral clustering |
+| Learning theory and projects | Why should we trust a learned model? | PAC learning, VC dimension, final project communication |
+
+## AI-assisted learning component
+
+AI tools can help students learn machine learning, but only when used carefully. In this course, AI should be used as a tutor, coding assistant, debugging partner, and communication coach—not as a replacement for mathematical understanding.
+
+### Good uses of AI
+
+- Ask for a plain-language explanation after you have read the mathematical definition.
+- Ask for a dimension check of your formulas.
+- Ask for a minimal NumPy implementation before using a library.
+- Ask for debugging help when your code gives a shape error.
+- Ask for alternative explanations of a confusing concept.
+- Ask for help turning technical results into a clear project summary.
+
+### Dangerous uses of AI
+
+- Asking for a final answer without specifying the method required.
+- Trusting code without checking dimensions and outputs.
+- Accepting a derivation that skips assumptions.
+- Using a method not covered or not appropriate for the assignment.
+- Reporting AI-generated claims without verification.
+- Letting the AI choose the evaluation metric without understanding the context.
+
+::: {.ai-box}
+**Prompt pattern: concept explanation**
+
+> I am studying empirical risk minimization in an applied mathematics machine learning course. Explain the objects $\mathcal{D}$, $\mathcal{H}$, $L$, $\widehat{R}_{\mathcal{D}}$, and $\widehat{h}$. Then give one small numerical example with $n=3$ data points. Check all dimensions.
+:::
+
+::: {.ai-box}
+**Prompt pattern: coding help**
+
+> I wrote NumPy code for a train/test split and a least-squares fit. Please inspect my code for shape errors, data leakage, and whether the test set is used only for final evaluation. Do not rewrite the whole solution unless necessary.
+:::
+
+::: {.ai-box}
+**Prompt pattern: verification**
+
+> Give me three independent checks for this machine learning result: one mathematical check, one code check, and one statistical check. Explain what would make the result suspicious.
+:::
+
+### AI verification rule
+
+Before accepting an AI-generated explanation or code block, check at least four things:
+
+1. **Dimensions:** Are vectors and matrices compatible?
+2. **Small example:** Does the formula work on a tiny dataset?
+3. **Baseline:** Is the result better than a simple baseline?
+4. **Data separation:** Is the test set kept separate from training and tuning?
+
+## Mini case studies
+
+### Case study 1: house-price prediction
+
+A real estate dataset may contain features such as square feet, number of bedrooms, number of bathrooms, lot size, location, and year built. A first regression problem is:
+
+$$
+\text{features of a house} \longmapsto \text{sale price}.
+$$
+
+A simple model might be
+
+$$
+h_\theta(x) = \theta_0 + \theta_1 \cdot \text{square feet}.
+$$
+
+A richer model might use several variables:
+
+$$
+h_\theta(x) = \theta_0 + \theta_1x_1 + \theta_2x_2 + \cdots + \theta_dx_d.
+$$
+
+This leads to linear regression, diagnostics, regularization, and feature selection.
+
+### Case study 2: image classification
+
+An image can be represented as an array of pixel values. A grayscale $28\times 28$ image can be flattened into a vector in $\mathbb{R}^{784}$. The learning problem is:
+
+$$
+\mathbb{R}^{784} \longrightarrow \{0,1,2,\dots,9\}.
+$$
+
+A linear classifier can be used as a baseline, but CNNs exploit spatial structure in the image. This is why the course introduces neural networks and CNNs early: students need enough time to build image-based final projects.
+
+### Case study 3: text classification
+
+An email or document can be converted into a vector using word counts, TF-IDF scores, or embeddings. A simple problem is:
+
+$$
+\text{email text} \longmapsto \{\text{spam}, \text{not spam}\}.
+$$
+
+This leads to Naive Bayes, logistic regression, neural embeddings, and transformer-based representations.
+
+## Exercises
+
+### Conceptual exercises
+
+1. For each problem below, identify $E$, $T$, and $P$.
+   
+   a. Predict whether a patient will be readmitted to a hospital.
+   
+   b. Group customers according to purchasing behavior.
+   
+   c. Classify handwritten digits.
+   
+   d. Forecast tomorrow's electricity demand.
+
+2. For each problem in Exercise 1, decide whether it is regression, classification, clustering, dimensionality reduction, or generative modeling.
+
+3. Explain the difference between training error and test error. Why is training error usually too optimistic?
+
+4. Give an example where accuracy is a misleading metric.
+
+5. Explain why a baseline model is necessary in a final project.
+
+### Mathematical exercises
+
+6. Let
+
+   $$
+   \mathcal{D} = \{(1,2), (2,3), (3,5)\}.
+   $$
+
+   For the model $h_\theta(x)=\theta_0+\theta_1x$, write the empirical squared loss
+
+   $$
+   \widehat{R}_{\mathcal{D}}(\theta)
+   = \frac{1}{3}\sum_{i=1}^3 (h_\theta(x^{(i)})-y^{(i)})^2.
+   $$
+
+7. Suppose $h_1$ has training MSE $0.1$ and test MSE $4.5$, while $h_2$ has training MSE $1.2$ and test MSE $1.4$. Which model is preferable for prediction? Explain.
+
+8. Let $X\in\mathbb{R}^{n\times d}$ and $\theta\in\mathbb{R}^d$. What is the dimension of $X\theta$? What dimension should $y$ have for squared error regression?
+
+9. Let $L(\widehat{y},y)=\mathbb{I}(\widehat{y}\ne y)$. If a classifier makes 7 mistakes on 100 examples, what is its empirical risk?
+
+10. Suppose binary labels are highly imbalanced: 99% of observations are class 0. What is the accuracy of the classifier that always predicts class 0? Why might this be a poor classifier?
+
+### Python exercises
+
+11. Modify the regression code so that the noise standard deviation is $0.5$, $2$, and $6$. What happens to test MSE?
+
+12. Repeat the train/test split with five different random seeds. How stable is the test error?
+
+13. Add a quadratic feature $x^2$ to the regression example. Does the test error improve?
+
+14. In the classification example, change the threshold from $0$ to another value. How does the accuracy change?
+
+15. Write a function `mse(y_true, y_pred)` and test it on a small example where you know the answer by hand.
+
+## Project connection
+
+By the end of this chapter, every student should begin thinking about a possible final project in the following form:
+
+$$
+\boxed{
+\text{Problem} \rightarrow \text{Data} \rightarrow \text{Baseline} \rightarrow \text{Model} \rightarrow \text{Metric} \rightarrow \text{Communication}
+}
+$$
+
+A good project proposal should answer these questions:
+
+1. What is the prediction or discovery task?
+2. What data will you use?
+3. What is the input $x$?
+4. What is the output $y$, if any?
+5. What metric will define success?
+6. What is the simplest baseline?
+7. What more advanced model might improve the baseline?
+8. What risks, limitations, or ethical issues should be mentioned?
+
+For CNN projects, start early. Even if the final model uses a convolutional neural network, the project should still include a baseline, careful evaluation, and clear communication.
+
+## Chapter summary
+
+Machine learning can be organized around a small number of mathematical objects:
+
+$$
+\mathcal{D}, \quad \mathcal{H}, \quad h_\theta, \quad L, \quad \widehat{R}_{\mathcal{D}}, \quad R(h), \quad \widehat{h}.
+$$
+
+The practical workflow is:
+
+$$
+\text{data} \rightarrow \text{model} \rightarrow \text{loss} \rightarrow \text{optimization} \rightarrow \text{evaluation} \rightarrow \text{communication}.
+$$
+
+This chapter introduced the language needed for the rest of the course. In the next chapters, we make this framework concrete through data representation, features, labels, and prediction problems, then move quickly into linear regression and linear classification.
+
+## Further reading
+
+Good references for this chapter include @james2021islr, @bishop2006prml, @murphy2012mlpp, @shalev2014understanding, and @geron2019hands.

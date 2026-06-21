@@ -1,0 +1,1304 @@
+# Linear Regression Assumptions and Diagnostics
+
+::: {.ml-note}
+**Source lecture-note connection:** This chapter expands the extra lecture notes on the **assumptions of linear regression** and continues the linear-regression sequence from Chapters 4--5. In the notes, ordinary least squares is built on four core assumptions: linearity, independence, normality, and constant variance. Under these assumptions, minimizing RSS agrees with maximum likelihood estimation for Gaussian errors, and the normal equations give the least-squares estimator when the design matrix has full column rank.
+:::
+
+## Chapter overview
+
+Linear regression is often introduced by the computational problem
+
+$$
+\widehat\theta=\arg\min_\theta \|X\theta-y\|_2^2.
+$$
+
+This optimization problem always has a least-squares interpretation: choose the vector in $\operatorname{Col}(X)$ closest to $y$. But when we use linear regression for **statistical inference**, **uncertainty quantification**, or **scientific explanation**, we need a model for how the data were generated.
+
+A common statistical model is
+
+$$
+Y = \theta^T\widetilde X + \epsilon,
+$$
+
+where
+
+$$
+E(\epsilon\mid X)=0, \qquad \operatorname{Var}(\epsilon\mid X)=\sigma^2,
+$$
+
+and, for classical exact inference,
+
+$$
+\epsilon\mid X \sim N(0,\sigma^2).
+$$
+
+The fitted model is only the beginning. After fitting, we must ask:
+
+1. Does the linear mean structure make sense?
+2. Are the residuals independent?
+3. Is the noise variance roughly constant?
+4. Are normal-based intervals and tests reasonable?
+5. Are there influential observations or high-leverage points?
+6. Are the conclusions stable under reasonable transformations or model changes?
+
+This chapter develops the mathematical assumptions behind linear regression and the practical diagnostics used to check them.
+
+::: {.callout-important}
+A low training error does not prove that a linear model is appropriate. A good regression analysis includes residual diagnostics, uncertainty checks, and a discussion of possible model misspecification.
+:::
+
+## Learning goals
+
+After studying this chapter, students should be able to:
+
+1. state the classical linear-regression assumptions in mathematical form;
+2. distinguish the optimization problem of least squares from the statistical model behind OLS inference;
+3. explain when least squares is also maximum likelihood estimation;
+4. compute residuals, fitted values, leverage scores, studentized residuals, and Cook's distance;
+5. use residual plots to diagnose nonlinearity, heteroscedasticity, dependence, and outliers;
+6. explain why normality is mainly an assumption about inference, not about fitting the least-squares line;
+7. recognize when a different model class, transformation, robust method, weighted least squares, or generalized linear model is more appropriate;
+8. implement diagnostic plots and numerical checks in Python;
+9. use AI tools to improve diagnostics while avoiding superficial interpretations such as "high $R^2$ means the model is valid." 
+
+## From least squares to statistical modeling
+
+In Chapter 5, the least-squares estimator was defined algebraically:
+
+$$
+\widehat\theta = \arg\min_{\theta\in\mathbb{R}^p}\|X\theta-y\|_2^2.
+$$
+
+If $X$ has full column rank, then
+
+$$
+\widehat\theta=(X^TX)^{-1}X^Ty.
+$$
+
+This formula can be computed without any probability assumptions. The data might be deterministic. The vector $y$ might simply be a vector we want to approximate by a linear combination of the columns of $X$.
+
+However, in statistics and machine learning we often assume that observations are random samples:
+
+$$
+\mathcal{D}_n=\{(X^{(i)},Y^{(i)})\}_{i=1}^n.
+$$
+
+The population regression function is
+
+$$
+f(x)=E(Y\mid X=x).
+$$
+
+A linear regression model assumes this conditional mean is linear in the features:
+
+$$
+E(Y\mid X=x)=\theta_0+\theta_1x_1+\cdots+\theta_dx_d.
+$$
+
+If we use the augmented vector
+
+$$
+\widetilde x=\begin{bmatrix}1\\x_1\\ \vdots\\x_d\end{bmatrix},
+$$
+
+then the assumption becomes
+
+$$
+E(Y\mid X=x)=\theta^T\widetilde x.
+$$
+
+The error term is
+
+$$
+\epsilon=Y-\theta^T\widetilde X.
+$$
+
+The condition
+
+$$
+E(\epsilon\mid X)=0
+$$
+
+means the model has captured the conditional mean. It does **not** mean every residual is zero. It means that, after conditioning on the features, the remaining error has mean zero.
+
+::: {.math-anchor}
+**Linear conditional mean assumption**
+
+$$
+E(Y\mid X=x)=\theta^T\widetilde x.
+$$
+
+Equivalently,
+
+$$
+Y=\theta^T\widetilde X+\epsilon,
+\qquad E(\epsilon\mid X)=0.
+$$
+:::
+
+## The four classical OLS assumptions
+
+The classical introductory version of ordinary least squares often uses four assumptions.
+
+### Assumption 1: Linearity of the mean
+
+The first assumption is that the expected response is a linear function of the features:
+
+$$
+E(Y\mid X=x)=\theta_0+\theta_1x_1+\cdots+\theta_dx_d.
+$$
+
+This is a statement about the conditional mean, not necessarily about every observed data point. The data can be noisy and still satisfy a linear model.
+
+A linear model can also include transformed or constructed features. For example,
+
+$$
+E(Y\mid X=x)=\theta_0+\theta_1x+\theta_2x^2
+$$
+
+is linear in the parameters $\theta_0,\theta_1,\theta_2$, even though it is nonlinear in the original variable $x$.
+
+This distinction is important in machine learning. Linear regression means linear in the learned parameters, not necessarily linear in the raw input variables.
+
+### Assumption 2: Independence of errors
+
+For observations indexed by $i=1,\ldots,n$, write
+
+$$
+Y^{(i)}=\theta^T\widetilde x^{(i)}+\epsilon_i.
+$$
+
+The independence assumption says that the errors are independent across observations:
+
+$$
+\epsilon_1,\ldots,\epsilon_n \text{ are independent.}
+$$
+
+In time series, spatial data, repeated measurements, or grouped data, this assumption may fail. For example, if
+
+$$
+\epsilon_t=\rho \epsilon_{t-1}+w_t,
+$$
+
+then consecutive errors are correlated. Standard errors computed under independence can become misleading.
+
+### Assumption 3: Constant variance
+
+The homoscedasticity assumption says that the conditional variance of the noise does not depend on $x$:
+
+$$
+\operatorname{Var}(\epsilon\mid X=x)=\sigma^2.
+$$
+
+If the variance changes with the input, the model is heteroscedastic. For example, prediction errors for expensive houses may be larger in absolute dollars than prediction errors for inexpensive houses.
+
+Heteroscedasticity does not necessarily make least-squares predictions useless, but it affects standard errors, confidence intervals, and the relative weight given to observations.
+
+### Assumption 4: Normality of errors
+
+The classical normal-error assumption is
+
+$$
+\epsilon_i\sim N(0,\sigma^2).
+$$
+
+Together with independence and constant variance, this gives
+
+$$
+\epsilon\sim N(0,\sigma^2 I_n).
+$$
+
+Normality is especially useful for exact finite-sample $t$-tests, $F$-tests, and confidence intervals. But least squares can still be computed without normality. In large samples, many inferential procedures are approximately valid under weaker conditions.
+
+::: {.callout-note}
+Normality is not the assumption that the feature $X$ is normally distributed. It is an assumption about the conditional error $\epsilon=Y-E(Y\mid X)$.
+:::
+
+## Matrix form of the classical model
+
+For all observations at once, the linear model is
+
+$$
+y=X\theta+\epsilon,
+$$
+
+where
+
+$$
+X\in\mathbb{R}^{n\times p},\qquad
+\theta\in\mathbb{R}^p,\qquad
+y\in\mathbb{R}^n,\qquad
+\epsilon\in\mathbb{R}^n.
+$$
+
+The common fixed-design assumptions are
+
+$$
+E(\epsilon\mid X)=0,
+$$
+
+and
+
+$$
+\operatorname{Var}(\epsilon\mid X)=\sigma^2I_n.
+$$
+
+If we also assume normal errors, then
+
+$$
+\epsilon\mid X\sim N(0,\sigma^2I_n),
+$$
+
+so
+
+$$
+y\mid X\sim N(X\theta,\sigma^2I_n).
+$$
+
+This model implies the likelihood
+
+$$
+L(\theta,\sigma^2)
+=\prod_{i=1}^n
+\frac{1}{\sqrt{2\pi\sigma^2}}
+\exp\left(-\frac{(y_i-x_i^T\theta)^2}{2\sigma^2}\right).
+$$
+
+Taking logs gives
+
+$$
+\ell(\theta,\sigma^2)
+=-\frac{n}{2}\log(2\pi\sigma^2)
+-\frac{1}{2\sigma^2}\sum_{i=1}^n(y_i-x_i^T\theta)^2.
+$$
+
+For fixed $\sigma^2$, maximizing $\ell$ over $\theta$ is equivalent to minimizing
+
+$$
+\sum_{i=1}^n(y_i-x_i^T\theta)^2.
+$$
+
+Thus ordinary least squares is maximum likelihood estimation under independent Gaussian errors with common variance.
+
+::: {.math-anchor}
+**OLS as MLE under Gaussian errors**
+
+If
+
+$$
+y\mid X\sim N(X\theta,\sigma^2I_n),
+$$
+
+then
+
+$$
+\widehat\theta_{MLE}=\widehat\theta_{OLS}
+=\arg\min_\theta \|y-X\theta\|_2^2.
+$$
+:::
+
+## Distribution of the OLS estimator
+
+Assume the fixed-design linear model
+
+$$
+y=X\theta+\epsilon,
+\qquad E(\epsilon\mid X)=0,
+\qquad \operatorname{Var}(\epsilon\mid X)=\sigma^2I_n.
+$$
+
+If $X$ has full column rank, then
+
+$$
+\widehat\theta=(X^TX)^{-1}X^Ty.
+$$
+
+Substitute $y=X\theta+\epsilon$:
+
+$$
+\begin{aligned}
+\widehat\theta
+&=(X^TX)^{-1}X^T(X\theta+\epsilon)\\
+&=(X^TX)^{-1}X^TX\theta+(X^TX)^{-1}X^T\epsilon\\
+&=\theta+(X^TX)^{-1}X^T\epsilon.
+\end{aligned}
+$$
+
+Taking conditional expectation,
+
+$$
+E(\widehat\theta\mid X)
+=\theta+(X^TX)^{-1}X^TE(\epsilon\mid X)=\theta.
+$$
+
+Therefore $\widehat\theta$ is unbiased under the zero conditional mean assumption.
+
+Its covariance is
+
+$$
+\begin{aligned}
+\operatorname{Var}(\widehat\theta\mid X)
+&=\operatorname{Var}\left((X^TX)^{-1}X^T\epsilon\mid X\right)\\
+&=(X^TX)^{-1}X^T\operatorname{Var}(\epsilon\mid X)X(X^TX)^{-1}\\
+&=(X^TX)^{-1}X^T(\sigma^2I_n)X(X^TX)^{-1}\\
+&=\sigma^2(X^TX)^{-1}.
+\end{aligned}
+$$
+
+If errors are normal, then $\widehat\theta$ is also normally distributed:
+
+$$
+\widehat\theta\mid X\sim N\left(\theta,\sigma^2(X^TX)^{-1}\right).
+$$
+
+::: {.callout-tip}
+The covariance formula shows why collinearity matters. If columns of $X$ are nearly linearly dependent, then $X^TX$ is nearly singular, and entries of $(X^TX)^{-1}$ can be large. Coefficient estimates become unstable even when predictions may still look reasonable.
+:::
+
+## Estimating the noise variance
+
+The residual vector is
+
+$$
+\widehat r=y-X\widehat\theta.
+$$
+
+The residual sum of squares is
+
+$$
+\operatorname{RSS}=\|\widehat r\|_2^2.
+$$
+
+If the model contains $p$ parameters and $X$ has full column rank, an unbiased estimator of $\sigma^2$ is
+
+$$
+\widehat\sigma^2=\frac{\operatorname{RSS}}{n-p}.
+$$
+
+The denominator $n-p$ is the residual degrees of freedom. We use $n-p$, not $n$, because fitting the model used $p$ degrees of freedom.
+
+The estimated standard error of $\widehat\theta_j$ is
+
+$$
+\operatorname{SE}(\widehat\theta_j)
+=\widehat\sigma\sqrt{\left[(X^TX)^{-1}\right]_{jj}}.
+$$
+
+A classical confidence interval is
+
+$$
+\widehat\theta_j\pm t_{n-p,1-\alpha/2}\operatorname{SE}(\widehat\theta_j).
+$$
+
+These intervals depend on the model assumptions. If the model is badly misspecified, the intervals may be more misleading than helpful.
+
+## Residuals and fitted values
+
+The fitted value for observation $i$ is
+
+$$
+\widehat y_i=x_i^T\widehat\theta.
+$$
+
+The raw residual is
+
+$$
+\widehat r_i=y_i-\widehat y_i.
+$$
+
+Residuals approximate the unobserved errors $\epsilon_i$, but they are not exactly the same. They are constrained by the normal equations:
+
+$$
+X^T\widehat r=0.
+$$
+
+In particular, if $X$ contains an intercept column, then
+
+$$
+\sum_{i=1}^n \widehat r_i=0.
+$$
+
+This means residuals must average to zero on the training set when the model includes an intercept.
+
+Diagnostic plots usually compare residuals against fitted values, predictors, time order, or theoretical normal quantiles.
+
+## What residual plots should look like
+
+A good residual-vs-fitted plot should look like a random cloud centered around zero:
+
+$$
+E(\widehat r_i\mid \widehat y_i)\approx 0.
+$$
+
+The spread should be roughly constant:
+
+$$
+\operatorname{Var}(\widehat r_i\mid \widehat y_i)\approx \text{constant}.
+$$
+
+The plot should not show a curve, funnel shape, time trend, or separated clusters.
+
+Common patterns include:
+
+| Pattern in residual plot | Possible interpretation | Possible remedy |
+|---|---|---|
+| Curved mean pattern | Nonlinear conditional mean | Add nonlinear features, transform variables, use flexible model |
+| Funnel shape | Heteroscedasticity | Transform response, weighted least squares, robust standard errors |
+| Long tails or extreme points | Outliers or heavy-tailed noise | Investigate data, robust regression, transformation |
+| Residuals correlated with time/order | Dependence/autocorrelation | Time-series model, grouped model, block validation |
+| Clusters by subgroup | Missing categorical feature or interaction | Add group feature or interaction |
+
+::: {.callout-warning}
+A residual plot is not a formal proof. It is a diagnostic. It helps you decide what to check next.
+:::
+
+## Interactive example 1: nonlinearity and residual patterns
+
+The following interactive block uses Plotly from the global book header. It does **not** load Plotly.js again. Move the curvature slider. When curvature is zero, a linear model is appropriate. When curvature increases, the fitted line may still look reasonable locally, but the residual plot reveals a systematic pattern.
+
+<div id="ch06-nonlinearity-controls" class="interactive-panel">
+  <label>Curvature strength: <span id="ch06-curvature-value">1.00</span></label>
+  <input id="ch06-curvature" type="range" min="0" max="3" step="0.05" value="1" style="width:100%;">
+</div>
+<div id="ch06-nonlinearity-plot" style="width:100%;height:560px;"></div>
+
+<script>
+(function(){
+  function ready(fn){ if(document.readyState !== "loading") fn(); else document.addEventListener("DOMContentLoaded", fn); }
+  ready(function(){
+    const plot = document.getElementById("ch06-nonlinearity-plot");
+    const slider = document.getElementById("ch06-curvature");
+    const value = document.getElementById("ch06-curvature-value");
+    if(!plot || !window.Plotly){ if(plot){ plot.innerHTML = "<p>Plotly.js did not load. Check the global Plotly header.</p>"; } return; }
+
+    const x = [];
+    for(let i=0;i<45;i++){ x.push(-3 + 6*i/44); }
+    const noise = x.map(v => 0.35*Math.sin(4.2*v) + 0.15*Math.cos(8.1*v));
+
+    function fitLine(x,y){
+      const n = x.length;
+      const mx = x.reduce((a,b)=>a+b,0)/n;
+      const my = y.reduce((a,b)=>a+b,0)/n;
+      let sxx = 0, sxy = 0;
+      for(let i=0;i<n;i++){ sxx += Math.pow(x[i]-mx,2); sxy += (x[i]-mx)*(y[i]-my); }
+      const b1 = sxy/sxx;
+      const b0 = my - b1*mx;
+      return [b0,b1];
+    }
+
+    function draw(){
+      const c = parseFloat(slider.value);
+      value.textContent = c.toFixed(2);
+      const y = x.map((v,i) => 2 + 1.1*v + c*0.45*(v*v-3) + noise[i]);
+      const coef = fitLine(x,y);
+      const yhat = x.map(v => coef[0] + coef[1]*v);
+      const residuals = y.map((yy,i) => yy-yhat[i]);
+      const residualLine = x.map(v => 0);
+      Plotly.react(plot, [
+        {x:x, y:y, mode:"markers", type:"scatter", name:"data", xaxis:"x", yaxis:"y"},
+        {x:x, y:yhat, mode:"lines", type:"scatter", name:"linear fit", xaxis:"x", yaxis:"y"},
+        {x:yhat, y:residuals, mode:"markers", type:"scatter", name:"residuals", xaxis:"x2", yaxis:"y2"},
+        {x:yhat, y:residualLine, mode:"lines", type:"scatter", name:"zero line", xaxis:"x2", yaxis:"y2", showlegend:false}
+      ], {
+        title:"Nonlinearity: data plot and residual plot",
+        grid:{rows:1, columns:2, pattern:"independent"},
+        xaxis:{title:"x"}, yaxis:{title:"y"},
+        xaxis2:{title:"fitted value"}, yaxis2:{title:"residual"},
+        margin:{t:50,l:55,r:20,b:55},
+        legend:{orientation:"h"}
+      }, {responsive:true});
+    }
+    slider.addEventListener("input", draw);
+    draw();
+  });
+})();
+</script>
+
+::: {.callout-tip}
+When residuals form a U-shape or inverted U-shape, the linear mean assumption is usually questionable. A polynomial feature, spline, transformation, or nonlinear model may be more appropriate.
+:::
+
+## Diagnosing nonlinearity
+
+Nonlinearity means the conditional mean is not well approximated by the selected linear feature representation.
+
+Suppose the true model is
+
+$$
+Y=\beta_0+\beta_1X+\beta_2X^2+\epsilon,
+$$
+
+but we fit
+
+$$
+Y\approx \theta_0+\theta_1X.
+$$
+
+The fitted line is forced to average over curvature. The residuals then contain the omitted nonlinear structure:
+
+$$
+\widehat r_i\approx \beta_2 (x_i^2-\text{linear approximation}).
+$$
+
+This is why residual plots are more informative than training error alone.
+
+Possible repairs include:
+
+1. add polynomial features such as $x^2,x^3$;
+2. use transformations such as $\log(x)$ or $\sqrt{x}$ when scientifically meaningful;
+3. add interactions such as $x_1x_2$;
+4. use splines or locally weighted regression;
+5. use nonlinear models such as trees, random forests, neural networks, or kernels.
+
+The repair should be guided by subject-matter reasoning, not just by blindly searching for a better curve.
+
+## Diagnosing heteroscedasticity
+
+Homoscedasticity means
+
+$$
+\operatorname{Var}(\epsilon_i\mid x_i)=\sigma^2.
+$$
+
+Heteroscedasticity means the variance changes with the input:
+
+$$
+\operatorname{Var}(\epsilon_i\mid x_i)=\sigma_i^2.
+$$
+
+A common residual pattern is a funnel shape: residual spread increases as fitted values increase.
+
+This can happen in housing prices, income data, population data, insurance claims, and many biological measurements. For example, the absolute dollar error in predicting a multimillion-dollar house may naturally be larger than the absolute dollar error in predicting a small apartment.
+
+## Interactive example 2: heteroscedasticity
+
+Move the variance-growth slider to see how the same linear mean can produce residuals with nonconstant spread. The fitted line may estimate the conditional mean reasonably, but standard OLS uncertainty formulas become less reliable.
+
+<div id="ch06-hetero-controls" class="interactive-panel">
+  <label>Variance growth: <span id="ch06-hetero-value">1.00</span></label>
+  <input id="ch06-hetero" type="range" min="0" max="3" step="0.05" value="1" style="width:100%;">
+</div>
+<div id="ch06-hetero-plot" style="width:100%;height:560px;"></div>
+
+<script>
+(function(){
+  function ready(fn){ if(document.readyState !== "loading") fn(); else document.addEventListener("DOMContentLoaded", fn); }
+  ready(function(){
+    const plot = document.getElementById("ch06-hetero-plot");
+    const slider = document.getElementById("ch06-hetero");
+    const value = document.getElementById("ch06-hetero-value");
+    if(!plot || !window.Plotly){ if(plot){ plot.innerHTML = "<p>Plotly.js did not load. Check the global Plotly header.</p>"; } return; }
+
+    const x = [];
+    for(let i=0;i<70;i++){ x.push(0.5 + 9.5*i/69); }
+    const baseNoise = x.map((v,i) => Math.sin(2.7*v+i*0.13)*0.55 + Math.cos(5.1*v+i*0.09)*0.35);
+
+    function fitLine(x,y){
+      const n = x.length;
+      const mx = x.reduce((a,b)=>a+b,0)/n;
+      const my = y.reduce((a,b)=>a+b,0)/n;
+      let sxx = 0, sxy = 0;
+      for(let i=0;i<n;i++){ sxx += Math.pow(x[i]-mx,2); sxy += (x[i]-mx)*(y[i]-my); }
+      const b1 = sxy/sxx;
+      const b0 = my - b1*mx;
+      return [b0,b1];
+    }
+
+    function draw(){
+      const g = parseFloat(slider.value);
+      value.textContent = g.toFixed(2);
+      const y = x.map((v,i) => 3 + 2.1*v + baseNoise[i]*(0.4 + g*0.16*v));
+      const coef = fitLine(x,y);
+      const yhat = x.map(v => coef[0] + coef[1]*v);
+      const residuals = y.map((yy,i) => yy-yhat[i]);
+      const zero = yhat.map(v => 0);
+      Plotly.react(plot, [
+        {x:x, y:y, mode:"markers", type:"scatter", name:"data", xaxis:"x", yaxis:"y"},
+        {x:x, y:yhat, mode:"lines", type:"scatter", name:"linear fit", xaxis:"x", yaxis:"y"},
+        {x:yhat, y:residuals, mode:"markers", type:"scatter", name:"residuals", xaxis:"x2", yaxis:"y2"},
+        {x:yhat, y:zero, mode:"lines", type:"scatter", name:"zero line", xaxis:"x2", yaxis:"y2", showlegend:false}
+      ], {
+        title:"Heteroscedasticity: same linear mean, changing noise spread",
+        grid:{rows:1, columns:2, pattern:"independent"},
+        xaxis:{title:"x"}, yaxis:{title:"y"},
+        xaxis2:{title:"fitted value"}, yaxis2:{title:"residual"},
+        margin:{t:50,l:55,r:20,b:55},
+        legend:{orientation:"h"}
+      }, {responsive:true});
+    }
+    slider.addEventListener("input", draw);
+    draw();
+  });
+})();
+</script>
+
+## Possible responses to heteroscedasticity
+
+Heteroscedasticity has different consequences depending on the goal.
+
+For prediction, a linear model may still be useful if it approximates the conditional mean well. But prediction intervals should account for changing uncertainty.
+
+For inference, the usual standard errors
+
+$$
+\widehat\sigma^2(X^TX)^{-1}
+$$
+
+may be unreliable because the true error covariance is not $\sigma^2I_n$.
+
+Possible responses include:
+
+1. **Transform the response.** For positive responses, use $\log(Y)$ or $\sqrt{Y}$ when meaningful.
+2. **Weighted least squares.** If $\operatorname{Var}(\epsilon_i\mid x_i)=\sigma_i^2$, assign weight $w_i\propto 1/\sigma_i^2$.
+3. **Heteroscedasticity-robust standard errors.** Keep the mean model but adjust uncertainty estimates.
+4. **Model the variance.** Predict both the mean and uncertainty.
+5. **Use another loss.** Mean absolute error or robust losses may be more stable with heavy-tailed errors.
+
+Weighted least squares solves
+
+$$
+\widehat\theta_W=\arg\min_\theta \sum_{i=1}^n w_i(y_i-x_i^T\theta)^2.
+$$
+
+In matrix form, with $W=\operatorname{diag}(w_1,\ldots,w_n)$,
+
+$$
+\widehat\theta_W=(X^TWX)^{-1}X^TWy,
+$$
+
+assuming $X^TWX$ is invertible.
+
+## Diagnosing dependence
+
+Independence is often violated when observations have order, location, or group structure.
+
+Examples:
+
+- daily stock returns or sales over time;
+- repeated measurements from the same patient;
+- housing prices in nearby neighborhoods;
+- images from the same subject or scanner;
+- multiple records generated by the same customer.
+
+A simple first diagnostic is to plot residuals in data order. For time-indexed data, plot
+
+$$
+(t,\widehat r_t).
+$$
+
+If residuals show long runs above or below zero, periodic patterns, or slow drift, then independence is questionable.
+
+A common measure of first-order autocorrelation is
+
+$$
+\widehat\rho
+=\frac{\sum_{t=2}^n \widehat r_t\widehat r_{t-1}}
+{\sum_{t=1}^n \widehat r_t^2}.
+$$
+
+The Durbin--Watson statistic is
+
+$$
+DW=\frac{\sum_{t=2}^n(\widehat r_t-\widehat r_{t-1})^2}
+{\sum_{t=1}^n\widehat r_t^2}.
+$$
+
+Roughly,
+
+$$
+DW\approx 2(1-\widehat\rho).
+$$
+
+A value near $2$ suggests little first-order autocorrelation. Values much smaller than $2$ suggest positive autocorrelation. Values much larger than $2$ suggest negative autocorrelation.
+
+::: {.callout-warning}
+For time-dependent data, random train/test splitting can leak future information into training. Use chronological splits, rolling validation, or blocked cross-validation instead.
+:::
+
+## Diagnosing normality
+
+Normality is usually checked with a histogram of residuals or a Q-Q plot.
+
+A Q-Q plot compares ordered residuals to theoretical normal quantiles. If residuals are approximately normal, the points should lie near a line.
+
+Deviations can indicate:
+
+- skewness;
+- heavy tails;
+- outliers;
+- mixture of subgroups;
+- missing variables or nonlinear structure.
+
+Normality matters most for small-sample inference. In large samples, coefficient estimates may be approximately normal by central-limit-type arguments, but this does not rescue a badly misspecified mean model.
+
+## Interactive example 3: residual distribution and Q-Q behavior
+
+This interactive example creates residuals with adjustable tail heaviness. Watch how the histogram and Q-Q plot change.
+
+<div id="ch06-qq-controls" class="interactive-panel">
+  <label>Tail/outlier strength: <span id="ch06-tail-value">0.50</span></label>
+  <input id="ch06-tail" type="range" min="0" max="2" step="0.05" value="0.5" style="width:100%;">
+</div>
+<div id="ch06-qq-plot" style="width:100%;height:560px;"></div>
+
+<script>
+(function(){
+  function ready(fn){ if(document.readyState !== "loading") fn(); else document.addEventListener("DOMContentLoaded", fn); }
+  ready(function(){
+    const plot = document.getElementById("ch06-qq-plot");
+    const slider = document.getElementById("ch06-tail");
+    const value = document.getElementById("ch06-tail-value");
+    if(!plot || !window.Plotly){ if(plot){ plot.innerHTML = "<p>Plotly.js did not load. Check the global Plotly header.</p>"; } return; }
+
+    function erfInv(x){
+      const a = 0.147;
+      const ln = Math.log(1-x*x);
+      const first = 2/(Math.PI*a) + ln/2;
+      const second = ln/a;
+      return Math.sign(x)*Math.sqrt(Math.sqrt(first*first-second)-first);
+    }
+    function normalQuantile(p){ return Math.SQRT2*erfInv(2*p-1); }
+
+    const n = 90;
+    const base = [];
+    for(let i=0;i<n;i++){
+      const u = (i+0.5)/n;
+      base.push(normalQuantile(u));
+    }
+
+    function draw(){
+      const t = parseFloat(slider.value);
+      value.textContent = t.toFixed(2);
+      let residuals = base.map((z,i) => z + 0.08*Math.sin(i*1.7));
+      residuals = residuals.map((z,i) => z + t*0.06*Math.pow(z,3));
+      if(t > 0.8){ residuals[0] -= 1.8*(t-0.8); residuals[n-1] += 1.8*(t-0.8); }
+      residuals.sort((a,b)=>a-b);
+      const probs = residuals.map((v,i)=>(i+0.5)/n);
+      const theo = probs.map(normalQuantile);
+      const histTrace = {x:residuals, type:"histogram", name:"residual histogram", xaxis:"x", yaxis:"y", nbinsx:24};
+      const qqTrace = {x:theo, y:residuals, mode:"markers", type:"scatter", name:"Q-Q points", xaxis:"x2", yaxis:"y2"};
+      const minv = Math.min(theo[0], residuals[0]);
+      const maxv = Math.max(theo[n-1], residuals[n-1]);
+      const lineTrace = {x:[minv,maxv], y:[minv,maxv], mode:"lines", type:"scatter", name:"normal reference", xaxis:"x2", yaxis:"y2"};
+      Plotly.react(plot, [histTrace, qqTrace, lineTrace], {
+        title:"Residual normality diagnostics",
+        grid:{rows:1, columns:2, pattern:"independent"},
+        xaxis:{title:"residual"}, yaxis:{title:"count"},
+        xaxis2:{title:"theoretical normal quantile"}, yaxis2:{title:"ordered residual"},
+        margin:{t:50,l:55,r:20,b:55},
+        legend:{orientation:"h"}
+      }, {responsive:true});
+    }
+    slider.addEventListener("input", draw);
+    draw();
+  });
+})();
+</script>
+
+## Leverage and influential observations
+
+Some observations are unusual in the feature space. These are high-leverage points.
+
+The fitted vector is
+
+$$
+\widehat y=X\widehat\theta=X(X^TX)^{-1}X^Ty.
+$$
+
+Define the projection matrix, also called the hat matrix:
+
+$$
+H=X(X^TX)^{-1}X^T.
+$$
+
+Then
+
+$$
+\widehat y=Hy.
+$$
+
+The diagonal entries
+
+$$
+h_{ii}=H_{ii}
+$$
+
+are leverage scores. They satisfy
+
+$$
+0\le h_{ii}\le 1,
+$$
+
+and
+
+$$
+\sum_{i=1}^n h_{ii}=p.
+$$
+
+The average leverage is $p/n$. A common rule of thumb is that observations with leverage much larger than $2p/n$ or $3p/n$ deserve attention.
+
+A high-leverage point is not automatically bad. It is influential if it strongly changes the fitted model.
+
+A studentized residual adjusts for the different variances of residuals:
+
+$$
+t_i=\frac{\widehat r_i}{\widehat\sigma\sqrt{1-h_{ii}}}.
+$$
+
+Cook's distance is a common influence measure:
+
+$$
+D_i=\frac{\widehat r_i^2}{p\widehat\sigma^2}\frac{h_{ii}}{(1-h_{ii})^2}.
+$$
+
+Large Cook's distance indicates that removing observation $i$ may noticeably change the fitted model.
+
+::: {.callout-note}
+Influential observations should be investigated, not automatically deleted. They may be data errors, but they may also be scientifically important rare cases.
+:::
+
+## Multicollinearity
+
+Multicollinearity occurs when features are highly correlated or nearly linearly dependent.
+
+In matrix terms, the columns of $X$ are close to dependent, so $X^TX$ is close to singular. The least-squares coefficients become unstable because
+
+$$
+\widehat\theta=(X^TX)^{-1}X^Ty
+$$
+
+magnifies small changes in the data.
+
+Symptoms include:
+
+- large coefficient standard errors;
+- coefficients that change sign under small data changes;
+- individually insignificant coefficients despite good prediction;
+- high condition number of $X$ or $X^TX$;
+- strong correlations among predictors.
+
+Possible responses include:
+
+1. remove redundant features;
+2. combine correlated features;
+3. use principal components;
+4. use ridge regression;
+5. focus on prediction instead of individual coefficient interpretation.
+
+## Train/test diagnostics versus residual diagnostics
+
+Residual diagnostics are usually computed on training data. They check whether the fitted model is internally consistent with its assumptions.
+
+Train/test evaluation asks a different question: does the model predict well on new data?
+
+A model can have good residual diagnostics but poor test performance if the training set is too small, biased, or not representative. A model can also have good test performance but poor interpretability if assumptions fail.
+
+In machine learning, we care about both:
+
+$$
+\text{model adequacy} \quad + \quad \text{generalization performance}.
+$$
+
+This chapter focuses on model adequacy. Later chapters discuss evaluation, resampling, cross-validation, and bias-variance tradeoff in more detail.
+
+## Python example 1: fitting a model and computing diagnostics
+
+```{python}
+#| label: ch06-python-basic-diagnostics
+#| echo: true
+#| warning: false
+#| message: false
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.linear_model import LinearRegression
+
+rng = np.random.default_rng(7243)
+
+n = 80
+x = rng.uniform(0, 10, size=n)
+noise = rng.normal(0, 1.2, size=n)
+y = 4.0 + 2.5 * x + noise
+
+X = np.column_stack([np.ones(n), x])
+theta_hat = np.linalg.lstsq(X, y, rcond=None)[0]
+y_hat = X @ theta_hat
+resid = y - y_hat
+
+p = X.shape[1]
+rss = resid @ resid
+sigma2_hat = rss / (n - p)
+sigma_hat = np.sqrt(sigma2_hat)
+
+H = X @ np.linalg.inv(X.T @ X) @ X.T
+leverage = np.diag(H)
+studentized = resid / (sigma_hat * np.sqrt(1 - leverage))
+cooks = (resid**2 / (p * sigma2_hat)) * (leverage / (1 - leverage)**2)
+
+summary = pd.DataFrame({
+    "x": x,
+    "y": y,
+    "y_hat": y_hat,
+    "residual": resid,
+    "leverage": leverage,
+    "studentized_residual": studentized,
+    "cooks_distance": cooks,
+})
+
+print("theta_hat:", theta_hat)
+print("RSS:", round(rss, 3))
+print("sigma_hat:", round(sigma_hat, 3))
+summary.head()
+```
+
+The residuals should average to zero when the model has an intercept.
+
+```{python}
+#| label: ch06-python-residual-checks
+#| echo: true
+
+print("sum of residuals:", resid.sum())
+print("X.T @ residuals:", X.T @ resid)
+print("average leverage:", leverage.mean())
+print("p/n:", p / n)
+```
+
+## Python example 2: residual plots
+
+```{python}
+#| label: ch06-python-residual-plots
+#| echo: true
+#| fig-cap: "Basic residual diagnostics for a linear model."
+
+fig, axes = plt.subplots(1, 3, figsize=(15, 4))
+
+axes[0].scatter(x, y)
+axes[0].plot(np.sort(x), theta_hat[0] + theta_hat[1] * np.sort(x))
+axes[0].set_title("Data and fitted line")
+axes[0].set_xlabel("x")
+axes[0].set_ylabel("y")
+
+axes[1].scatter(y_hat, resid)
+axes[1].axhline(0, linestyle="--")
+axes[1].set_title("Residuals vs fitted")
+axes[1].set_xlabel("fitted value")
+axes[1].set_ylabel("residual")
+
+axes[2].scatter(leverage, studentized)
+axes[2].axhline(0, linestyle="--")
+axes[2].set_title("Studentized residuals vs leverage")
+axes[2].set_xlabel("leverage")
+axes[2].set_ylabel("studentized residual")
+
+plt.tight_layout()
+plt.show()
+```
+
+## Python example 3: nonlinearity and model repair
+
+The next simulation has a nonlinear mean. A straight line is misspecified.
+
+```{python}
+#| label: ch06-python-nonlinearity
+#| echo: true
+#| fig-cap: "A nonlinear mean produces a systematic residual pattern if we fit only a straight line."
+
+rng = np.random.default_rng(2026)
+n = 120
+x = rng.uniform(-3, 3, size=n)
+y = 2 + 1.2 * x + 0.9 * x**2 + rng.normal(0, 0.8, size=n)
+
+X_linear = np.column_stack([np.ones(n), x])
+theta_linear = np.linalg.lstsq(X_linear, y, rcond=None)[0]
+yhat_linear = X_linear @ theta_linear
+resid_linear = y - yhat_linear
+
+X_quad = np.column_stack([np.ones(n), x, x**2])
+theta_quad = np.linalg.lstsq(X_quad, y, rcond=None)[0]
+yhat_quad = X_quad @ theta_quad
+resid_quad = y - yhat_quad
+
+x_grid = np.linspace(x.min(), x.max(), 200)
+line_grid = theta_linear[0] + theta_linear[1] * x_grid
+quad_grid = theta_quad[0] + theta_quad[1] * x_grid + theta_quad[2] * x_grid**2
+
+fig, axes = plt.subplots(1, 2, figsize=(12, 4))
+axes[0].scatter(x, y, alpha=0.7)
+axes[0].plot(x_grid, line_grid, label="linear fit")
+axes[0].plot(x_grid, quad_grid, label="quadratic feature fit")
+axes[0].set_title("Repair by adding a feature")
+axes[0].legend()
+
+axes[1].scatter(yhat_linear, resid_linear, label="linear residuals", alpha=0.7)
+axes[1].scatter(yhat_quad, resid_quad, label="quadratic residuals", alpha=0.7)
+axes[1].axhline(0, linestyle="--")
+axes[1].set_title("Residuals before and after repair")
+axes[1].set_xlabel("fitted value")
+axes[1].set_ylabel("residual")
+axes[1].legend()
+
+plt.tight_layout()
+plt.show()
+```
+
+Adding $x^2$ does not make the model "nonlinear" in the parameter-learning sense. The model is still linear in $\theta$:
+
+$$
+h_\theta(x)=\theta_0+\theta_1x+\theta_2x^2.
+$$
+
+It is a linear regression model on a transformed feature vector
+
+$$
+\phi(x)=\begin{bmatrix}1\\x\\x^2\end{bmatrix}.
+$$
+
+## Python example 4: heteroscedasticity and weighted least squares
+
+```{python}
+#| label: ch06-python-weighted-least-squares
+#| echo: true
+#| fig-cap: "Weighted least squares can reduce the influence of high-variance observations when weights are chosen appropriately."
+
+rng = np.random.default_rng(5001)
+n = 150
+x = rng.uniform(0.5, 10, size=n)
+sigma = 0.3 + 0.25 * x
+y = 1.5 + 3.0 * x + rng.normal(0, sigma)
+
+X = np.column_stack([np.ones(n), x])
+
+theta_ols = np.linalg.lstsq(X, y, rcond=None)[0]
+yhat_ols = X @ theta_ols
+resid_ols = y - yhat_ols
+
+# If the variance is proportional to sigma^2, use weights proportional to 1/sigma^2.
+w = 1 / sigma**2
+W = np.diag(w)
+theta_wls = np.linalg.solve(X.T @ W @ X, X.T @ W @ y)
+yhat_wls = X @ theta_wls
+
+x_grid = np.linspace(x.min(), x.max(), 200)
+X_grid = np.column_stack([np.ones_like(x_grid), x_grid])
+
+fig, axes = plt.subplots(1, 2, figsize=(12, 4))
+axes[0].scatter(x, y, alpha=0.7)
+axes[0].plot(x_grid, X_grid @ theta_ols, label="OLS")
+axes[0].plot(x_grid, X_grid @ theta_wls, label="WLS")
+axes[0].set_title("OLS vs weighted least squares")
+axes[0].legend()
+
+axes[1].scatter(yhat_ols, resid_ols, alpha=0.7)
+axes[1].axhline(0, linestyle="--")
+axes[1].set_title("OLS residuals show changing spread")
+axes[1].set_xlabel("fitted value")
+axes[1].set_ylabel("residual")
+
+plt.tight_layout()
+plt.show()
+
+print("OLS theta:", theta_ols)
+print("WLS theta:", theta_wls)
+```
+
+In real data, the correct weights are rarely known exactly. Weighted least squares is most convincing when the variance structure has a scientific or measurement-based explanation.
+
+## Python example 5: Q-Q plot without relying on a black box
+
+```{python}
+#| label: ch06-python-qq-plot
+#| echo: true
+#| fig-cap: "A Q-Q plot compares ordered residuals to theoretical normal quantiles."
+
+try:
+    from scipy.stats import norm
+    theoretical = norm.ppf((np.arange(1, n + 1) - 0.5) / n)
+except Exception:
+    # Fallback approximation if scipy is not available.
+    theoretical = np.linspace(-2.5, 2.5, n)
+
+ordered_resid = np.sort((resid_ols - resid_ols.mean()) / resid_ols.std(ddof=1))
+
+plt.figure(figsize=(5, 5))
+plt.scatter(theoretical, ordered_resid)
+low = min(theoretical.min(), ordered_resid.min())
+high = max(theoretical.max(), ordered_resid.max())
+plt.plot([low, high], [low, high], linestyle="--")
+plt.xlabel("theoretical normal quantile")
+plt.ylabel("ordered standardized residual")
+plt.title("Q-Q plot")
+plt.show()
+```
+
+## Python example 6: leakage-safe transformation with residual diagnostics
+
+A common mistake is to transform or scale using all data before splitting. The leakage-safe pattern is to split first and put preprocessing inside a pipeline.
+
+```{python}
+#| label: ch06-python-pipeline-diagnostics
+#| echo: true
+#| warning: false
+#| message: false
+
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import PolynomialFeatures, StandardScaler
+from sklearn.pipeline import Pipeline
+from sklearn.metrics import mean_squared_error
+
+rng = np.random.default_rng(2027)
+n = 180
+x = rng.uniform(-3, 3, size=(n, 1))
+y = 1 + 0.5 * x[:, 0] + 1.4 * x[:, 0]**2 + rng.normal(0, 0.8, size=n)
+
+X_train, X_test, y_train, y_test = train_test_split(
+    x, y, test_size=0.25, random_state=0
+)
+
+model = Pipeline([
+    ("poly", PolynomialFeatures(degree=2, include_bias=False)),
+    ("scale", StandardScaler()),
+    ("reg", LinearRegression())
+])
+
+model.fit(X_train, y_train)
+train_pred = model.predict(X_train)
+test_pred = model.predict(X_test)
+
+print("train RMSE:", mean_squared_error(y_train, train_pred, squared=False))
+print("test RMSE:", mean_squared_error(y_test, test_pred, squared=False))
+
+train_resid = y_train - train_pred
+
+plt.figure(figsize=(6, 4))
+plt.scatter(train_pred, train_resid, alpha=0.7)
+plt.axhline(0, linestyle="--")
+plt.xlabel("training fitted value")
+plt.ylabel("training residual")
+plt.title("Residual check after polynomial feature pipeline")
+plt.show()
+```
+
+## AI-assisted learning component: diagnosing regression models
+
+AI tools can be helpful for interpreting diagnostic plots, but only if the prompt contains the right mathematical information.
+
+::: {.ai-box}
+**Weak prompt**
+
+> Is this a good linear regression model?
+
+This is too vague. It may produce generic advice without checking the assumptions.
+:::
+
+::: {.ai-box}
+**Better prompt**
+
+> I fitted a linear regression model $Y=\theta_0+\theta_1X_1+\theta_2X_2+\epsilon$ with $n=120$ and $p=3$. The residual-vs-fitted plot has a clear U-shape; the residual standard deviation increases with fitted value; the Q-Q plot has heavy tails; two observations have Cook's distance larger than $4/n$. Explain which OLS assumptions may be violated, what each diagnostic suggests, and propose three model repairs. Separate prediction concerns from inference concerns.
+:::
+
+::: {.ai-box}
+**AI verification checklist**
+
+When using AI for regression diagnostics, require it to identify:
+
+1. the mathematical assumption being checked;
+2. the diagnostic evidence;
+3. whether the problem affects prediction, inference, or both;
+4. a possible repair;
+5. what should be checked after the repair.
+
+Do not accept an answer that says only "the model is good" because $R^2$ is high.
+:::
+
+## Common AI mistakes in this chapter
+
+AI systems often make predictable mistakes when discussing OLS assumptions.
+
+| AI mistake | Correction |
+|---|---|
+| "Linear regression requires $X$ and $Y$ to be normally distributed." | Classical normality is about the error $\epsilon$ conditional on $X$, not about raw features. |
+| "If residuals are not normal, the linear regression model is invalid." | Least squares can still be useful. Normality mainly affects exact small-sample inference. |
+| "A high $R^2$ proves assumptions are satisfied." | $R^2$ measures training fit, not residual independence, homoscedasticity, or linearity. |
+| "Outliers should always be removed." | Outliers should be investigated; they may be data errors or important rare cases. |
+| "Use polynomial features until residual plots look random." | Model repair should consider generalization, interpretability, and domain meaning. |
+
+## Project connection
+
+Many final projects will use models more complex than linear regression. Nevertheless, linear-regression diagnostics are still valuable.
+
+For a project, students should use this chapter in three ways:
+
+1. **Baseline modeling.** Fit a simple linear model before using a complex model.
+2. **Error analysis.** Study residuals or prediction errors to discover missing structure.
+3. **Communication.** Explain why the final model improves on the baseline.
+
+For example, in an image project, a linear model on extracted features may be a useful baseline. In a housing, health, or finance project, residual diagnostics may reveal nonlinear effects, subgroup differences, or time dependence.
+
+A good final-project report should include at least one diagnostic plot or error-analysis figure, even if the final model is a CNN, random forest, or neural network.
+
+## Exercises
+
+### Conceptual exercises
+
+1. Explain the difference between minimizing RSS and assuming a Gaussian noise model.
+2. State the four classical OLS assumptions in mathematical notation.
+3. Why does the residual vector satisfy $X^T\widehat r=0$?
+4. Why is normality of residuals less important for prediction than for small-sample inference?
+5. Give an example of a regression problem where constant variance is unlikely.
+6. Give an example of a regression problem where independence is unlikely.
+7. Explain why high leverage does not automatically mean an observation is bad.
+8. Explain why multicollinearity can make coefficient interpretation unstable even if prediction error is small.
+
+### Mathematical exercises
+
+1. Assume $y=X\theta+\epsilon$, $E(\epsilon\mid X)=0$, and $X$ has full column rank. Prove that $E(\widehat\theta\mid X)=\theta$.
+2. Under $\operatorname{Var}(\epsilon\mid X)=\sigma^2I_n$, prove that $\operatorname{Var}(\widehat\theta\mid X)=\sigma^2(X^TX)^{-1}$.
+3. Let $H=X(X^TX)^{-1}X^T$. Prove that $H$ is symmetric and idempotent.
+4. Show that $\operatorname{trace}(H)=p$ when $X$ has rank $p$.
+5. Derive the weighted least-squares normal equations.
+6. Suppose $\epsilon\sim N(0,\sigma^2I_n)$. Derive the log-likelihood and show that maximizing it over $\theta$ is equivalent to minimizing RSS.
+
+### Python exercises
+
+1. Simulate a linear model with Gaussian noise. Fit OLS and verify numerically that $X^T\widehat r\approx 0$.
+2. Simulate a nonlinear mean and fit a linear model. Produce a residual-vs-fitted plot.
+3. Add a polynomial feature and show how the residual pattern changes.
+4. Simulate heteroscedastic noise. Compare OLS and weighted least squares when the variance function is known.
+5. Create a dataset with one high-leverage point. Compare the fitted line with and without that point.
+6. Write a function that returns leverage scores, studentized residuals, and Cook's distance for a design matrix and response vector.
+7. Use a real dataset and produce four diagnostic plots: residuals vs fitted, residuals vs one predictor, Q-Q plot, and leverage vs studentized residuals.
+
+## Chapter summary
+
+Linear regression is not only a formula for fitting a line or plane. It is a modeling framework with assumptions that connect optimization, probability, inference, and communication.
+
+The central assumptions are:
+
+$$
+E(Y\mid X=x)=\theta^T\widetilde x,
+$$
+
+$$
+E(\epsilon\mid X)=0,
+$$
+
+$$
+\operatorname{Var}(\epsilon\mid X)=\sigma^2,
+$$
+
+and, for classical exact inference,
+
+$$
+\epsilon\mid X\sim N(0,\sigma^2).
+$$
+
+The most important diagnostic object is the residual vector
+
+$$
+\widehat r=y-X\widehat\theta.
+$$
+
+Residual plots reveal problems that a single number such as MSE or $R^2$ can hide. A professional regression analysis should include diagnostic plots, a discussion of assumptions, and a clear distinction between prediction quality and inferential validity.
+
+In the next chapter, regularization will address a different problem: how to control model complexity, stabilize estimates, and reduce overfitting when the feature set becomes large or collinear.
